@@ -1,0 +1,266 @@
+-- =============================================================================
+-- Pruebas del modelo: reglas del servidor y RLS por rol.
+-- Corre sobre una base con migraciones + seed:   psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/modelo_test.sql
+-- Todo ocurre en una transacción que se revierte: no deja datos.
+-- =============================================================================
+\set QUIET on
+\pset tuples_only on
+\o /dev/null
+begin;
+
+create function public._afirmar(p_ok boolean, p_msg text) returns void language plpgsql as $$
+begin
+  if p_ok is not true then raise exception 'FALLÓ: %', p_msg; end if;
+  raise notice 'ok  %', p_msg;
+end $$;
+grant execute on function public._afirmar(boolean, text) to authenticated, anon;
+
+-- Escenario ----------------------------------------------------------------------
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-00000000000a', 'admin@hyn.local'),
+  ('00000000-0000-0000-0000-000000000001', 'op1@hyn.local'),
+  ('00000000-0000-0000-0000-000000000002', 'op2@hyn.local'),
+  ('00000000-0000-0000-0000-0000000000c0', 'comb@hyn.local'),
+  ('00000000-0000-0000-0000-0000000000b0', 'volq@hyn.local');
+insert into public.perfiles (id, usuario, nombre, rol, licencia_numero) values
+  ('00000000-0000-0000-0000-00000000000a', 'admin', 'Administradora', 'admin', null),
+  ('00000000-0000-0000-0000-000000000001', 'op1', 'Fredy', 'operador', 'LIC-1'),
+  ('00000000-0000-0000-0000-000000000002', 'op2', 'Javier Sarmiento', 'operador', 'LIC-2'),
+  ('00000000-0000-0000-0000-0000000000c0', 'comb', 'Encargado', 'combustible', null),
+  ('00000000-0000-0000-0000-0000000000b0', 'volq', 'Baldomero Torres', 'volquetero', 'LIC-3');
+update public.equipos set lectura_base = 1000 where codigo = 'EXC-1';
+
+-- Atajos: actuar como un usuario
+create function public._como(p_usuario text) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claim.sub',
+    case p_usuario when 'admin' then '00000000-0000-0000-0000-00000000000a'
+                   when 'op1'   then '00000000-0000-0000-0000-000000000001'
+                   when 'op2'   then '00000000-0000-0000-0000-000000000002'
+                   when 'comb'  then '00000000-0000-0000-0000-0000000000c0'
+                   when 'volq'  then '00000000-0000-0000-0000-0000000000b0' end, true);
+end $$;
+create function public._eq(p_codigo text) returns uuid language sql stable security definer as $$
+  select id from public.equipos where codigo = p_codigo
+$$;
+-- Payload de preoperacional: todo B salvo los números en p_malos (con observación)
+create function public._preop(p_equipo text, p_malos int[], p_hace interval default '0',
+                              p_lectura numeric default null, p_limite int default null)
+returns jsonb language sql stable security definer as $$
+  select jsonb_build_object(
+    'client_id', gen_random_uuid(), 'equipo_id', public._eq(p_equipo), 'plantilla_id', pl.id,
+    'capturado_en', now() - p_hace, 'lectura_inicial', p_lectura,
+    'items', (select jsonb_agg(jsonb_build_object(
+                'client_id', gen_random_uuid(), 'plantilla_item_id', i.id,
+                'calificacion', case when i.numero = any (p_malos) then 'M' else 'B' end,
+                'observacion', case when i.numero = any (p_malos) then 'Falla de prueba' end))
+              from (select * from public.items_aplicables(pl.id, public._eq(p_equipo))
+                    order by numero limit p_limite) i))
+  from public.plantillas_inspeccion pl
+  join public.tipos_equipo te on te.familia = pl.familia and pl.activa
+  join public.equipos e on e.tipo = te.codigo and e.codigo = p_equipo
+$$;
+grant execute on function public._como(text), public._eq(text),
+  public._preop(text, int[], interval, numeric, int) to authenticated, anon;
+
+-- 1. Asignaciones (administradora) ---------------------------------------------------
+select public._como('admin');
+set local role authenticated;
+select public.asignar('00000000-0000-0000-0000-000000000001', o.id, public._eq('EXC-1'), now() - interval '5 days'),
+       public.asignar('00000000-0000-0000-0000-000000000002', o.id, public._eq('EXC-2'), now() - interval '5 days'),
+       public.asignar('00000000-0000-0000-0000-0000000000c0', o.id, null,                now() - interval '5 days'),
+       public.asignar('00000000-0000-0000-0000-0000000000b0', o.id, public._eq('VOL-01'), now() - interval '5 days')
+from public.obras o;
+select public._afirmar((select count(*) from public.asignaciones where hasta is null) = 4, 'cuatro asignaciones vigentes');
+do $$ begin
+  insert into public.asignaciones (perfil_id, obra_id, equipo_id, desde)
+  select '00000000-0000-0000-0000-000000000002', o.id, public._eq('EXC-1'), now() - interval '1 day' from public.obras o;
+  raise exception 'FALLÓ: permitió dos asignaciones del mismo equipo a la vez';
+exception when exclusion_violation then raise notice 'ok  el equipo no admite dos asignaciones a la vez';
+end $$;
+do $$ begin
+  insert into public.asignaciones (perfil_id, obra_id) select '00000000-0000-0000-0000-000000000001', id from public.obras;
+  raise exception 'FALLÓ: operador sin equipo';
+exception when raise_exception then
+  if sqlerrm like 'FALLÓ%' then raise; end if;
+  raise notice 'ok  un operador no se asigna sin equipo';
+end $$;
+select public._afirmar(public.siguiente_codigo('ran') = 'RAN-01', 'siguiente código de menor: RAN-01');
+
+-- 2. Datos para trabajar sin señal (operador) ---------------------------------------------
+select public._como('op1');
+select public._afirmar((public.datos_campo() -> 'asignacion' -> 'equipo' ->> 'codigo') = 'EXC-1', 'datos_campo trae su equipo');
+select public._afirmar(jsonb_array_length(public.datos_campo() -> 'plantilla' -> 'items') = 46,
+  'plantilla EX para excavadora: 46 ítems (oculta el de miniexcavadora)');
+
+-- 3. Preoperacional NO APTO: crítico en M ---------------------------------------------------
+-- Manda EXC-2 a propósito: el servidor usa el equipo de su asignación (EXC-1).
+create temp table _r as select public.enviar_preoperacional(
+  public._preop('EXC-1', array[1, 8]) || jsonb_build_object('equipo_id', public._eq('EXC-2'), 'lectura_inicial', 1000)) r;
+select public._afirmar((select r ->> 'concepto' from _r) = 'NO_APTO', 'ítem crítico en M → NO APTO');
+select public._afirmar((select equipo_id from public.preoperacionales where id = (select (r ->> 'id')::uuid from _r)) = public._eq('EXC-1'),
+  'el servidor fija el equipo de la asignación, no el que manda el celular');
+select public._afirmar((select estado from public.preoperacionales where id = (select (r ->> 'id')::uuid from _r)) = 'enviado',
+  'preoperacional completo y con lectura esperada queda enviado');
+reset role;
+select public._afirmar((select estado from public.equipos where codigo = 'EXC-1') = 'no_apto', 'el equipo pasa a No apto');
+select public._afirmar((select count(*) from public.novedades where equipo_id = public._eq('EXC-1')) = 2, 'dos novedades abiertas (ítems 1 y 8)');
+select public._afirmar((select count(*) from public.alertas where tipo = 'no_apto') = 1, 'una alerta No apto');
+select public._afirmar((select vence_en is null from public.novedades n join public.plantilla_items pi on pi.id = n.plantilla_item_id
+                        where n.equipo_id = public._eq('EXC-1') and pi.numero = 1), 'la novedad crítica no vence: bloquea');
+
+-- Reenvío idéntico (cola sin señal): no duplica nada
+select public._como('op1');
+set local role authenticated;
+select public._afirmar((public.enviar_preoperacional(public._preop('EXC-1', array[1])
+                         || jsonb_build_object('client_id', (select client_id from public.preoperacionales limit 1))) ->> 'duplicado')::boolean,
+  'reenviar el mismo client_id devuelve el existente');
+reset role;
+select public._afirmar((select count(*) from public.preoperacionales) = 1 and (select count(*) from public.alertas) = 1,
+  'el reenvío no crea otro preoperacional ni otra alerta');
+
+-- 4. Control diario: lectura inicial del servidor y reportes a revisar -------------------------
+select public._como('op1');
+set local role authenticated;
+insert into public.reportes_diarios (client_id, operador_id, equipo_id, lectura_final, capturado_en)
+values (gen_random_uuid(), '00000000-0000-0000-0000-000000000002', public._eq('EXC-2'), 1008, now() - interval '2 days'),
+       (gen_random_uuid(), '00000000-0000-0000-0000-000000000001', public._eq('EXC-1'), 1040, now() - interval '1 day');
+select public._afirmar((select lectura_inicial = 1000 and trabajado = 8 and estado = 'enviado' and operador_id = auth.uid()
+                        and equipo_id = public._eq('EXC-1')
+                        from public.reportes_diarios where fecha = public.fecha_local(now() - interval '2 days')),
+  'inicial = lectura base; persona y equipo los fija el servidor');
+select public._afirmar((select estado = 'a_revisar' and motivo_revision like '%más de 24 h%'
+                        from public.reportes_diarios where fecha = public.fecha_local(now() - interval '1 day')),
+  '32 h en un día → a revisar (no se rechaza)');
+insert into public.reportes_diarios (client_id, operador_id, equipo_id, lectura_final, capturado_en)
+values (gen_random_uuid(), auth.uid(), public._eq('EXC-1'), 1045, now());
+select public._afirmar((select lectura_inicial = 1040 and preoperacional_id is not null and estado = 'a_revisar'
+                        and motivo_revision like '%No apto%'
+                        from public.reportes_diarios where fecha = public.fecha_local(now())),
+  'hoy: enlaza el preoperacional No apto y exige novedad varado/mantenimiento');
+-- Reenvío del mismo client_id con upsert: no duplica
+insert into public.reportes_diarios (client_id, operador_id, equipo_id, lectura_final, capturado_en)
+select client_id, operador_id, equipo_id, lectura_final, capturado_en from public.reportes_diarios
+ where fecha = public.fecha_local(now())
+on conflict (client_id) do nothing;
+select public._afirmar((select count(*) from public.reportes_diarios) = 3, 'on conflict (client_id) do nothing: sin duplicados');
+reset role;
+select public._afirmar((select ultima_lectura from public.equipos where codigo = 'EXC-1') = 1045, 'caché de última lectura actualizada');
+
+-- 5. RLS: otro operador no ve ni toca lo ajeno ---------------------------------------------------
+select public._como('op2');
+set local role authenticated;
+select public._afirmar((select count(*) from public.reportes_diarios) = 0, 'op2 no ve los controles de op1');
+select public._afirmar((select count(*) from public.preoperacionales) = 0, 'op2 no ve los preoperacionales de op1');
+select public._afirmar((select count(*) from public.novedades) = 0, 'el campo no ve novedades');
+select public._afirmar((select count(*) from public.equipos) = 21, 'el campo sí lee el catálogo de equipos');
+with u as (update public.equipos set estado_manual = 'fuera_servicio' returning 1)
+select public._afirmar((select count(*) from u) = 0, 'el campo no puede modificar equipos');
+do $$ begin
+  insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, combustible, galones, capturado_en)
+  values (gen_random_uuid(), auth.uid(), public._eq('EXC-2'), current_date, 'ACPM', 10, now());
+  raise exception 'FALLÓ: un operador registró un tanqueo';
+exception when insufficient_privilege then raise notice 'ok  un operador no puede registrar tanqueos';
+end $$;
+do $$ begin
+  perform public.marcar_novedades_vencidas();
+  raise exception 'FALLÓ: el campo ejecutó una función interna';
+exception when insufficient_privilege then raise notice 'ok  funciones internas sin permiso de ejecución';
+end $$;
+
+-- 6. Solicitud de combustible y tanqueo ------------------------------------------------------------
+select public._como('volq');
+insert into public.solicitudes_combustible (client_id, solicitante_id, equipo_id, nota, capturado_en)
+values (gen_random_uuid(), auth.uid(), public._eq('VOL-01'), 'Casi en reserva', now() - interval '1 hour');
+select public._como('comb');
+select public._afirmar((select count(*) from public.solicitudes_combustible where estado = 'pendiente') = 1,
+  'el encargado ve la solicitud pendiente de su obra');
+select public._afirmar(jsonb_array_length(public.datos_campo() -> 'equipos') = 21, 'datos_campo del encargado: los 21 equipos');
+insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones, valor_cop, capturado_en)
+values (gen_random_uuid(), auth.uid(), public._eq('VOL-01'), current_date, 152340, 'ACPM', 35.5, 560000, now()),
+       (gen_random_uuid(), auth.uid(), public._eq('EXC-2'),  current_date, null,   'ACPM', 20.0, 316000, now());
+select public._afirmar((select count(*) from public.solicitudes_combustible where estado = 'atendida') = 1,
+  'el tanqueo cierra la solicitud del equipo');
+select public._afirmar((select estado = 'a_revisar' from public.tanqueos where equipo_id = public._eq('EXC-2')),
+  'equipo mayor sin horómetro → a revisar');
+
+-- 6b. Viajes de volqueta: el conductor elige la obra (1 o más obras)
+reset role;
+insert into public.obras (nombre) values ('Segunda obra');
+select public._como('volq');
+set local role authenticated;
+select public._afirmar(jsonb_array_length(public.datos_campo() -> 'obras') = 2, 'datos_campo del conductor: obras activas para elegir');
+insert into public.viajes_material (client_id, conductor_id, equipo_id, obra_id, fecha, material_id, m3, capturado_en)
+values (gen_random_uuid(), auth.uid(), public._eq('VOL-01'), (select id from public.obras where nombre = 'Segunda obra'),
+        current_date, 1, 12, now()),
+       (gen_random_uuid(), auth.uid(), public._eq('VOL-01'), null, current_date, 1, 12, now());
+select public._afirmar((select count(*) from public.viajes_material v join public.obras o on o.id = v.obra_id
+                        where o.nombre = 'Segunda obra') = 1, 'el viaje conserva la obra elegida por el conductor');
+select public._afirmar((select count(*) from public.viajes_material v join public.obras o on o.id = v.obra_id
+                        where o.nombre like 'Obra piloto%') = 1, 'sin obra elegida, toma la de su asignación');
+
+-- 7. Preoperacional RESTR., incompleto y duplicado ----------------------------------------------------
+select public._como('op2');
+create temp table _r2 as select public.enviar_preoperacional(public._preop('EXC-2', array[8])) r;
+select public._afirmar((select r ->> 'concepto' from _r2) = 'RESTR', 'solo no críticos en M → RESTR.');
+select public._como('volq');
+select public._afirmar((public.enviar_preoperacional(public._preop('VOL-01', '{}', p_limite => 10)) ->> 'estado') = 'a_revisar',
+  'preoperacional con ítems sin calificar → a revisar');
+select public._afirmar((public.enviar_preoperacional(public._preop('VOL-01', '{}')) ->> 'estado') = 'a_revisar',
+  'segundo preoperacional del mismo equipo en el día → a revisar');
+reset role;
+select public._afirmar((select estado from public.equipos where codigo = 'EXC-2') = 'restringido', 'el equipo queda Restringido');
+select public._afirmar((select vence_en - abierta_en from public.novedades where equipo_id = public._eq('EXC-2')) = interval '72 hours',
+  'la novedad no crítica vence a las 72 h');
+update public.novedades set vence_en = now() - interval '1 minute' where equipo_id = public._eq('EXC-2');
+select public._afirmar(public.marcar_novedades_vencidas() = 1, 'el job alerta la novedad vencida');
+select public._afirmar(public.marcar_novedades_vencidas() = 0, 'y no la vuelve a alertar');
+
+-- 8. Acciones de la administradora --------------------------------------------------------------------
+select public._como('admin');
+set local role authenticated;
+do $$ begin
+  perform public.dar_vobo_preoperacionales(array(select id from public.preoperacionales));
+  raise exception 'FALLÓ: Vo.Bo. sin firma guardada';
+exception when no_data_found then raise notice 'ok  sin firma guardada no hay Vo.Bo.';
+end $$;
+insert into public.firmas default values;
+insert into public.firmas default values;
+select public._afirmar((select count(*) from public.firmas where vigente) = 1, 'una sola firma vigente por persona');
+select public._afirmar(public.dar_vobo_preoperacionales(array(select id from public.preoperacionales where concepto = 'RESTR'),
+                                                        now() - interval '30 minutes') = 1, 'Vo.Bo. en lote con hora de autorización telefónica');
+select public._afirmar(public.firmar_reportes_diarios(array(select id from public.reportes_diarios)) = 3, 'firma en lote de controles diarios');
+select public.cerrar_novedad(id, 'OT-001', 'Mecánico de prueba') from public.novedades where equipo_id = public._eq('EXC-1');
+select public._afirmar((select estado from public.equipos where codigo = 'EXC-1') = 'operativo', 'cerrar la última novedad libera el equipo');
+update public.equipos set estado_manual = 'mantenimiento' where codigo = 'EXC-2';
+select public._afirmar((select estado from public.equipos where codigo = 'EXC-2') = 'mantenimiento',
+  'estado manual de mayor prioridad gana sobre Restringido');
+select public.corregir_reporte('reportes_diarios', id, '{"lectura_final": 1030, "estado": "enviado"}', 'Error de digitación confirmado por teléfono')
+  from public.reportes_diarios where fecha = public.fecha_local(now() - interval '1 day');
+select public._afirmar((select motivo = 'Error de digitación confirmado por teléfono' and antes ->> 'lectura_final' = '1040.0'
+                        and despues ->> 'lectura_final' = '1030.0' and hecho_por = auth.uid()
+                        from public.auditoria where tabla = 'reportes_diarios' and motivo is not null),
+  'la corrección queda auditada con valor anterior, nuevo y motivo');
+do $$ begin
+  perform public.corregir_reporte('reportes_diarios', (select id from public.reportes_diarios limit 1), '{"operador_id": null}', 'x');
+  raise exception 'FALLÓ: corrigió una columna no editable';
+exception when raise_exception then
+  if sqlerrm like 'FALLÓ%' then raise; end if;
+  raise notice 'ok  no se corrigen columnas protegidas';
+end $$;
+
+-- 9. Utilidades y anónimos -------------------------------------------------------------------------
+select public._afirmar(public.inicio_semana('2026-10-15', 1) = '2026-10-12', 'semana calendario: jueves 15 → lunes 12');
+select public._afirmar(public.inicio_semana('2026-10-15', 4) = '2026-10-15', 'corte jueves: jueves 15 → jueves 15');
+select public._afirmar(public.inicio_semana('2026-10-14', 4) = '2026-10-08', 'corte jueves: miércoles 14 → jueves 8');
+reset role;
+set local role anon;
+do $$ begin
+  perform 1 from public.equipos;
+  raise exception 'FALLÓ: anónimo leyó equipos';
+exception when insufficient_privilege then raise notice 'ok  sin sesión no se lee nada';
+end $$;
+
+reset role;
+\echo 'TODAS LAS PRUEBAS PASARON'
+rollback;

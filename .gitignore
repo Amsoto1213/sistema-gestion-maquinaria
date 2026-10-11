@@ -1,28 +1,33 @@
-# Logs
-logs
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
+# Secretos
+.env
+.env.*
+!.env.example
+supabase/.temp/
+supabase/.branches/
+*.pem
+*.p12
+*.jks
+key.properties
 
-node_modules
-dist
-dist-ssr
-*.local
+# Node / panel
+node_modules/
+dist/
+.vercel/
 
-# Editor directories and files
+# Flutter / campo
+apps/campo/build/
+apps/campo/.dart_tool/
+apps/campo/.flutter-plugins*
+apps/campo/android/local.properties
+*.apk
+*.aab
+
+# Salidas del importador (contienen claves iniciales)
+supabase/scripts/salida/
+
+# Sistema
+.DS_Store
+.idea/
 .vscode/*
 !.vscode/extensions.json
-.idea
-.DS_Store
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?
-
-.env
-.env.admin
-claves-generadas.csv
+__pycache__/

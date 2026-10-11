@@ -1,0 +1,100 @@
+# Modelo de datos — base (T-02)
+
+Fuente de verdad: `supabase/migrations/`. Este documento explica el porqué; si algo no coincide, manda la migración.
+
+## Diagrama
+
+```mermaid
+erDiagram
+  perfiles ||--o{ asignaciones : "tiene"
+  obras ||--o{ asignaciones : ""
+  equipos ||--o{ asignaciones : ""
+  tipos_equipo ||--o{ equipos : "clasifica"
+  perfiles ||--o{ firmas : "guarda"
+
+  plantillas_inspeccion ||--o{ plantilla_items : ""
+  plantillas_inspeccion ||--o{ preoperacionales : "versión usada"
+  equipos ||--o{ preoperacionales : ""
+  perfiles ||--o{ preoperacionales : "operador / Vo.Bo."
+  preoperacionales ||--o{ preoperacional_items : ""
+  plantilla_items ||--o{ preoperacional_items : ""
+
+  preoperacionales ||--o{ novedades : "abre (ítem en M)"
+  equipos ||--o{ novedades : ""
+  novedades ||--o{ alertas : ""
+  preoperacionales ||--o{ alertas : ""
+
+  equipos ||--o{ reportes_diarios : ""
+  preoperacionales ||--o{ reportes_diarios : "del día"
+  firmas ||--o{ reportes_diarios : "firma usada"
+  equipos ||--o{ tanqueos : ""
+  tanqueos ||--o{ solicitudes_combustible : "atiende"
+  equipos ||--o{ viajes_material : ""
+  materiales ||--o{ viajes_material : ""
+
+  adjuntos }o--|| preoperacionales : "client_id"
+  resumenes ||..|| preferencias_tablero : "tablero"
+```
+
+`adjuntos` se enlaza por `(entidad, entidad_client_id)`: sirve a cualquier reporte, a cada ítem del preoperacional y a la firma guardada, y la foto puede llegar antes o después que su reporte.
+
+## Tablas
+
+| Grupo | Tabla | Para qué |
+|---|---|---|
+| Catálogo | `perfiles` | Una fila por usuario de Auth: rol, cédula, licencia (va en el encabezado del preoperacional) |
+| | `obras` | Obras activas o cerradas |
+| | `tipos_equipo` | 14 tipos: familia del formato (elige la plantilla), unidad (h / km / ninguna), prefijo de código. Los menores (RAN, CAN, TRO) no tienen familia |
+| | `equipos` | Código, datos de placa, `estado_manual` (lo pone la administradora) y `estado` (calculado) |
+| | `asignaciones` | Persona → obra (+ equipo). Sin traslapes por persona ni por equipo (restricción de exclusión) |
+| | `materiales` | Lista del viaje de volqueta |
+| | `firmas` | Firma guardada de la administradora; una vigente, las anteriores se conservan |
+| | `parametros` | Reglas que pueden cambiar sin código: plazo RESTR. (72 h), máximo de horas por día (24), exigir preoperacional, zona horaria |
+| Preoperacional | `plantillas_inspeccion`, `plantilla_items` | FT-SST-001 v2: 5 plantillas, 234 ítems, 92 críticos. `aplica_a` oculta los ítems de otro tipo de máquina. Una plantilla usada no se edita: se versiona |
+| | `preoperacionales`, `preoperacional_items` | Uno por equipo y día. Concepto calculado en el servidor. Vo.Bo. con firma guardada |
+| | `novedades` | Cada ítem en M. Una abierta por equipo e ítem (se reutiliza cada día). Se cierra con orden de trabajo |
+| | `alertas` | Bandeja del panel (Realtime): `no_apto`, `restringido`, `novedad_vencida` |
+| Campo | `reportes_diarios` | Control diario: solo lectura final; la inicial la pone el servidor |
+| | `tanqueos`, `solicitudes_combustible` | Un tanqueo cierra las solicitudes pendientes del equipo |
+| | `viajes_material` | Un registro por viaje (ADR-04) |
+| | `adjuntos` | Id del archivo en SharePoint (o Storage); nunca URLs de descarga |
+| Panel | `resumenes`, `preferencias_tablero` | Catálogo configurable del tablero y corte semanal de la administradora |
+| | `auditoria` | Valor anterior, nuevo, quién y motivo de cada corrección |
+
+## Reglas que viven en la base
+
+1. **Reenviar no duplica.** Cada reporte trae `client_id` (UUID del celular), que es único. Inserte con `on conflict (client_id) do nothing`.
+2. **El servidor fija el contexto.** Persona (`auth.uid()`), obra, equipo y fecha (en hora de Colombia) salen de la asignación vigente en `capturado_en` (trigger `t10_contexto`). Si no hay asignación, se guarda lo que mandó el celular y el reporte queda a revisar. Excepción: el conductor de volqueta atiende una o más obras, así que en `viajes_material` se respeta la obra que elige (si está activa); sin obra elegida, toma la de su asignación.
+3. **Nunca se rechaza un reporte de campo por una regla de negocio.** Queda `estado = 'a_revisar'` con `motivo_revision`. Los CHECK solo cubren lo que un cliente correcto nunca manda (galones > 0, m3 ≥ 0).
+4. **Concepto del preoperacional:** NO APTO si hay un crítico en M; RESTR. si hay otro M; si no, APTO. El celular lo calcula para bloquear sin señal y el servidor lo recalcula. Un preoperacional incompleto queda a revisar.
+5. **Estado del equipo** = el de mayor prioridad entre `estado_manual` y las novedades abiertas: fuera de servicio > no apto > mantenimiento > varado > restringido > operativo.
+6. **Lectura inicial** del control diario = último final del equipo antes de esa fecha (o `lectura_base`). Final menor que el anterior, o más de 24 h, queda a revisar.
+7. **Duplicados del día** (dos preoperacionales del mismo equipo, dos controles del mismo operador): el segundo queda a revisar. Índice único parcial sobre los `enviado`.
+8. **Correcciones** solo por `corregir_reporte(tabla, id, cambios, motivo)`: lista blanca de columnas, motivo obligatorio y registro en `auditoria`.
+
+## API para los clientes
+
+| Llamada | Quién | Qué hace |
+|---|---|---|
+| `rpc('datos_campo')` | Campo | Todo lo que la app guarda para trabajar sin señal: perfil, asignación, equipo, plantilla con ítems aplicables, materiales, equipos y solicitudes (encargado), parámetros |
+| `rpc('enviar_preoperacional', {p})` | Operador, conductor | Cabecera e ítems en una transacción; abre novedades, alerta y cambia el estado del equipo. Idempotente |
+| `insert` + `on conflict (client_id)` | Campo | `reportes_diarios`, `tanqueos`, `viajes_material`, `solicitudes_combustible` |
+| `rpc('asignar')` | Admin | Cierra la asignación vigente de la persona y del equipo y abre la nueva |
+| `rpc('dar_vobo_preoperacionales')`, `rpc('firmar_reportes_diarios')` | Admin | En lote, con la firma vigente |
+| `rpc('cerrar_novedad')` | Admin | Con orden de trabajo y mecánico; libera el equipo si era la última |
+| `rpc('corregir_reporte')` | Admin | Corrección auditada |
+| `rpc('siguiente_codigo', {p_prefijo})` | Admin | Próximo código libre de un equipo menor (RAN-01…) |
+| Edge Function `subir-adjunto` | Todos | Sube a SharePoint y registra en `adjuntos` (service role) |
+| `marcar_novedades_vencidas()` | pg_cron | Cada 15 min |
+
+## Fases siguientes (previstas, no creadas)
+
+Se agregan con migraciones aditivas, sin tocar lo de Fase 1:
+
+| Épica | Tablas | Enlace con lo actual |
+|---|---|---|
+| Mantenimiento (E12) | `ordenes_trabajo`, `planes_mantenimiento` | `novedades.orden_trabajo` (texto) pasa a FK; `equipos.proximo_mant_lectura` lo calcula el plan |
+| Reporte del mecánico | `reportes_mantenimiento`, `trabajos_realizados` | Formato del mecánico; rol `mecanico` ya existe |
+| Hoja de vida | vista sobre novedades + órdenes + tanqueos + lecturas | Sin tabla nueva |
+| Telemetría (ADR-06) | `lecturas_telemetria`, `eventos_telemetria` | `equipos.dispositivo_externo_id`; horas de standby reales |
+| Consumo fuera de rango (HU-25) | columnas de umbral en `tipos_equipo` o `equipos` | Alerta nueva en `tipo_alerta` |
