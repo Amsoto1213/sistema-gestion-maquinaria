@@ -21,6 +21,40 @@ En Vercel: pausar los deploys automáticos hasta que exista `apps/panel` (S2) y 
 
 En Supabase: el proyecto actual (esquema v0.1.x) pasa a ser **dev** si no tiene datos reales; `supabase db reset --linked` lo deja con el esquema nuevo. Para **prod**, un proyecto nuevo antes del piloto.
 
+## Supabase: dev y prod (T-01)
+
+Dos proyectos Supabase, el mismo esquema versionado en `supabase/migrations/`:
+
+- **dev**: para desarrollo y para correr `modelo_test.sql`. Lleva `seed.sql` (datos de prueba).
+- **prod**: se reconstruye solo desde el repo, sin `seed.sql` y sin pasos manuales.
+
+```bash
+# Una vez por máquina: ref del proyecto (no es secreto, está en la URL del dashboard)
+supabase link --project-ref <ref-dev>
+
+# Tras cada migración nueva
+supabase db reset --linked        # aplica migraciones + seed en dev; ¡borra los datos de dev!
+psql "$DEV_DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/modelo_test.sql
+
+# Publicar a prod (sin seed, sin pasos manuales)
+supabase link --project-ref <ref-prod>
+supabase db push
+```
+
+`DEV_DB_URL` sale de `supabase status` o del dashboard (Project Settings → Database). Nunca se commitea: va en variables de entorno locales o en secrets de CI. La service role key de cualquiera de los dos proyectos nunca entra a `apps/`; solo a Edge Functions y a scripts que corres tú en local (ver `supabase/scripts/`).
+
+`supabase/config.toml` fija `major_version = 17`: si el proyecto dev o prod corre otra versión de Postgres, ajustar aquí para que coincida (`supabase link` avisa si no calzan).
+
+## Levantar Supabase en local (Docker)
+
+```bash
+supabase start                      # Postgres + Auth + Storage + Studio en Docker
+supabase db reset                   # aplica migraciones + seed.sql
+psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 \
+  -f supabase/tests/modelo_test.sql
+supabase stop                       # al terminar
+```
+
 ## Probar la base sin Supabase
 
 ```bash
