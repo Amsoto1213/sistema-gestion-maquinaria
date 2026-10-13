@@ -39,6 +39,9 @@ class ColaSalidaRepository {
         .getSingleOrNull();
   }
 
+  /// Al cerrar sesión sin reportes pendientes: no dejar nada de otra persona.
+  Future<void> borrarTodo() => _db.delete(_db.colaSalida).go();
+
   Future<void> marcarEnviado(String clientId) {
     return (_db.update(_db.colaSalida)..where((t) => t.clientId.equals(clientId)))
         .write(const ColaSalidaCompanion(estado: Value('enviado')));

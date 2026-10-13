@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/supabase/supabase_config.dart';
-import 'features/login/login_page.dart';
+import 'features/inicio/app_router_gate.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,7 +19,7 @@ class CampoApp extends StatelessWidget {
       title: 'H&N Maquinaria',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.indigo),
-      home: const LoginPage(),
+      home: const AppRouterGate(),
     );
   }
 }
