@@ -1,0 +1,29 @@
+import 'package:drift/drift.dart';
+
+/// Cola de salida: todo lo que el celular guarda antes de poder enviarlo.
+/// `client_id` es la clave: el mismo valor que lleva el reporte en el
+/// servidor, para que un reenvío nunca duplique (ver CLAUDE.md, regla 1).
+class ColaSalida extends Table {
+  /// UUID generado en el celular. Clave primaria: un registro por reporte.
+  TextColumn get clientId => text()();
+
+  /// Qué RPC o tabla recibe este registro, p. ej. 'reporte_diario'.
+  TextColumn get tipo => text()();
+
+  /// El reporte completo, como JSON, listo para enviar tal cual.
+  TextColumn get payload => text()();
+
+  /// Hora del celular en que se guardó (va en el payload como `capturado_en`,
+  /// y se repite aquí para ordenar y mostrar la cola sin decodificar el JSON).
+  DateTimeColumn get capturadoEn => dateTime()();
+
+  /// 'pendiente' | 'enviado' | 'error'.
+  TextColumn get estado => text().withDefault(const Constant('pendiente'))();
+
+  IntColumn get intentos => integer().withDefault(const Constant(0))();
+  TextColumn get ultimoError => text().nullable()();
+  DateTimeColumn get creadoEn => dateTime().withDefault(currentDateAndTime)();
+
+  @override
+  Set<Column> get primaryKey => {clientId};
+}
