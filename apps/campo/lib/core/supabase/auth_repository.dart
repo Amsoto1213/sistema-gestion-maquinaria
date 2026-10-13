@@ -2,12 +2,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/config.dart';
 import 'supabase_config.dart';
+import 'usuario.dart';
 
 /// Login por usuario, sin correo (CLAUDE.md, regla 6): Auth recibe
 /// `<usuario>@<dominio_usuarios>`, que la persona nunca ve.
-///
-/// Mínimo para T-04 (validar que el APK inicia sesión); HU-01 completa la
-/// normalización fina, los mensajes de error y la entrada sin red.
 class AuthRepository {
   AuthRepository([SupabaseClient? cliente]) : _cliente = cliente ?? supabase;
 
@@ -15,15 +13,20 @@ class AuthRepository {
 
   Session? get sesionActual => _cliente.auth.currentSession;
 
-  String _correoSintetico(String usuario) =>
-      '${usuario.trim().toLowerCase()}@${Config.dominioUsuarios}';
+  /// Con sesión previa, `supabase_flutter` la conserva aunque no haya red
+  /// para renovarla (HU-01: "con sesión previa y sin red, entra").
+  bool get haySesion => sesionActual != null;
 
+  /// Lanza [UsuarioInvalidoException] sin llamar a la red si el usuario
+  /// no tiene forma válida.
   Future<AuthResponse> iniciarSesion({
     required String usuario,
     required String clave,
   }) {
+    final limpio = Usuario.normalizar(usuario);
+    if (limpio == null) throw const UsuarioInvalidoException();
     return _cliente.auth.signInWithPassword(
-      email: _correoSintetico(usuario),
+      email: '$limpio@${Config.dominioUsuarios}',
       password: clave,
     );
   }

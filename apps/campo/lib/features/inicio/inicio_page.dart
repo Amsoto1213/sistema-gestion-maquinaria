@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../core/db/app_database.dart';
 import '../../core/providers.dart';
+import 'cerrar_sesion.dart';
 
 /// Pantalla de prueba de T-04: valida que la cola de salida guarda un
 /// registro en modo avión y que sigue ahí al reabrir la app. No habla con
@@ -53,19 +54,17 @@ class _InicioPageState extends ConsumerState<InicioPage> {
     await _refrescar();
   }
 
-  Future<void> _cerrarSesion() async {
-    await ref.read(authRepositoryProvider).cerrarSesion();
-    if (!mounted) return;
-    Navigator.of(context).pop();
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Prueba de cola (T-04)'),
         actions: [
-          IconButton(onPressed: _cerrarSesion, icon: const Icon(Icons.logout)),
+          IconButton(
+            onPressed: () => cerrarSesionSegura(context, ref),
+            icon: const Icon(Icons.logout),
+            tooltip: 'Salir',
+          ),
         ],
       ),
       body: Column(

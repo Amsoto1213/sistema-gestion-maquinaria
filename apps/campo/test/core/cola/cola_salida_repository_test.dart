@@ -97,4 +97,18 @@ void main() {
     final pendientes = await repo.pendientes();
     expect(pendientes.map((f) => f.clientId), ['temprano', 'tarde']);
   });
+
+  test('borrarTodo vacía la cola (al cerrar sesión sin pendientes)', () async {
+    await repo.encolar(
+      clientId: 'x-1',
+      tipo: 'reporte_diario',
+      payloadJson: '{}',
+      capturadoEn: DateTime(2026, 10, 13),
+    );
+    await repo.marcarEnviado('x-1');
+
+    await repo.borrarTodo();
+
+    expect(await repo.porClientId('x-1'), isNull);
+  });
 }

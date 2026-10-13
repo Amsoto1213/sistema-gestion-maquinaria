@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'cola/cola_salida_repository.dart';
 import 'cola/enviador_cola.dart';
+import 'datos_campo/datos_campo_repository.dart';
 import 'db/app_database.dart';
 import 'supabase/auth_repository.dart';
 import 'supabase/supabase_config.dart';
@@ -21,4 +22,8 @@ final colaSalidaRepositoryProvider = Provider<ColaSalidaRepository>((ref) {
 
 final enviadorColaProvider = Provider<EnviadorCola>((ref) {
   return EnviadorCola(ref.watch(colaSalidaRepositoryProvider), supabase);
+});
+
+final datosCampoRepositoryProvider = Provider<DatosCampoRepository>((ref) {
+  return DatosCampoRepository(ref.watch(appDatabaseProvider), supabase);
 });

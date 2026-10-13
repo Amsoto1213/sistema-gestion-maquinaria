@@ -1,0 +1,91 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/datos_campo/datos_campo_repository.dart';
+import '../../core/providers.dart';
+import '../login/login_page.dart';
+import 'destino.dart';
+import 'inicio_page.dart';
+import 'pantalla_simple.dart';
+
+/// Decide, al abrir la app, si manda a Login o a la pantalla del rol.
+/// Con sesión previa y sin red, usa lo último guardado en caché (HU-01:
+/// "con sesión previa y sin red, entra con la sesión y los datos en caché").
+class AppRouterGate extends ConsumerStatefulWidget {
+  const AppRouterGate({super.key});
+
+  @override
+  ConsumerState<AppRouterGate> createState() => _AppRouterGateState();
+}
+
+class _AppRouterGateState extends ConsumerState<AppRouterGate> {
+  late Future<Destino> _destino;
+
+  @override
+  void initState() {
+    super.initState();
+    _destino = _resolver();
+  }
+
+  Future<Destino> _resolver() async {
+    final auth = ref.read(authRepositoryProvider);
+    if (!auth.haySesion) return Destino.login;
+    final datos = await ref.read(datosCampoRepositoryProvider).obtener();
+    return decidirDestino(haySesion: true, rol: DatosCampoRepository.rolDe(datos));
+  }
+
+  void _reintentar() => setState(() => _destino = _resolver());
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Destino>(
+      future: _destino,
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) {
+          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        }
+        switch (snapshot.data!) {
+          case Destino.login:
+            return const LoginPage();
+          case Destino.controlDiario:
+            // Interino: el formulario real llega en HU-11.
+            return const InicioPage();
+          case Destino.panelAdmin:
+            return const PantallaSimple(
+              titulo: 'Panel web',
+              mensaje:
+                  'Entre al panel desde un computador: esta app es para el equipo de campo.',
+            );
+          case Destino.proximamente:
+            return const PantallaSimple(
+              titulo: 'Próximamente',
+              mensaje: 'Esta pantalla llega en un sprint futuro.',
+            );
+          case Destino.sinDatosSinSenal:
+            return Scaffold(
+              body: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        'Sin señal: no hay datos guardados.\nConéctese a internet para iniciar.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 18),
+                      ),
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        onPressed: _reintentar,
+                        child: const Text('Reintentar'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+        }
+      },
+    );
+  }
+}

@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/datos_campo/datos_campo_repository.dart';
 import '../../core/providers.dart';
+import '../../core/supabase/usuario.dart';
+import '../inicio/destino.dart';
 import '../inicio/inicio_page.dart';
+import '../inicio/pantalla_simple.dart';
 
-/// Pantalla de usuario y clave. Mínima para T-04: valida que el APK puede
-/// iniciar sesión. HU-01 agrega la entrada sin red y la pantalla por rol.
+/// Pantalla de usuario y clave. Sin correo (CLAUDE.md regla 6): la persona
+/// solo ve su usuario.
 class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
 
@@ -36,15 +40,60 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             usuario: _usuarioCtrl.text,
             clave: _claveCtrl.text,
           );
-      if (!mounted) return;
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const InicioPage()),
-      );
-    } catch (e) {
-      setState(() => _error = 'Usuario o clave incorrectos');
-    } finally {
-      if (mounted) setState(() => _cargando = false);
+    } on UsuarioInvalidoException {
+      if (mounted) {
+        setState(() {
+          _error = 'Escriba solo su usuario (letras, números, puntos)';
+          _cargando = false;
+        });
+      }
+      return;
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _error = 'Usuario o clave incorrectos';
+          _cargando = false;
+        });
+      }
+      return;
     }
+
+    // Ya hay sesión: entrar siempre necesitó red, así que de una vez se
+    // trae y cachea datos_campo. Si justo ahora falla, se usa lo que ya
+    // hubiera guardado (no debería pasar en un primer login).
+    final repo = ref.read(datosCampoRepositoryProvider);
+    Map<String, dynamic>? datos;
+    try {
+      datos = await repo.refrescar();
+    } catch (_) {
+      datos = await repo.leerCache();
+    }
+    if (!mounted) return;
+    setState(() => _cargando = false);
+    _irA(decidirDestino(haySesion: true, rol: DatosCampoRepository.rolDe(datos)));
+  }
+
+  void _irA(Destino destino) {
+    final Widget pantalla = switch (destino) {
+      Destino.controlDiario => const InicioPage(), // interino hasta HU-11
+      Destino.panelAdmin => const PantallaSimple(
+          titulo: 'Panel web',
+          mensaje:
+              'Entre al panel desde un computador: esta app es para el equipo de campo.',
+        ),
+      Destino.proximamente => const PantallaSimple(
+          titulo: 'Próximamente',
+          mensaje: 'Esta pantalla llega en un sprint futuro.',
+        ),
+      Destino.sinDatosSinSenal || Destino.login => const PantallaSimple(
+          titulo: 'Sin datos',
+          mensaje:
+              'No se pudo traer su información. Verifique la señal e intente entrar de nuevo.',
+        ),
+    };
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => pantalla),
+    );
   }
 
   @override
