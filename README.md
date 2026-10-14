@@ -65,6 +65,26 @@ psql -d hn -f supabase/seed.sql
 psql -d hn -v ON_ERROR_STOP=1 -f supabase/tests/modelo_test.sql
 ```
 
+## Cargar el maestro de equipos y operadores (HU-07)
+
+Lee la pestaña `EQUIPOS` de `Formato_Preoperacional.xlsx`, crea equipos, usuarios de Auth,
+perfiles y asignaciones a la obra. Se puede repetir sin duplicar; no cambia la clave de un
+usuario que ya existe.
+
+```bash
+cd supabase/scripts && npm install
+# Solo reporte, sin escribir en Supabase:
+node --experimental-strip-types importar_maestro.ts --xlsx ../../Formato_Preoperacional.xlsx --obra "Obra Prueba" --dry-run
+# Cargar (la service role key va solo en el entorno, nunca en el repo):
+SUPABASE_URL=https://<ref>.supabase.co SUPABASE_SERVICE_ROLE_KEY=... \
+  node --experimental-strip-types importar_maestro.ts --xlsx ../../Formato_Preoperacional.xlsx --obra "Obra Prueba"
+npm test    # pruebas de la lógica pura
+```
+
+Salidas en `supabase/scripts/salida/` (fuera de Git): `inconsistencias.md` para H&N y
+`credenciales_<fecha>.csv` con usuario y clave inicial de los usuarios nuevos, para entregarlos en persona.
+Serie duplicada (MN-04 / RC-03): se cargan ambos sin serie y se reporta. Volqueta → rol `volquetero`; el resto → `operador`.
+
 ## Regenerar las plantillas del preoperacional
 
 ```bash
