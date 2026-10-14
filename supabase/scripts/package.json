@@ -1,0 +1,14 @@
+{
+  "name": "hyn-scripts",
+  "private": true,
+  "type": "module",
+  "description": "Scripts de datos (importador del maestro, HU-07). Se corren en local con la service role key; nunca en apps/.",
+  "scripts": {
+    "test": "node --experimental-strip-types --test importar_maestro_lib.test.ts",
+    "importar": "node --experimental-strip-types importar_maestro.ts"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.50.0",
+    "exceljs": "^4.4.0"
+  }
+}
