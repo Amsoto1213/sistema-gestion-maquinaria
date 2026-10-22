@@ -27,10 +27,20 @@ class ColaSalidaRepository {
         ));
   }
 
+  /// Lo que falta por enviar: nuevos y los que fallaron (sin señal, p. ej.).
+  /// Un 'error' se reintenta: si no, un envío hecho sin red no saldría nunca.
   Future<List<ColaSalidaData>> pendientes() {
     return (_db.select(_db.colaSalida)
-          ..where((t) => t.estado.equals('pendiente'))
+          ..where((t) => t.estado.isIn(const ['pendiente', 'error']))
           ..orderBy([(t) => OrderingTerm.asc(t.capturadoEn)]))
+        .get();
+  }
+
+  /// Todos los registros de un tipo, el más reciente primero.
+  Future<List<ColaSalidaData>> deTipo(String tipo) {
+    return (_db.select(_db.colaSalida)
+          ..where((t) => t.tipo.equals(tipo))
+          ..orderBy([(t) => OrderingTerm.desc(t.capturadoEn)]))
         .get();
   }
 

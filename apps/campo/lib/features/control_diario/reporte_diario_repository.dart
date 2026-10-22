@@ -1,0 +1,159 @@
+import 'dart:convert';
+
+import 'package:uuid/uuid.dart';
+
+import '../../core/cola/cola_salida_repository.dart';
+import '../../core/datos_campo/asignacion_campo.dart';
+import 'control_diario_form.dart';
+import 'fecha_colombia.dart';
+
+/// El reporte del día, venga de la cola local o del servidor.
+class ReporteDeHoy {
+  const ReporteDeHoy({
+    required this.lecturaFinal,
+    required this.huboStandby,
+    required this.novedades,
+    required this.novedadOtro,
+    required this.observaciones,
+    required this.enviado,
+    required this.firmado,
+    required this.aRevisar,
+  });
+
+  final double? lecturaFinal;
+  final bool huboStandby;
+  final List<String> novedades;
+  final String? novedadOtro;
+  final String? observaciones;
+
+  /// false: está en el celular esperando señal.
+  final bool enviado;
+
+  /// La administradora ya lo firmó en el panel.
+  final bool firmado;
+
+  /// El servidor lo marcó "a revisar" (no se rechaza; se revisa).
+  final bool aRevisar;
+}
+
+typedef VaciarCola = Future<void> Function();
+typedef ConsultarRemoto = Future<Map<String, dynamic>?> Function(String fecha);
+
+/// Control diario (HU-11): guarda primero en la cola local con su
+/// `client_id` y `capturado_en`; la cola lo inserta con
+/// `on conflict (client_id) do nothing` (CLAUDE.md reglas 1 y 4).
+class ReporteDiarioRepository {
+  ReporteDiarioRepository({
+    required this.cola,
+    required this.vaciarCola,
+    required this.consultarRemoto,
+    DateTime Function()? ahora,
+    Uuid? uuid,
+  })  : _ahora = ahora ?? DateTime.now,
+        _uuid = uuid ?? const Uuid();
+
+  static const tipo = 'reporte_diario';
+
+  final ColaSalidaRepository cola;
+  final VaciarCola vaciarCola;
+  final ConsultarRemoto consultarRemoto;
+  final DateTime Function() _ahora;
+  final Uuid _uuid;
+
+  /// Guarda y trata de enviar. Con o sin señal queda guardado: devuelve el
+  /// `client_id`. Persona, obra, equipo y fecha los fija el servidor desde
+  /// la asignación; aquí van solo como respaldo (CLAUDE.md regla 2).
+  Future<String> enviar({
+    required AsignacionCampo asignacion,
+    required double lecturaFinal,
+    required bool huboStandby,
+    required Set<NovedadDiaria> novedades,
+    required String novedadOtro,
+    required String observaciones,
+  }) async {
+    final instante = _ahora();
+    final clientId = _uuid.v4();
+    final otro = novedades.contains(NovedadDiaria.otro) ? novedadOtro.trim() : '';
+    final obs = observaciones.trim();
+    final payload = <String, dynamic>{
+      'client_id': clientId,
+      'operador_id': asignacion.operadorId,
+      'equipo_id': asignacion.equipoId,
+      'obra_id': asignacion.obraId,
+      'fecha': fechaColombia(instante),
+      'capturado_en': instante.toUtc().toIso8601String(),
+      'lectura_final': lecturaFinal,
+      'hubo_standby': huboStandby,
+      'novedades': novedades.map((n) => n.valor).toList()..sort(),
+      'novedad_otro': otro.isEmpty ? null : otro,
+      'observaciones': obs.isEmpty ? null : obs,
+    };
+    await cola.encolar(
+      clientId: clientId,
+      tipo: tipo,
+      payloadJson: jsonEncode(payload),
+      capturadoEn: instante,
+    );
+    await intentarEnviar();
+    return clientId;
+  }
+
+  /// Sin señal falla en silencio: el reporte sigue en la cola.
+  Future<void> intentarEnviar() async {
+    try {
+      await vaciarCola();
+    } catch (_) {}
+  }
+
+  /// El reporte de hoy, si ya hay uno: primero lo local (aunque esté sin
+  /// enviar) y, si no, lo que tenga el servidor (otro celular, reinstalación).
+  Future<ReporteDeHoy?> reporteDeHoy() async {
+    final hoy = fechaColombia(_ahora());
+    final locales = await cola.deTipo(tipo);
+    for (final fila in locales) {
+      if (fechaColombia(fila.capturadoEn) != hoy) continue;
+      final payload = jsonDecode(fila.payload) as Map<String, dynamic>;
+      if (fila.estado == 'enviado') {
+        final remoto = await _intentarRemoto(hoy);
+        if (remoto != null) return _desdeFila(remoto);
+      }
+      return _desdePayload(payload, enviado: fila.estado == 'enviado');
+    }
+    final remoto = await _intentarRemoto(hoy);
+    return remoto == null ? null : _desdeFila(remoto);
+  }
+
+  Future<Map<String, dynamic>?> _intentarRemoto(String fecha) async {
+    try {
+      return await consultarRemoto(fecha);
+    } catch (_) {
+      return null; // sin señal
+    }
+  }
+
+  ReporteDeHoy _desdePayload(Map<String, dynamic> p, {required bool enviado}) {
+    return ReporteDeHoy(
+      lecturaFinal: (p['lectura_final'] as num?)?.toDouble(),
+      huboStandby: p['hubo_standby'] as bool? ?? false,
+      novedades: List<String>.from(p['novedades'] as List? ?? const []),
+      novedadOtro: p['novedad_otro'] as String?,
+      observaciones: p['observaciones'] as String?,
+      enviado: enviado,
+      firmado: false,
+      aRevisar: false,
+    );
+  }
+
+  ReporteDeHoy _desdeFila(Map<String, dynamic> f) {
+    return ReporteDeHoy(
+      lecturaFinal: (f['lectura_final'] as num?)?.toDouble(),
+      huboStandby: f['hubo_standby'] as bool? ?? false,
+      novedades: List<String>.from(f['novedades'] as List? ?? const []),
+      novedadOtro: f['novedad_otro'] as String?,
+      observaciones: f['observaciones'] as String?,
+      enviado: true,
+      firmado: f['firmado_en'] != null,
+      aRevisar: f['estado'] == 'a_revisar',
+    );
+  }
+}

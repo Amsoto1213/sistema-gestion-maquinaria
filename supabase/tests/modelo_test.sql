@@ -262,5 +262,33 @@ exception when insufficient_privilege then raise notice 'ok  sin sesión no se l
 end $$;
 
 reset role;
+-- 10. HU-11: el tope de 24 h solo aplica a equipos en horas; el operador relee su reporte --------
+-- VOL-01 va en km: 100 km en un día es normal y no se manda a revisar.
+-- Sesión de servicio (sin auth.uid()): el trigger respeta lo enviado y no agrega motivos ajenos.
+select set_config('request.jwt.claim.sub', '', true);
+insert into public.reportes_diarios (client_id, operador_id, equipo_id, fecha, lectura_final, capturado_en)
+values (gen_random_uuid(), '00000000-0000-0000-0000-000000000002', public._eq('VOL-01'),
+        current_date - 4, 500, now() - interval '4 days'),
+       (gen_random_uuid(), '00000000-0000-0000-0000-000000000002', public._eq('VOL-01'),
+        current_date - 3, 600, now() - interval '3 days');
+select public._afirmar((select estado = 'enviado' and lectura_inicial = 500 and trabajado = 100
+                        from public.reportes_diarios
+                        where equipo_id = public._eq('VOL-01') and fecha = current_date - 3),
+  'en km no hay tope de 24: 100 km en un día queda enviado');
+delete from public.reportes_diarios where equipo_id = public._eq('VOL-01');
+update public.equipos set ultima_lectura = null, ultima_lectura_en = null where codigo = 'VOL-01';
+
+-- La app consulta su reporte de hoy por fecha: RLS le deja ver el suyo y solo el suyo.
+select public._como('op1');
+set local role authenticated;
+select public._afirmar((select count(*) from public.reportes_diarios
+                        where fecha = public.fecha_local(now())) = 1,
+  'el operador relee su reporte de hoy filtrando por fecha');
+select public._como('op2');
+select public._afirmar((select count(*) from public.reportes_diarios
+                        where fecha = public.fecha_local(now())) = 0,
+  'y otro operador no ve el de hoy de op1');
+reset role;
+
 \echo 'TODAS LAS PRUEBAS PASARON'
 rollback;

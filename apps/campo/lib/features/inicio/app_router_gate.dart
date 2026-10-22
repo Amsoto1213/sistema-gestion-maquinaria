@@ -5,7 +5,7 @@ import '../../core/datos_campo/datos_campo_repository.dart';
 import '../../core/providers.dart';
 import '../login/login_page.dart';
 import 'destino.dart';
-import 'inicio_page.dart';
+import '../control_diario/control_diario_page.dart';
 import 'pantalla_simple.dart';
 
 /// Decide, al abrir la app, si manda a Login o a la pantalla del rol.
@@ -48,8 +48,8 @@ class _AppRouterGateState extends ConsumerState<AppRouterGate> {
           case Destino.login:
             return const LoginPage();
           case Destino.controlDiario:
-            // Interino: el formulario real llega en HU-11.
-            return const InicioPage();
+            
+            return const ControlDiarioPage();
           case Destino.panelAdmin:
             return const PantallaSimple(
               titulo: 'Panel web',
