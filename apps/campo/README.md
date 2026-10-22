@@ -7,11 +7,18 @@ Contexto del proyecto: [`../../CLAUDE.md`](../../CLAUDE.md). Modelo de datos: [`
 
 ```bash
 flutter pub get
+# Contra el proyecto dev (lo normal): los valores públicos ya están en el archivo
+flutter run --release --dart-define-from-file=dart_defines.dev.json
+# Contra prod (solo para probar el APK de prod; ver la regla de entornos en el README raíz)
+flutter run --release --dart-define-from-file=dart_defines.prod.json
+# Contra el Supabase local de Docker
 flutter run \
   --dart-define=SUPABASE_URL=http://127.0.0.1:54321 \
   --dart-define=SUPABASE_PUBLISHABLE_KEY=<PUBLISHABLE_KEY de `supabase start`> \
   --dart-define=DOMINIO_USUARIOS=hyn.local
 ```
+
+Esos valores quedan **dentro del APK**: una vez compilado no hace falta pasar nada al instalarlo. Cada APK apunta a un solo proyecto.
 
 Sin esos `--dart-define`, `Supabase.initialize` falla (`Config.configurado` queda en `false`).
 

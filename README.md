@@ -64,6 +64,20 @@ supabase db push
 
 `supabase/config.toml` fija `major_version = 17`: si el proyecto dev o prod corre otra versión de Postgres, ajustar aquí para que coincida (`supabase link` avisa si no calzan).
 
+## Llaves y variables
+
+- **`.env.example`** (en Git): refs, URLs y claves *publicables* de dev y prod. Las publicables no son secretas: van dentro de cada APK y las protege RLS.
+- **`.env.local`** (local, ignorado por Git, permisos 600): copia de `.env.example` con la service role key de **dev**. La de **prod** no se guarda en ningún archivo: se obtiene con un token cuando hace falta (instrucciones en `.env.example`).
+- **`apps/campo/dart_defines.dev.json` / `.prod.json`** (en Git, solo valores públicos): `flutter run --release --dart-define-from-file=dart_defines.dev.json`.
+- **Secretos del repo en GitHub:** `SUPABASE_URL_DEV` y `SUPABASE_PUBLISHABLE_KEY_DEV` (el CI compila el APK de dev). No hay `_PROD`.
+- **Nunca** en Git ni en `apps/`: la service role key y el token del CLI. El token se genera en Account → Access Tokens con alcance a la organización (uno limitado a un proyecto no ve el otro) y se revoca al terminar.
+
+```bash
+set -a; source .env.local; set +a        # carga DEV_* y PROD_* en esta terminal
+```
+
+Estado del Sprint 1 y traspaso al siguiente: [`docs/sprints/S1-review.md`](docs/sprints/S1-review.md).
+
 ## Levantar Supabase en local (Docker)
 
 ```bash
