@@ -1,0 +1,83 @@
+import 'package:flutter/material.dart';
+
+import 'control_diario_form.dart';
+import 'reporte_diario_repository.dart';
+
+/// El reporte del día en solo lectura, en lugar del formulario (HU-11:
+/// "enviado el del día, la app muestra el reporte").
+class ReporteEnviadoView extends StatelessWidget {
+  const ReporteEnviadoView({
+    required this.reporte,
+    required this.etiquetaLectura,
+    super.key,
+  });
+
+  final ReporteDeHoy reporte;
+  final String etiquetaLectura;
+
+  String get _estado {
+    if (!reporte.enviado) return 'Guardado en el celular. Se enviará cuando haya señal.';
+    if (reporte.firmado) return 'Enviado y firmado.';
+    if (reporte.aRevisar) return 'Enviado. La administradora lo va a revisar.';
+    return 'Enviado. Pendiente de firma.';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final novedades = reporte.novedades
+        .map((v) => NovedadDiaria.desdeValor(v)?.etiqueta ?? v)
+        .toList();
+    if (reporte.novedadOtro != null) {
+      novedades.removeWhere((n) => n == NovedadDiaria.otro.etiqueta);
+      novedades.add('Otro: ${reporte.novedadOtro}');
+    }
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Card(
+          color: reporte.enviado ? Colors.green.shade50 : Colors.amber.shade50,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              _estado,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        _Dato(
+          etiqueta: etiquetaLectura,
+          valor: reporte.lecturaFinal == null ? '-' : formatoLectura(reporte.lecturaFinal!),
+        ),
+        _Dato(etiqueta: 'Standby', valor: reporte.huboStandby ? 'Sí' : 'No'),
+        _Dato(
+          etiqueta: 'Novedades',
+          valor: novedades.isEmpty ? 'Ninguna' : novedades.join(', '),
+        ),
+        if (reporte.observaciones != null)
+          _Dato(etiqueta: 'Observaciones', valor: reporte.observaciones!),
+      ],
+    );
+  }
+}
+
+class _Dato extends StatelessWidget {
+  const _Dato({required this.etiqueta, required this.valor});
+
+  final String etiqueta;
+  final String valor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(etiqueta, style: const TextStyle(fontSize: 14, color: Colors.black54)),
+          Text(valor, style: const TextStyle(fontSize: 20)),
+        ],
+      ),
+    );
+  }
+}

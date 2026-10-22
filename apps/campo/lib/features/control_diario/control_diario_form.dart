@@ -1,0 +1,89 @@
+/// Novedades del día (enum `novedad_diaria` en la base). `valor` es lo que
+/// viaja al servidor; `etiqueta`, lo que ve la persona.
+enum NovedadDiaria {
+  varado('varado', 'Varado'),
+  varadoCombustible('varado_combustible', 'Varado por combustible'),
+  pinchado('pinchado', 'Pinchado'),
+  mantenimiento('mantenimiento', 'Mantenimiento'),
+  otro('otro', 'Otro');
+
+  const NovedadDiaria(this.valor, this.etiqueta);
+  final String valor;
+  final String etiqueta;
+
+  static NovedadDiaria? desdeValor(String valor) {
+    for (final n in values) {
+      if (n.valor == valor) return n;
+    }
+    return null;
+  }
+}
+
+class ResultadoControl {
+  const ResultadoControl.ok({required this.lecturaFinal, required this.trabajado})
+      : error = null;
+  const ResultadoControl.error(this.error)
+      : lecturaFinal = null,
+        trabajado = null;
+
+  final String? error;
+  final double? lecturaFinal;
+
+  /// Final menos anterior (null si no hay lectura anterior).
+  final double? trabajado;
+
+  bool get esValido => error == null;
+}
+
+final RegExp _formatoLectura = RegExp(r'^\d{1,8}([.,]\d)?$');
+
+/// 1250 o 1250,5 → número. Null si no tiene forma de lectura (un decimal).
+double? leerLectura(String texto) {
+  final t = texto.trim();
+  if (!_formatoLectura.hasMatch(t)) return null;
+  return double.tryParse(t.replaceAll(',', '.'));
+}
+
+/// 1250.0 → "1250"; 1250.5 → "1250,5".
+String formatoLectura(double v) {
+  final texto = v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+  return texto.replaceAll('.', ',');
+}
+
+/// Validación de la app (HU-11): final ≥ anterior y, en horas, ≤ 24 h de
+/// diferencia. El servidor vuelve a validar y marca a revisar; aquí se evita
+/// el error de digitación antes de enviar.
+ResultadoControl validarControlDiario({
+  required String lecturaTexto,
+  required double? lecturaAnterior,
+  required String unidad,
+  required double maxHoras,
+  required Set<NovedadDiaria> novedades,
+  required String otroTexto,
+}) {
+  if (lecturaTexto.trim().isEmpty) {
+    return const ResultadoControl.error('Escriba la lectura final.');
+  }
+  final lectura = leerLectura(lecturaTexto);
+  if (lectura == null) {
+    return const ResultadoControl.error('Use solo números y un decimal. Ejemplo: 1250,5');
+  }
+  double? trabajado;
+  if (lecturaAnterior != null) {
+    if (lectura < lecturaAnterior) {
+      return ResultadoControl.error(
+        'Es menor que la anterior (${formatoLectura(lecturaAnterior)}). Revísela.',
+      );
+    }
+    trabajado = double.parse((lectura - lecturaAnterior).toStringAsFixed(1));
+    if (unidad == 'h' && trabajado > maxHoras) {
+      return ResultadoControl.error(
+        'Son más de ${maxHoras.toStringAsFixed(0)} h desde la anterior. Revísela.',
+      );
+    }
+  }
+  if (novedades.contains(NovedadDiaria.otro) && otroTexto.trim().isEmpty) {
+    return const ResultadoControl.error('Cuéntenos qué pasó en "Otro".');
+  }
+  return ResultadoControl.ok(lecturaFinal: lectura, trabajado: trabajado);
+}

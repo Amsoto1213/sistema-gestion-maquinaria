@@ -1,0 +1,289 @@
+import 'dart:async';
+
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/datos_campo/asignacion_campo.dart';
+import '../../core/providers.dart';
+import '../inicio/cerrar_sesion.dart';
+import 'control_diario_form.dart';
+import 'control_diario_providers.dart';
+import 'fecha_colombia.dart';
+import 'reporte_diario_repository.dart';
+import 'reporte_enviado_view.dart';
+
+/// Control diario del operador (HU-11): obra, equipo y fecha bloqueados;
+/// solo la lectura final, standby, novedades y observaciones.
+class ControlDiarioPage extends ConsumerStatefulWidget {
+  const ControlDiarioPage({super.key});
+
+  @override
+  ConsumerState<ControlDiarioPage> createState() => _ControlDiarioPageState();
+}
+
+class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
+  final _lecturaCtrl = TextEditingController();
+  final _otroCtrl = TextEditingController();
+  final _observacionesCtrl = TextEditingController();
+  final _novedades = <NovedadDiaria>{};
+  StreamSubscription<List<ConnectivityResult>>? _red;
+
+  bool _cargando = true;
+  bool _enviando = false;
+  bool _standby = false;
+  String? _error;
+  AsignacionCampo? _asignacion;
+  ReporteDeHoy? _reporte;
+
+  @override
+  void initState() {
+    super.initState();
+    _cargar();
+    _red = Connectivity().onConnectivityChanged.listen((estados) {
+      if (estados.any((e) => e != ConnectivityResult.none)) _alVolverLaRed();
+    });
+  }
+
+  @override
+  void dispose() {
+    _red?.cancel();
+    _lecturaCtrl.dispose();
+    _otroCtrl.dispose();
+    _observacionesCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _cargar() async {
+    final repo = ref.read(reporteDiarioRepositoryProvider);
+    // Primero lo pendiente: así la lectura anterior ya incluye lo enviado.
+    await repo.intentarEnviar();
+    // Con red trae datos frescos; sin red, lo que quedó guardado.
+    final datos = await ref.read(datosCampoRepositoryProvider).obtener();
+    final reporte = await repo.reporteDeHoy();
+    if (!mounted) return;
+    setState(() {
+      _asignacion = AsignacionCampo.desde(datos);
+      _reporte = reporte;
+      _cargando = false;
+    });
+  }
+
+  Future<void> _alVolverLaRed() async {
+    final repo = ref.read(reporteDiarioRepositoryProvider);
+    await repo.intentarEnviar();
+    final reporte = await repo.reporteDeHoy();
+    if (!mounted || reporte == null) return;
+    setState(() => _reporte = reporte);
+  }
+
+  String get _etiquetaLectura =>
+      _asignacion?.unidad == 'km' ? 'Kilometraje final' : 'Horómetro final';
+
+  String get _etiquetaTrabajado =>
+      _asignacion?.unidad == 'km' ? 'Km recorridos' : 'Horas trabajadas';
+
+  String? get _textoTrabajado {
+    final lectura = leerLectura(_lecturaCtrl.text);
+    final anterior = _asignacion?.lecturaAnterior;
+    if (lectura == null || anterior == null || lectura < anterior) return null;
+    final trabajado = double.parse((lectura - anterior).toStringAsFixed(1));
+    return '$_etiquetaTrabajado: ${formatoLectura(trabajado)}';
+  }
+
+  Future<void> _enviar() async {
+    final asignacion = _asignacion;
+    if (asignacion == null) return;
+    final resultado = validarControlDiario(
+      lecturaTexto: _lecturaCtrl.text,
+      lecturaAnterior: asignacion.lecturaAnterior,
+      unidad: asignacion.unidad,
+      maxHoras: asignacion.maxHoras,
+      novedades: _novedades,
+      otroTexto: _otroCtrl.text,
+    );
+    if (!resultado.esValido) {
+      setState(() => _error = resultado.error);
+      return;
+    }
+    setState(() {
+      _error = null;
+      _enviando = true;
+    });
+    final repo = ref.read(reporteDiarioRepositoryProvider);
+    await repo.enviar(
+      asignacion: asignacion,
+      lecturaFinal: resultado.lecturaFinal!,
+      huboStandby: _standby,
+      novedades: _novedades,
+      novedadOtro: _otroCtrl.text,
+      observaciones: _observacionesCtrl.text,
+    );
+    final reporte = await repo.reporteDeHoy();
+    if (!mounted) return;
+    setState(() {
+      _reporte = reporte;
+      _enviando = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Control diario'),
+        actions: [
+          IconButton(
+            onPressed: () => cerrarSesionSegura(context, ref),
+            icon: const Icon(Icons.logout),
+            tooltip: 'Salir',
+          ),
+        ],
+      ),
+      body: _cuerpo(),
+    );
+  }
+
+  Widget _cuerpo() {
+    if (_cargando) return const Center(child: CircularProgressIndicator());
+    final asignacion = _asignacion;
+    if (asignacion == null) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Text(
+            'No tiene equipo asignado.\nHable con la administradora.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 18),
+          ),
+        ),
+      );
+    }
+    final reporte = _reporte;
+    if (reporte != null) {
+      return ReporteEnviadoView(reporte: reporte, etiquetaLectura: _etiquetaLectura);
+    }
+    return _formulario(asignacion);
+  }
+
+  Widget _formulario(AsignacionCampo a) {
+    final trabajado = _textoTrabajado;
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _Bloqueado(etiqueta: 'Obra', valor: a.obraNombre),
+                _Bloqueado(
+                  etiqueta: 'Equipo',
+                  valor: [a.equipoCodigo, a.equipoDescripcion]
+                      .where((s) => s.isNotEmpty)
+                      .join(' · '),
+                ),
+                _Bloqueado(etiqueta: 'Fecha', valor: fechaColombiaLegible(DateTime.now())),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          controller: _lecturaCtrl,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          style: const TextStyle(fontSize: 24),
+          decoration: InputDecoration(labelText: _etiquetaLectura),
+          onChanged: (_) => setState(() => _error = null),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          trabajado ??
+              (a.lecturaAnterior == null
+                  ? 'Es el primer reporte de este equipo.'
+                  : 'Anterior: ${formatoLectura(a.lecturaAnterior!)}'),
+          style: const TextStyle(fontSize: 13, color: Colors.black54),
+        ),
+        const SizedBox(height: 16),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('¿Hubo standby?', style: TextStyle(fontSize: 18)),
+          subtitle: Text(_standby ? 'Sí' : 'No'),
+          value: _standby,
+          onChanged: (v) => setState(() => _standby = v),
+        ),
+        const SizedBox(height: 8),
+        const Text('Novedades', style: TextStyle(fontSize: 18)),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final n in NovedadDiaria.values)
+              FilterChip(
+                label: Text(n.etiqueta),
+                selected: _novedades.contains(n),
+                onSelected: (sel) => setState(() {
+                  sel ? _novedades.add(n) : _novedades.remove(n);
+                  _error = null;
+                }),
+              ),
+          ],
+        ),
+        if (_novedades.contains(NovedadDiaria.otro))
+          TextField(
+            controller: _otroCtrl,
+            decoration: const InputDecoration(labelText: '¿Qué pasó?'),
+            onChanged: (_) => setState(() => _error = null),
+          ),
+        const SizedBox(height: 16),
+        TextField(
+          controller: _observacionesCtrl,
+          maxLines: 3,
+          decoration: const InputDecoration(labelText: 'Observaciones (opcional)'),
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: 12),
+          Text(_error!, style: const TextStyle(color: Colors.red, fontSize: 16)),
+        ],
+        const SizedBox(height: 24),
+        SizedBox(
+          height: 52,
+          child: FilledButton(
+            onPressed: _enviando ? null : _enviar,
+            child: _enviando
+                ? const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text('Enviar', style: TextStyle(fontSize: 18)),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Bloqueado extends StatelessWidget {
+  const _Bloqueado({required this.etiqueta, required this.valor});
+
+  final String etiqueta;
+  final String valor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 70,
+            child: Text(etiqueta, style: const TextStyle(color: Colors.black54)),
+          ),
+          Expanded(child: Text(valor, style: const TextStyle(fontSize: 18))),
+          const Icon(Icons.lock_outline, size: 16, color: Colors.black38),
+        ],
+      ),
+    );
+  }
+}

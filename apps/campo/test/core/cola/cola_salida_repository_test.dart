@@ -64,6 +64,28 @@ void main() {
     expect(fila.ultimoError, 'sin señal otra vez');
   });
 
+  test('un envío con error sigue en pendientes: se reintenta', () async {
+    await repo.encolar(
+      clientId: 'e-1',
+      tipo: 'reporte_diario',
+      payloadJson: '{}',
+      capturadoEn: DateTime(2026, 10, 13),
+    );
+    await repo.marcarError('e-1', 'sin señal');
+
+    final pendientes = await repo.pendientes();
+    expect(pendientes.map((f) => f.clientId), ['e-1']);
+  });
+
+  test('deTipo trae solo ese tipo, el más reciente primero', () async {
+    await repo.encolar(clientId: 'r-1', tipo: 'reporte_diario', payloadJson: '{}', capturadoEn: DateTime(2026, 10, 12));
+    await repo.encolar(clientId: 'r-2', tipo: 'reporte_diario', payloadJson: '{}', capturadoEn: DateTime(2026, 10, 13));
+    await repo.encolar(clientId: 'o-1', tipo: 'otro', payloadJson: '{}', capturadoEn: DateTime(2026, 10, 14));
+
+    final filas = await repo.deTipo('reporte_diario');
+    expect(filas.map((f) => f.clientId), ['r-2', 'r-1']);
+  });
+
   test('reenviar el mismo client_id no duplica la fila (reintento)', () async {
     final ahora = DateTime(2026, 10, 13);
     for (var i = 0; i < 3; i++) {

@@ -1,0 +1,93 @@
+import 'package:campo/features/control_diario/control_diario_form.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+ResultadoControl validar(
+  String texto, {
+  double? anterior = 1000,
+  String unidad = 'h',
+  Set<NovedadDiaria> novedades = const {},
+  String otro = '',
+}) {
+  return validarControlDiario(
+    lecturaTexto: texto,
+    lecturaAnterior: anterior,
+    unidad: unidad,
+    maxHoras: 24,
+    novedades: novedades,
+    otroTexto: otro,
+  );
+}
+
+void main() {
+  group('leerLectura', () {
+    test('acepta entero, punto o coma con un decimal', () {
+      expect(leerLectura('1250'), 1250);
+      expect(leerLectura('1250.5'), 1250.5);
+      expect(leerLectura(' 1250,5 '), 1250.5);
+    });
+
+    test('rechaza más de un decimal, negativos y texto', () {
+      expect(leerLectura('1250,55'), isNull);
+      expect(leerLectura('-5'), isNull);
+      expect(leerLectura('12a'), isNull);
+      expect(leerLectura(''), isNull);
+    });
+  });
+
+  group('validarControlDiario', () {
+    test('final mayor que la anterior calcula lo trabajado', () {
+      final r = validar('1008,5');
+      expect(r.esValido, isTrue);
+      expect(r.lecturaFinal, 1008.5);
+      expect(r.trabajado, 8.5);
+    });
+
+    test('final igual a la anterior es válido (0 horas)', () {
+      final r = validar('1000');
+      expect(r.esValido, isTrue);
+      expect(r.trabajado, 0);
+    });
+
+    test('final menor que la anterior se avisa', () {
+      final r = validar('999');
+      expect(r.esValido, isFalse);
+      expect(r.error, contains('menor'));
+    });
+
+    test('más de 24 h en equipo en horas se avisa; exactamente 24 pasa', () {
+      expect(validar('1025').esValido, isFalse);
+      expect(validar('1024').esValido, isTrue);
+    });
+
+    test('en km no hay tope de 24', () {
+      final r = validar('1500', unidad: 'km');
+      expect(r.esValido, isTrue);
+      expect(r.trabajado, 500);
+    });
+
+    test('primer reporte sin lectura anterior: válido y sin trabajado', () {
+      final r = validar('5000', anterior: null);
+      expect(r.esValido, isTrue);
+      expect(r.trabajado, isNull);
+    });
+
+    test('"Otro" sin texto se avisa; con texto pasa', () {
+      expect(validar('1005', novedades: {NovedadDiaria.otro}).esValido, isFalse);
+      expect(
+        validar('1005', novedades: {NovedadDiaria.otro}, otro: 'Se soltó una manguera')
+            .esValido,
+        isTrue,
+      );
+    });
+
+    test('vacío y con formato raro se avisan', () {
+      expect(validar('').error, contains('Escriba'));
+      expect(validar('mil').error, contains('números'));
+    });
+  });
+
+  test('formatoLectura usa coma y quita el .0', () {
+    expect(formatoLectura(1250), '1250');
+    expect(formatoLectura(1250.5), '1250,5');
+  });
+}
