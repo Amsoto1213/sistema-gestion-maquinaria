@@ -23,6 +23,25 @@ En Supabase: el proyecto actual (esquema v0.1.x) pasa a ser **dev** si no tiene 
 
 ## Supabase: dev y prod (T-01)
 
+| | **dev** | **prod** |
+|---|---|---|
+| Ref (no es secreto) | `kxlwjhpuyesohliwuqwk` | `ejtwjbsqfbzvkoavuiba` |
+| Región | us-east-1 | us-east-2 |
+| Datos | De prueba (seed, "Obra Prueba", usuarios de prueba) | Reales de H&N: nada de seed |
+| Cómo recibe cambios | `db reset --linked` o `db push` | **Solo `db push`** de migraciones ya probadas |
+
+**Regla de seguridad:** el CLI apunta a un solo proyecto a la vez (el "vinculado", en `supabase/.temp/`). Déjelo
+siempre vinculado a **dev**. Para prod: vincular, `db push --dry-run`, `db push`, y volver a vincular dev
+**de inmediato**. Nunca correr `db reset` ni `modelo_test.sql` con prod vinculado (el reset la borra; las pruebas
+asumen el seed). Antes de cualquier comando destructivo: `cat supabase/.temp/project-ref`.
+
+El token de acceso del CLI (Account → Access Tokens) debe tener alcance sobre la organización o sobre ambos
+proyectos; un token limitado a un proyecto no ve el otro (error 403 al vincular).
+
+Estado de prod: las 9 migraciones aplicadas con `db push` (22 tablas, todas con RLS, 44 políticas, 5 plantillas con
+234 ítems y 92 críticos, job `novedades-vencidas`), sin seed y sin usuarios. Faltan los operadores reales
+(importador con la service role key de prod) y la obra real.
+
 Dos proyectos Supabase, el mismo esquema versionado en `supabase/migrations/`:
 
 - **dev**: para desarrollo y para correr `modelo_test.sql`. Lleva `seed.sql` (datos de prueba).
