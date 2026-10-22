@@ -92,10 +92,10 @@ no sirve. Hasta que llegue el restablecimiento desde el panel (HU-03, S6), la cl
 
 ```bash
 cd supabase/scripts
-SUPABASE_URL=https://<ref>.supabase.co SUPABASE_SERVICE_ROLE_KEY=... \
-  node --experimental-strip-types cambiar_clave.ts --usuario fredy              # genera una de 8 caracteres
-  node --experimental-strip-types cambiar_clave.ts --usuario fredy --clave Abc12345   # o la que usted elija
-  node --experimental-strip-types cambiar_clave.ts --usuario fredy --dry-run          # solo verifica que existe
+export SUPABASE_URL=https://<ref>.supabase.co SUPABASE_SERVICE_ROLE_KEY=...   # solo en esta terminal
+node --experimental-strip-types cambiar_clave.ts --usuario fredy                  # genera una de 8 caracteres
+node --experimental-strip-types cambiar_clave.ts --usuario fredy --clave Abc12345 # o la que usted elija
+node --experimental-strip-types cambiar_clave.ts --usuario fredy --dry-run        # solo verifica que existe
 ```
 
 La clave se muestra una sola vez en la terminal y no se guarda en ningún archivo. Mínimo 6 caracteres, sin espacios.
