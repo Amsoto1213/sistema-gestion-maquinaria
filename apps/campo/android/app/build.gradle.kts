@@ -21,9 +21,8 @@ android {
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         // flutter.minSdkVersion resuelve a 24 (Android 7.0) con Flutter 3.47.7:
         // es el piso real del motor de Flutter, no de este proyecto. Un valor
-        // más bajo escrito a mano aquí lo revierte el propio `flutter build`
-        // (riesgo: CLAUDE.md pide gama baja; confirmar con H&N que ningún
-        // operador tiene Android 6).
+        // más bajo escrito a mano aquí lo revierte el propio `flutter build`.
+        // H&N confirmó (oct 2026) que ningún operador tiene Android 6.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION

@@ -2,6 +2,8 @@
 -- Pruebas del modelo: reglas del servidor y RLS por rol.
 -- Corre sobre una base con migraciones + seed:   psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/modelo_test.sql
 -- Todo ocurre en una transacción que se revierte: no deja datos.
+-- Pensada para una base recién reseteada (db reset) con solo el seed: asume UNA obra y 21 equipos
+-- sin asignaciones. En dev con datos del importador (2 obras, 19 asignaciones) no corre; para eso está el CI.
 -- =============================================================================
 \set QUIET on
 \pset tuples_only on

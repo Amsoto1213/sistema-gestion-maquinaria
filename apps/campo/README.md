@@ -26,8 +26,8 @@ revierte cualquier valor menor escrito a mano, así que no vale la pena fijarlo.
 Si alguna vez hace falta bajar el piso (un operador con Android 6, por ejemplo),
 hay que revisar si una versión de Flutter más vieja lo permite y si los plugins
 nativos en uso (`sqlite3_flutter_libs`, `workmanager`) lo soportan: `workmanager_android`
-ya exige mínimo 23. Por ahora falta confirmar con H&N que ningún celular de la
-flota está por debajo de Android 7.0.
+ya exige mínimo 23. H&N confirmó (oct 2026) que ningún celular de la flota está por
+debajo de Android 7.0.
 
 ## Generar el código de drift
 
