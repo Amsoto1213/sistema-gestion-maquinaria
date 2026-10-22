@@ -85,6 +85,22 @@ Salidas en `supabase/scripts/salida/` (fuera de Git): `inconsistencias.md` para 
 `credenciales_<fecha>.csv` con usuario y clave inicial de los usuarios nuevos, para entregarlos en persona.
 Serie duplicada (MN-04 / RC-03): se cargan ambos sin serie y se reporta. Volqueta → rol `volquetero`; el resto → `operador`.
 
+## Cambiar la clave de un usuario de campo
+
+Los correos son sintéticos (`usuario@hyn.local`) y no reciben mensajes, así que "recuperar por correo"
+no sirve. Hasta que llegue el restablecimiento desde el panel (HU-03, S6), la clave se fija con la Admin API:
+
+```bash
+cd supabase/scripts
+SUPABASE_URL=https://<ref>.supabase.co SUPABASE_SERVICE_ROLE_KEY=... \
+  node --experimental-strip-types cambiar_clave.ts --usuario fredy              # genera una de 8 caracteres
+  node --experimental-strip-types cambiar_clave.ts --usuario fredy --clave Abc12345   # o la que usted elija
+  node --experimental-strip-types cambiar_clave.ts --usuario fredy --dry-run          # solo verifica que existe
+```
+
+La clave se muestra una sola vez en la terminal y no se guarda en ningún archivo. Mínimo 6 caracteres, sin espacios.
+Deja `debe_cambiar_clave = true` para cuando la app lo use (HU-03).
+
 ## Regenerar las plantillas del preoperacional
 
 ```bash

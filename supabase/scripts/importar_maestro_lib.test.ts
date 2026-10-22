@@ -5,6 +5,7 @@ import {
   planificar,
   tipoDeEquipo,
   usuarioBase,
+  validarClave,
   type FilaMaestro,
 } from './importar_maestro_lib.ts';
 
@@ -81,4 +82,11 @@ test('tipo desconocido no se carga y es bloqueante', () => {
   const plan = planificar([fila({ codigo: 'GR-01', equipo: 'GRÚA' })]);
   assert.equal(plan.equipos.length, 0);
   assert.equal(plan.avisos[0].nivel, 'bloqueante');
+});
+
+test('validarClave: mínimo 6 y sin espacios', () => {
+  assert.equal(validarClave('abc123'), null);
+  assert.match(validarClave('abc12')!, /al menos 6/);
+  assert.match(validarClave('abc 123')!, /espacios/);
+  assert.equal(validarClave(generarClave()), null);
 });
