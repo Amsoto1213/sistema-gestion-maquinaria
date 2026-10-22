@@ -106,6 +106,13 @@ export function generarClave(largo = 8): string {
   return clave;
 }
 
+/** Política mínima de clave: Auth exige 6 caracteres (config.toml, minimum_password_length). */
+export function validarClave(clave: string): string | null {
+  if (clave.length < 6) return 'La clave debe tener al menos 6 caracteres.';
+  if (/\s/.test(clave)) return 'La clave no puede tener espacios.';
+  return null;
+}
+
 function vacioANulo(valor: string): string | null {
   const v = valor.trim();
   return v === '' ? null : v;
