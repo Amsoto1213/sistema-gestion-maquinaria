@@ -11,9 +11,16 @@ on:
 # Hoy no se puede exigir (el repo privado no tiene protección de rama en el
 # plan gratuito); si se pasa a GitHub Pro, marcar `ci-ok` como requerido.
 
+permissions:
+  contents: read
+
 jobs:
   cambios:
     runs-on: ubuntu-latest
+    # paths-filter lista los archivos del PR por la API.
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       campo: ${{ steps.filtro.outputs.campo }}
       base: ${{ steps.filtro.outputs.base }}
