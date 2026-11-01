@@ -29,6 +29,7 @@ class ColaSalidaRepository {
 
   /// Lo que falta por enviar: nuevos y los que fallaron (sin señal, p. ej.).
   /// Un 'error' se reintenta: si no, un envío hecho sin red no saldría nunca.
+  /// Un 'fallido' no: llegó al tope y espera el botón "Reintentar".
   Future<List<ColaSalidaData>> pendientes() {
     return (_db.select(_db.colaSalida)
           ..where((t) => t.estado.isIn(const ['pendiente', 'error']))
@@ -57,15 +58,43 @@ class ColaSalidaRepository {
         .write(const ColaSalidaCompanion(estado: Value('enviado')));
   }
 
-  Future<void> marcarError(String clientId, String error) async {
+  /// Todo lo que el servidor aún no tiene, incluidos los `fallido`: un
+  /// reporte que no se pudo enviar sigue siendo del celular y no se borra.
+  Future<List<ColaSalidaData>> sinEnviar() {
+    return (_db.select(_db.colaSalida)
+          ..where((t) => t.estado.isIn(const ['pendiente', 'error', 'fallido']))
+          ..orderBy([(t) => OrderingTerm.asc(t.capturadoEn)]))
+        .get();
+  }
+
+  /// Tope de intentos con error del servidor antes de pasar a `fallido`.
+  static const maxIntentos = 5;
+
+  /// [cuentaIntento] false: no hubo señal o venció la sesión; se reintenta
+  /// sin gastar el tope. Con true, al llegar a [maxIntentos] el reporte pasa
+  /// a `fallido`: se deja de reintentar solo, pero se conserva y se ve.
+  Future<void> marcarError(
+    String clientId,
+    String error, {
+    bool cuentaIntento = true,
+  }) async {
     final fila = await porClientId(clientId);
-    final intentosNuevos = (fila?.intentos ?? 0) + 1;
+    final intentosNuevos = (fila?.intentos ?? 0) + (cuentaIntento ? 1 : 0);
+    final fallido = cuentaIntento && intentosNuevos >= maxIntentos;
     await (_db.update(_db.colaSalida)..where((t) => t.clientId.equals(clientId))).write(
       ColaSalidaCompanion(
-        estado: const Value('error'),
+        estado: Value(fallido ? 'fallido' : 'error'),
         ultimoError: Value(error),
         intentos: Value(intentosNuevos),
       ),
+    );
+  }
+
+  /// Botón "Reintentar" de la persona: los `fallido` vuelven a la cola con
+  /// el contador en cero.
+  Future<void> reintentarFallidos() {
+    return (_db.update(_db.colaSalida)..where((t) => t.estado.equals('fallido'))).write(
+      const ColaSalidaCompanion(estado: Value('pendiente'), intentos: Value(0)),
     );
   }
 }

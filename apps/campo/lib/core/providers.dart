@@ -21,7 +21,7 @@ final colaSalidaRepositoryProvider = Provider<ColaSalidaRepository>((ref) {
 });
 
 final enviadorColaProvider = Provider<EnviadorCola>((ref) {
-  return EnviadorCola(ref.watch(colaSalidaRepositoryProvider), supabase);
+  return EnviadorCola.supabase(ref.watch(colaSalidaRepositoryProvider), supabase);
 });
 
 final datosCampoRepositoryProvider = Provider<DatosCampoRepository>((ref) {

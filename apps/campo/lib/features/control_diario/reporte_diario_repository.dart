@@ -18,6 +18,7 @@ class ReporteDeHoy {
     required this.enviado,
     required this.firmado,
     required this.aRevisar,
+    this.fallido = false,
   });
 
   final double? lecturaFinal;
@@ -34,9 +35,14 @@ class ReporteDeHoy {
 
   /// El servidor lo marcó "a revisar" (no se rechaza; se revisa).
   final bool aRevisar;
+
+  /// El servidor lo rechazó varias veces: sigue en el celular, ya no se
+  /// reintenta solo y la persona debe avisar o reintentar.
+  final bool fallido;
 }
 
 typedef VaciarCola = Future<void> Function();
+typedef ProgramarEnvio = Future<void> Function();
 typedef ConsultarRemoto = Future<Map<String, dynamic>?> Function(String fecha);
 
 /// Control diario (HU-11): guarda primero en la cola local con su
@@ -47,6 +53,7 @@ class ReporteDiarioRepository {
     required this.cola,
     required this.vaciarCola,
     required this.consultarRemoto,
+    this.programarEnvio,
     DateTime Function()? ahora,
     Uuid? uuid,
   })  : _ahora = ahora ?? DateTime.now,
@@ -57,6 +64,9 @@ class ReporteDiarioRepository {
   final ColaSalidaRepository cola;
   final VaciarCola vaciarCola;
   final ConsultarRemoto consultarRemoto;
+
+  /// Deja a Android encargado del envío por si la app se cierra sin señal.
+  final ProgramarEnvio? programarEnvio;
   final DateTime Function() _ahora;
   final Uuid _uuid;
 
@@ -94,8 +104,16 @@ class ReporteDiarioRepository {
       payloadJson: jsonEncode(payload),
       capturadoEn: instante,
     );
+    await programarEnvio?.call();
     await intentarEnviar();
     return clientId;
+  }
+
+  /// Botón "Reintentar" de un reporte `fallido`.
+  Future<void> reintentarFallidos() async {
+    await cola.reintentarFallidos();
+    await programarEnvio?.call();
+    await intentarEnviar();
   }
 
   /// Sin señal falla en silencio: el reporte sigue en la cola.
@@ -117,7 +135,11 @@ class ReporteDiarioRepository {
         final remoto = await _intentarRemoto(hoy);
         if (remoto != null) return _desdeFila(remoto);
       }
-      return _desdePayload(payload, enviado: fila.estado == 'enviado');
+      return _desdePayload(
+        payload,
+        enviado: fila.estado == 'enviado',
+        fallido: fila.estado == 'fallido',
+      );
     }
     final remoto = await _intentarRemoto(hoy);
     return remoto == null ? null : _desdeFila(remoto);
@@ -131,7 +153,11 @@ class ReporteDiarioRepository {
     }
   }
 
-  ReporteDeHoy _desdePayload(Map<String, dynamic> p, {required bool enviado}) {
+  ReporteDeHoy _desdePayload(
+    Map<String, dynamic> p, {
+    required bool enviado,
+    required bool fallido,
+  }) {
     return ReporteDeHoy(
       lecturaFinal: (p['lectura_final'] as num?)?.toDouble(),
       huboStandby: p['hubo_standby'] as bool? ?? false,
@@ -141,6 +167,7 @@ class ReporteDiarioRepository {
       enviado: enviado,
       firmado: false,
       aRevisar: false,
+      fallido: fallido,
     );
   }
 

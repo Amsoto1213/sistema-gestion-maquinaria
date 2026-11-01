@@ -77,6 +77,14 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
     setState(() => _reporte = reporte);
   }
 
+  Future<void> _reintentar() async {
+    final repo = ref.read(reporteDiarioRepositoryProvider);
+    await repo.reintentarFallidos();
+    final reporte = await repo.reporteDeHoy();
+    if (!mounted || reporte == null) return;
+    setState(() => _reporte = reporte);
+  }
+
   String get _etiquetaLectura =>
       _asignacion?.unidad == 'km' ? 'Kilometraje final' : 'Horómetro final';
 
@@ -161,7 +169,11 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
     }
     final reporte = _reporte;
     if (reporte != null) {
-      return ReporteEnviadoView(reporte: reporte, etiquetaLectura: _etiquetaLectura);
+      return ReporteEnviadoView(
+        reporte: reporte,
+        etiquetaLectura: _etiquetaLectura,
+        onReintentar: _reintentar,
+      );
     }
     return _formulario(asignacion);
   }

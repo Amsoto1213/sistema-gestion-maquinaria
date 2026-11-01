@@ -14,7 +14,7 @@ import 'app_router_gate.dart';
 /// prueba de T-04 no tiene tabla destino y no debe bloquear la salida.
 Future<void> cerrarSesionSegura(BuildContext context, WidgetRef ref) async {
   final cola = ref.read(colaSalidaRepositoryProvider);
-  final sinEnviar = (await cola.pendientes())
+  final sinEnviar = (await cola.sinEnviar())
       .where((f) => EnviadorCola.tablaPorTipo.containsKey(f.tipo))
       .length;
 
