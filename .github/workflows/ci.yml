@@ -1,0 +1,157 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Un solo workflow con un job final `ci-ok` que siempre corre: así hay un único
+# check que exigir, aunque un PR no toque campo ni base de datos (un check
+# requerido cuyo workflow no corre por `paths:` bloquea el PR para siempre).
+# Hoy no se puede exigir (el repo privado no tiene protección de rama en el
+# plan gratuito); si se pasa a GitHub Pro, marcar `ci-ok` como requerido.
+
+permissions:
+  contents: read
+
+jobs:
+  cambios:
+    runs-on: ubuntu-latest
+    # paths-filter lista los archivos del PR por la API.
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      campo: ${{ steps.filtro.outputs.campo }}
+      base: ${{ steps.filtro.outputs.base }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filtro
+        with:
+          filters: |
+            campo:
+              - 'apps/campo/**'
+              - '.github/workflows/ci.yml'
+            base:
+              - 'supabase/**'
+              - 'apps/panel/src/lib/database.types.ts'
+              - '.github/workflows/ci.yml'
+
+  base-de-datos:
+    needs: cambios
+    if: needs.cambios.outputs.base == 'true'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Simular Supabase (auth, roles)
+        run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/_supabase_stub.sql
+      - name: Aplicar migraciones
+        run: for f in supabase/migrations/*.sql; do echo "== $f"; psql -v ON_ERROR_STOP=1 -q -f "$f"; done
+      - name: Cargar seed
+        run: psql -v ON_ERROR_STOP=1 -q -f supabase/seed.sql
+      - name: Pruebas de reglas y RLS
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/modelo_test.sql
+      # La versión del CLI va fija: otra versión formatea distinto y el chequeo
+      # fallaría sin que el esquema haya cambiado. Si se sube la versión,
+      # regenerar el archivo con el mismo comando.
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.120.0
+      - name: Tipos de TypeScript al día
+        run: |
+          supabase gen types typescript \
+            --db-url "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" \
+            --schema public > apps/panel/src/lib/database.types.ts
+          if ! git diff --exit-code -- apps/panel/src/lib/database.types.ts; then
+            echo "::error::database.types.ts no coincide con las migraciones. Regenerar: supabase gen types typescript --local --schema public > apps/panel/src/lib/database.types.ts"
+            exit 1
+          fi
+
+  analizar-y-probar:
+    needs: cambios
+    if: needs.cambios.outputs.campo == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/campo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.7'
+          channel: 'stable'
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+  build-apk:
+    needs: analizar-y-probar
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/campo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.7'
+          channel: 'stable'
+      # Los plugins nativos (sqlite3_flutter_libs, workmanager) hacen que
+      # Gradle instale el NDK en el primer build: sin caché, cada PR lo
+      # repite.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            /usr/local/lib/android/sdk/ndk
+          key: gradle-ndk-${{ runner.os }}-${{ hashFiles('apps/campo/android/gradle/wrapper/gradle-wrapper.properties', 'apps/campo/pubspec.lock') }}
+      - run: flutter pub get
+      # Firmado con la clave de depuración (como `flutter run --release`):
+      # sirve para probar en el celular. El keystore real llega con HU-17.
+      - name: Construir APK (dev)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL_DEV }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY_DEV }}
+          DOMINIO_USUARIOS: ${{ vars.DOMINIO_USUARIOS || 'hyn.local' }}
+        run: |
+          flutter build apk --release --split-per-abi \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
+            --dart-define=DOMINIO_USUARIOS="$DOMINIO_USUARIOS"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: campo-apk-dev
+          path: apps/campo/build/app/outputs/flutter-apk/*.apk
+          retention-days: 14
+
+  ci-ok:
+    if: always()
+    needs: [cambios, base-de-datos, analizar-y-probar, build-apk]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Todo lo que corrió está en verde
+        run: |
+          echo '${{ toJSON(needs) }}'
+          if echo '${{ join(needs.*.result, ' ') }}' | grep -qE 'failure|cancelled'; then
+            echo "::error::Hay jobs en rojo o cancelados"
+            exit 1
+          fi

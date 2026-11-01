@@ -26,7 +26,7 @@ docs/
 supabase start                      # Postgres local (Docker)
 supabase db reset                   # aplica migraciones + seed.sql
 psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/modelo_test.sql
-supabase gen types typescript --local > apps/panel/src/lib/database.types.ts
+supabase gen types typescript --local --schema public > apps/panel/src/lib/database.types.ts   # el CI falla si difiere (CLI 2.120.0)
 supabase migration new <nombre>     # nunca editar una migración ya aplicada en dev o prod
 ```
 
