@@ -8,11 +8,11 @@ Contexto del proyecto: [`../../CLAUDE.md`](../../CLAUDE.md). Modelo de datos: [`
 ```bash
 flutter pub get
 # Contra el proyecto dev (lo normal): los valores públicos ya están en el archivo
-flutter run --release --dart-define-from-file=dart_defines.dev.json
+flutter run --release --flavor dev --dart-define-from-file=dart_defines.dev.json
 # Contra prod (solo para probar el APK de prod; ver la regla de entornos en el README raíz)
-flutter run --release --dart-define-from-file=dart_defines.prod.json
+flutter run --release --flavor prod --dart-define-from-file=dart_defines.prod.json
 # Contra el Supabase local de Docker
-flutter run \
+flutter run --flavor dev \
   --dart-define=SUPABASE_URL=http://127.0.0.1:54321 \
   --dart-define=SUPABASE_PUBLISHABLE_KEY=<PUBLISHABLE_KEY de `supabase start`> \
   --dart-define=DOMINIO_USUARIOS=hyn.local
@@ -21,6 +21,42 @@ flutter run \
 Esos valores quedan **dentro del APK**: una vez compilado no hace falta pasar nada al instalarlo. Cada APK apunta a un solo proyecto.
 
 Sin esos `--dart-define`, `Supabase.initialize` falla (`Config.configurado` queda en `false`).
+
+## Sabores y firma
+
+| Sabor | Paquete | Nombre visible | Apunta a |
+|---|---|---|---|
+| `dev` | `co.hyn.campo.dev` | H&N Campo DEV | Supabase dev |
+| `prod` | `co.hyn.campo` | H&N Campo | Supabase prod |
+
+Conviven en el mismo celular. Cada entrega nueva sube el número tras el `+` de `version` en `pubspec.yaml`: Android no instala una versión con un número menor o igual.
+
+**Firma.** Se usa una sola clave, y **si se pierde, los celulares no pueden actualizar**: habría que desinstalar la app en cada uno, con lo que se perderían los reportes sin enviar. Guárdela fuera del repo, con una copia de respaldo aparte junto con su contraseña.
+
+```bash
+# Una sola vez. Pide la contraseña: no la escriba en el comando.
+keytool -genkeypair -v -keystore ~/hyn-campo.jks -alias campo -keyalg RSA -keysize 2048 -validity 10000
+```
+
+`android/key.properties` (fuera de Git):
+
+```properties
+storeFile=/home/<usuario>/hyn-campo.jks
+storePassword=...
+keyAlias=campo
+keyPassword=...
+```
+
+Secretos del repo para el CI: `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+
+```bash
+base64 -w0 ~/hyn-campo.jks | gh secret set ANDROID_KEYSTORE_B64
+gh secret set ANDROID_KEYSTORE_PASSWORD   # pide el valor
+gh secret set ANDROID_KEY_ALIAS --body campo
+gh secret set ANDROID_KEY_PASSWORD        # pide el valor
+```
+
+Con los secretos, cada push a `main` que toque la app publica los artefactos `campo-apk-dev` y `campo-apk-prod`. Sin ellos, el APK de dev sale con la clave de depuración y el job falla al llegar a prod. Guía para instalar: [`../../docs/instalar-app.md`](../../docs/instalar-app.md).
 
 ## Piso de Android
 

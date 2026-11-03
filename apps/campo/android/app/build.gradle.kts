@@ -1,3 +1,13 @@
+import java.util.Properties
+
+// Firma real: android/key.properties (fuera de Git; ver apps/campo/README.md).
+// Sin ese archivo se firma con la clave de depuración, solo para desarrollo.
+val keyProperties = Properties().apply {
+    val archivo = rootProject.file("key.properties")
+    if (archivo.exists()) archivo.inputStream().use { load(it) }
+}
+val hayFirmaReal = keyProperties.getProperty("storeFile") != null
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -33,11 +43,39 @@ android {
         versionName = flutter.versionName
     }
 
+    buildFeatures {
+        resValues = true
+    }
+
+    signingConfigs {
+        if (hayFirmaReal) {
+            create("real") {
+                storeFile = file(keyProperties.getProperty("storeFile"))
+                storePassword = keyProperties.getProperty("storePassword")
+                keyAlias = keyProperties.getProperty("keyAlias")
+                keyPassword = keyProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
+    // Dev y prod conviven en el mismo celular, cada uno con su sesión y su cola.
+    flavorDimensions += "entorno"
+    productFlavors {
+        create("dev") {
+            dimension = "entorno"
+            applicationIdSuffix = ".dev"
+            resValue("string", "app_name", "H&N Campo DEV")
+        }
+        create("prod") {
+            dimension = "entorno"
+            // Gradle escapa el valor: aquí va "&", no "&amp;".
+            resValue("string", "app_name", "H&N Campo")
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (hayFirmaReal) "real" else "debug")
         }
     }
 }

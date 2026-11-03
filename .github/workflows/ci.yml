@@ -125,23 +125,49 @@ jobs:
             /usr/local/lib/android/sdk/ndk
           key: gradle-ndk-${{ runner.os }}-${{ hashFiles('apps/campo/android/gradle/wrapper/gradle-wrapper.properties', 'apps/campo/pubspec.lock') }}
       - run: flutter pub get
-      # Firmado con la clave de depuración (como `flutter run --release`):
-      # sirve para probar en el celular. El keystore real llega con HU-17.
-      - name: Construir APK (dev)
+      # Con los secretos, firma real; sin ellos, clave de depuración (solo sirve
+      # para probar, y no se instala encima de un APK con otra firma).
+      - name: Preparar firma
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL_DEV }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY_DEV }}
-          DOMINIO_USUARIOS: ${{ vars.DOMINIO_USUARIOS || 'hyn.local' }}
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          flutter build apk --release --split-per-abi \
-            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
-            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
-            --dart-define=DOMINIO_USUARIOS="$DOMINIO_USUARIOS"
+          if [ -z "$ANDROID_KEYSTORE_B64" ]; then
+            echo "::warning::Sin keystore: el APK de dev sale con la clave de depuración"
+            exit 0
+          fi
+          echo "$ANDROID_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/campo.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/campo.jks"
+            echo "storePassword=$ANDROID_KEYSTORE_PASSWORD"
+            echo "keyAlias=$ANDROID_KEY_ALIAS"
+            echo "keyPassword=$ANDROID_KEY_PASSWORD"
+          } > android/key.properties
+      - name: Construir APK (dev)
+        run: flutter build apk --release --split-per-abi --flavor dev --dart-define-from-file=dart_defines.dev.json
       - uses: actions/upload-artifact@v4
         with:
           name: campo-apk-dev
           path: apps/campo/build/app/outputs/flutter-apk/*.apk
           retention-days: 14
+      # Prod solo desde main y nunca con la clave de depuración: esa firma no
+      # dejaría actualizar los celulares después.
+      - name: Construir APK (prod)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          if [ ! -f android/key.properties ]; then
+            echo "::error::Faltan los secretos ANDROID_* para firmar el APK de prod"
+            exit 1
+          fi
+          flutter build apk --release --split-per-abi --flavor prod --dart-define-from-file=dart_defines.prod.json
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: campo-apk-prod
+          path: apps/campo/build/app/outputs/flutter-apk/app-*-prod-release.apk
+          retention-days: 30
 
   ci-ok:
     if: always()
