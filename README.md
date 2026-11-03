@@ -85,15 +85,16 @@ Un solo workflow, `.github/workflows/ci.yml`. Detecta qué cambió y corre solo 
 | Job | Corre si cambia | Qué hace |
 |---|---|---|
 | `base-de-datos` | `supabase/**` o los tipos | Migraciones + seed + `modelo_test.sql` sobre Postgres 16; falla si `apps/panel/src/lib/database.types.ts` no coincide con las migraciones |
+| `panel` | `apps/panel/**` | Tipos, lint, Vitest y build del panel |
 | `analizar-y-probar` | `apps/campo/**` | `flutter analyze` y `flutter test` |
-| `build-apk` | tras el anterior | APK de dev como artefacto (14 días) |
+| `build-apk` | tras el anterior | APK de dev como artefacto (14 días); en `main`, también el de prod (30 días) |
 | `ci-ok` | siempre | Falla si alguno de los anteriores falló |
 
 Si cambia el esquema: regenerar los tipos con el comando de `CLAUDE.md`. El CLI de Supabase va fijo en la versión 2.120.0 (otra versión formatea distinto); al subirla, regenerar el archivo en el mismo PR.
 
 **Un PR en rojo no se bloquea.** La protección de rama no está disponible en el plan gratuito de GitHub para repos privados (decisión del 27-oct-2026: se acepta; la regla es no fusionar con `ci-ok` en rojo). Si se pasa a GitHub Pro: Settings → Branches → exigir PR y el check `ci-ok`.
 
-**Vercel:** hasta que exista `apps/panel` el proyecto no tiene nada que construir y el check sale en rojo. En el panel de Vercel → Settings → Git → *Ignored Build Step* → comando `test ! -f apps/panel/package.json`. Se quita en HU-21, junto con Root Directory = `apps/panel`.
+**Vercel (panel):** Root Directory = `apps/panel`, framework Vite, variables `VITE_*` por entorno (Preview → dev, Production → prod). Detalle en [`apps/panel/README.md`](apps/panel/README.md). **Hay que quitar el *Ignored Build Step*** que se usó antes de existir el panel (`test ! -f apps/panel/package.json`; Settings → Git → Automatic). Con Root Directory = `apps/panel` ese comando corre dentro de esa carpeta, no encuentra `apps/panel/package.json` y Vercel saltaría **todos** los builds.
 
 ## Levantar Supabase en local (Docker)
 
