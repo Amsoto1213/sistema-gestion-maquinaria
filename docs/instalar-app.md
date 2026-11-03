@@ -2,6 +2,8 @@
 
 **Necesita:** internet para instalar y para entrar la primera vez. Después funciona sin señal.
 
+> **Para quien reparte la app:** envíe siempre el archivo que termina en `arm64-v8a-prod-release.apk`. Sirve en casi todos los celulares. El `armeabi-v7a` (32 bits) solo es para celulares viejos que no acepten el primero: en uno nuevo funciona, pero Android avisa "no es compatible". El `x86_64` es para emuladores.
+
 ## Instalar
 
 1. Abra en su celular el archivo que le enviaron. Termina en `.apk`.
