@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/cola/segundo_plano.dart';
 import '../../core/providers.dart';
 import '../../core/supabase/supabase_config.dart';
 import 'reporte_diario_repository.dart';
@@ -8,6 +9,7 @@ final reporteDiarioRepositoryProvider = Provider<ReporteDiarioRepository>((ref) 
   return ReporteDiarioRepository(
     cola: ref.watch(colaSalidaRepositoryProvider),
     vaciarCola: () => ref.read(enviadorColaProvider).vaciar(),
+    programarEnvio: programarEnvioEnSegundoPlano,
     // RLS: el operador solo ve los suyos, así que basta filtrar por fecha.
     consultarRemoto: (fecha) => supabase
         .from('reportes_diarios')

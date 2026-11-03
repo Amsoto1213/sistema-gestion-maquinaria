@@ -15,5 +15,18 @@ class AppDatabase extends _$AppDatabase {
   @override
   int get schemaVersion => 1;
 
-  static QueryExecutor _abrir() => driftDatabase(name: 'campo');
+  /// `shareAcrossIsolates` no cubre motores de Flutter independientes, y la
+  /// tarea de WorkManager puede correr en uno aparte: si dos conexiones
+  /// coinciden, SQLite espera en vez de fallar con "database is locked".
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        beforeOpen: (_) => customStatement('PRAGMA busy_timeout = 5000'),
+      );
+
+  /// `shareAcrossIsolates`: dentro de un mismo motor, drift ordena los accesos
+  /// de la app y de la tarea de WorkManager.
+  static QueryExecutor _abrir() => driftDatabase(
+        name: 'campo',
+        native: const DriftNativeOptions(shareAcrossIsolates: true),
+      );
 }

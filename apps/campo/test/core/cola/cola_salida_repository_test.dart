@@ -77,6 +77,42 @@ void main() {
     expect(pendientes.map((f) => f.clientId), ['e-1']);
   });
 
+  test('sin contar intento (sin señal) nunca llega a fallido', () async {
+    await repo.encolar(clientId: 'r', tipo: 'reporte_diario', payloadJson: '{}', capturadoEn: DateTime(2026, 11, 1));
+    for (var i = 0; i < 20; i++) {
+      await repo.marcarError('r', 'sin señal', cuentaIntento: false);
+    }
+
+    final fila = await repo.porClientId('r');
+    expect(fila!.estado, 'error');
+    expect(fila.intentos, 0);
+  });
+
+  test('al llegar al tope pasa a fallido: sale de pendientes, no de sinEnviar', () async {
+    await repo.encolar(clientId: 'f', tipo: 'reporte_diario', payloadJson: '{}', capturadoEn: DateTime(2026, 11, 1));
+    for (var i = 0; i < ColaSalidaRepository.maxIntentos; i++) {
+      await repo.marcarError('f', 'rechazado');
+    }
+
+    expect((await repo.porClientId('f'))!.estado, 'fallido');
+    expect(await repo.pendientes(), isEmpty);
+    expect((await repo.sinEnviar()).map((x) => x.clientId), ['f']);
+  });
+
+  test('reintentarFallidos los devuelve a la cola con el contador en cero', () async {
+    await repo.encolar(clientId: 'f', tipo: 'reporte_diario', payloadJson: '{}', capturadoEn: DateTime(2026, 11, 1));
+    for (var i = 0; i < ColaSalidaRepository.maxIntentos; i++) {
+      await repo.marcarError('f', 'rechazado');
+    }
+
+    await repo.reintentarFallidos();
+
+    final fila = await repo.porClientId('f');
+    expect(fila!.estado, 'pendiente');
+    expect(fila.intentos, 0);
+    expect(await repo.pendientes(), hasLength(1));
+  });
+
   test('deTipo trae solo ese tipo, el más reciente primero', () async {
     await repo.encolar(clientId: 'r-1', tipo: 'reporte_diario', payloadJson: '{}', capturadoEn: DateTime(2026, 10, 12));
     await repo.encolar(clientId: 'r-2', tipo: 'reporte_diario', payloadJson: '{}', capturadoEn: DateTime(2026, 10, 13));
