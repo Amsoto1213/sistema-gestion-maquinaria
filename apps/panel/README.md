@@ -37,5 +37,7 @@ La administradora se crea con `supabase/scripts/crear_admin.ts`, y su clave se c
 
 - Root Directory: `apps/panel`.
 - Framework: Vite.
-- Variables `VITE_*` (ver `.env.example`): Preview → dev, Production → prod.
+- Variables `VITE_*` (ver `.env.example`): Preview → dev, Production → prod. Tipo normal, **no Sensitive**: son públicas y Vercel no deja editar una Sensitive con prefijo `VITE_` (hay que borrarla y crearla de nuevo). Vite las mete en el build: si cambian, redeploy sin caché.
 - `vercel.json` manda toda ruta a `index.html` (rutas de React Router).
+- **Vista previa:** cada rama distinta de `main` que cambie algo en `apps/panel` se despliega contra dev (Deployments → filtrar por la rama). Si la rama no toca `apps/panel`, Vercel la salta. El dominio principal es producción (prod): para probar con datos de dev, use la vista previa o `npm run dev`.
+- Las ramas de S1 y `s2/t-03-ci`/`s2/arranque` fallan en Vercel con `vite: command not found`: son anteriores al panel. No importa; se pueden borrar.
