@@ -153,6 +153,7 @@ select public._afirmar((select ultima_lectura from public.equipos where codigo =
 select public._como('op2');
 set local role authenticated;
 select public._afirmar((select count(*) from public.reportes_diarios) = 0, 'op2 no ve los controles de op1');
+select public._afirmar((select count(*) from public.perfiles) = 1, 'op2 solo ve su propio perfil (el panel lista personas)');
 select public._afirmar((select count(*) from public.preoperacionales) = 0, 'op2 no ve los preoperacionales de op1');
 select public._afirmar((select count(*) from public.novedades) = 0, 'el campo no ve novedades');
 select public._afirmar((select count(*) from public.equipos) = 21, 'el campo sí lee el catálogo de equipos');
@@ -221,6 +222,21 @@ select public._afirmar(public.marcar_novedades_vencidas() = 0, 'y no la vuelve a
 -- 8. Acciones de la administradora --------------------------------------------------------------------
 select public._como('admin');
 set local role authenticated;
+-- Panel (HU-21): la administradora no tiene asignación y aun así ve todo, con
+-- equipo, obra y operador (lo que el panel pide en una sola consulta).
+select public._afirmar(not exists (select 1 from public.asignaciones a where a.perfil_id = auth.uid()),
+  'la administradora no tiene asignación');
+select public._afirmar((select count(*) from public.reportes_diarios r
+                          join public.equipos e on e.id = r.equipo_id
+                          join public.obras o on o.id = r.obra_id
+                          join public.perfiles p on p.id = r.operador_id) = 3,
+  'panel: la administradora ve los 3 controles con equipo, obra y operador');
+select public._afirmar((select count(*) from public.reportes_diarios
+                         where operador_id = (select id from public.perfiles where usuario = 'op1')
+                           and fecha between public.fecha_local(now() - interval '2 days') and public.fecha_local(now())) = 3,
+  'panel: filtro por persona y rango de fechas');
+select public._afirmar((select count(*) from public.perfiles where rol <> 'admin') >= 4,
+  'panel: la administradora lista a las personas de campo');
 do $$ begin
   perform public.dar_vobo_preoperacionales(array(select id from public.preoperacionales));
   raise exception 'FALLÓ: Vo.Bo. sin firma guardada';

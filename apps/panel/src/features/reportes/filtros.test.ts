@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+import { filtrosAUrl, filtrosDesdeUrl } from './filtros';
+
+const OBRA = '0b5f3c1e-8a7d-4f2e-9c1b-2d3e4f5a6b7c';
+
+describe('filtrosDesdeUrl', () => {
+  it('sin parámetros: control diario, página 1, sin filtros', () => {
+    expect(filtrosDesdeUrl(new URLSearchParams())).toEqual({
+      tipo: 'control_diario',
+      pagina: 1,
+      obra: undefined,
+      equipo: undefined,
+      persona: undefined,
+      desde: undefined,
+      hasta: undefined,
+    });
+  });
+
+  it('lee los filtros válidos', () => {
+    const f = filtrosDesdeUrl(new URLSearchParams(`obra=${OBRA}&desde=2026-11-01&hasta=2026-11-03&pagina=2`));
+    expect(f.obra).toBe(OBRA);
+    expect(f.desde).toBe('2026-11-01');
+    expect(f.hasta).toBe('2026-11-03');
+    expect(f.pagina).toBe(2);
+  });
+
+  it('descarta valores raros en vez de fallar', () => {
+    const f = filtrosDesdeUrl(new URLSearchParams('obra=no-es-uuid&desde=ayer&pagina=-3&tipo=otro'));
+    expect(f.obra).toBeUndefined();
+    expect(f.desde).toBeUndefined();
+    expect(f.pagina).toBe(1);
+    expect(f.tipo).toBe('control_diario');
+  });
+
+  it('un rango al revés se corrige', () => {
+    const f = filtrosDesdeUrl(new URLSearchParams('desde=2026-11-05&hasta=2026-11-01'));
+    expect(f.desde).toBe('2026-11-01');
+    expect(f.hasta).toBe('2026-11-05');
+  });
+});
+
+describe('filtrosAUrl', () => {
+  it('omite los valores por defecto', () => {
+    expect(filtrosAUrl({ tipo: 'control_diario', pagina: 1 }).toString()).toBe('');
+  });
+
+  it('ida y vuelta conserva los filtros', () => {
+    const params = filtrosAUrl({ obra: OBRA, desde: '2026-11-01', pagina: 3 });
+    const f = filtrosDesdeUrl(params);
+    expect(f.obra).toBe(OBRA);
+    expect(f.desde).toBe('2026-11-01');
+    expect(f.pagina).toBe(3);
+  });
+});

@@ -24,6 +24,7 @@ jobs:
     outputs:
       campo: ${{ steps.filtro.outputs.campo }}
       base: ${{ steps.filtro.outputs.base }}
+      panel: ${{ steps.filtro.outputs.panel }}
     steps:
       - uses: actions/checkout@v4
       - uses: dorny/paths-filter@v3
@@ -37,6 +38,33 @@ jobs:
               - 'supabase/**'
               - 'apps/panel/src/lib/database.types.ts'
               - '.github/workflows/ci.yml'
+            panel:
+              - 'apps/panel/**'
+              - '.github/workflows/ci.yml'
+
+  panel:
+    needs: cambios
+    if: needs.cambios.outputs.panel == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/panel
+    env:
+      # Valores de mentira: el build solo necesita que existan.
+      VITE_SUPABASE_URL: http://127.0.0.1:54321
+      VITE_SUPABASE_PUBLISHABLE_KEY: ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/panel/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
 
   base-de-datos:
     needs: cambios
@@ -171,7 +199,7 @@ jobs:
 
   ci-ok:
     if: always()
-    needs: [cambios, base-de-datos, analizar-y-probar, build-apk]
+    needs: [cambios, base-de-datos, panel, analizar-y-probar, build-apk]
     runs-on: ubuntu-latest
     steps:
       - name: Todo lo que corrió está en verde

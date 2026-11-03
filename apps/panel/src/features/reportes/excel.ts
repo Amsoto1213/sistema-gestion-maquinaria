@@ -1,0 +1,65 @@
+import type { ReporteDiarioFila } from './consulta';
+import { ESTADOS, fechaCorta, horaColombia, textoNovedades } from './formato';
+
+export const COLUMNAS_EXCEL = [
+  { titulo: 'Fecha', ancho: 11 },
+  { titulo: 'Obra', ancho: 20 },
+  { titulo: 'Equipo', ancho: 10 },
+  { titulo: 'Tipo de equipo', ancho: 22 },
+  { titulo: 'Operador', ancho: 24 },
+  { titulo: 'Unidad', ancho: 7 },
+  { titulo: 'Lectura inicial', ancho: 14 },
+  { titulo: 'Lectura final', ancho: 13 },
+  { titulo: 'Trabajado', ancho: 10 },
+  { titulo: 'Standby', ancho: 8 },
+  { titulo: 'Novedades', ancho: 30 },
+  { titulo: 'Observaciones', ancho: 30 },
+  { titulo: 'Estado', ancho: 10 },
+  { titulo: 'Motivo de revisión', ancho: 30 },
+  { titulo: 'Firmado', ancho: 16 },
+  { titulo: 'Recibido', ancho: 16 },
+] as const;
+
+type Celda = string | number | null;
+
+/** Una fila por reporte, en el orden de [COLUMNAS_EXCEL]. Los números van como números. */
+export function filasParaExcel(reportes: ReporteDiarioFila[]): Celda[][] {
+  return reportes.map((r) => [
+    fechaCorta(r.fecha),
+    r.obra?.nombre ?? '',
+    r.equipo?.codigo ?? '',
+    r.equipo?.tipo ?? '',
+    r.operador?.nombre ?? '',
+    r.equipo?.unidad ?? '',
+    r.lectura_inicial,
+    r.lectura_final,
+    r.trabajado,
+    r.hubo_standby ? 'Sí' : 'No',
+    textoNovedades(r.novedades, r.novedad_otro),
+    r.observaciones ?? '',
+    ESTADOS[r.estado] ?? r.estado,
+    r.motivo_revision ?? '',
+    r.firmado_en ? horaColombia(r.firmado_en) : 'Pendiente',
+    horaColombia(r.recibido_en),
+  ]);
+}
+
+/** Genera el .xlsx en el navegador. exceljs pesa: se carga solo al exportar. */
+export async function descargarExcel(reportes: ReporteDiarioFila[], nombreArchivo: string) {
+  const { default: ExcelJS } = await import('exceljs');
+  const libro = new ExcelJS.Workbook();
+  const hoja = libro.addWorksheet('Control diario');
+  hoja.columns = COLUMNAS_EXCEL.map((c) => ({ header: c.titulo, width: c.ancho }));
+  hoja.getRow(1).font = { bold: true };
+  hoja.views = [{ state: 'frozen', ySplit: 1 }];
+  hoja.addRows(filasParaExcel(reportes));
+
+  const buffer = await libro.xlsx.writeBuffer();
+  const enlace = document.createElement('a');
+  enlace.href = URL.createObjectURL(
+    new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+  );
+  enlace.download = nombreArchivo;
+  enlace.click();
+  URL.revokeObjectURL(enlace.href);
+}
