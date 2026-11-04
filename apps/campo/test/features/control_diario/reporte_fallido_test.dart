@@ -19,7 +19,8 @@ const asignacion = AsignacionCampo(
   maxHoras: 24,
 );
 
-ReporteDeHoy reporte({bool enviado = false, bool fallido = false}) => ReporteDeHoy(
+ReporteDeHoy reporte({bool enviado = false, bool fallido = false, int rechazos = 0}) =>
+    ReporteDeHoy(
       lecturaFinal: 1008.5,
       huboStandby: false,
       novedades: const [],
@@ -29,6 +30,7 @@ ReporteDeHoy reporte({bool enviado = false, bool fallido = false}) => ReporteDeH
       firmado: false,
       aRevisar: false,
       fallido: fallido,
+      rechazos: rechazos,
     );
 
 void main() {
@@ -82,6 +84,20 @@ void main() {
       expect(hoy.enviado, isFalse);
     });
 
+    test('rechazado por el servidor cuenta los rechazos; sin señal no', () async {
+      final repo = crear();
+      final id = await enviarUno(repo);
+      await cola.marcarError(id, 'sin señal', cuentaIntento: false);
+      expect((await repo.reporteDeHoy())!.rechazos, 0);
+
+      await cola.marcarError(id, 'rechazado');
+      await cola.marcarError(id, 'rechazado');
+      final hoy = await repo.reporteDeHoy();
+
+      expect(hoy!.rechazos, 2);
+      expect(hoy.fallido, isFalse);
+    });
+
     test('reintentar lo devuelve a la cola y programa el envío', () async {
       final repo = crear();
       final id = await enviarUno(repo);
@@ -123,6 +139,17 @@ void main() {
       await pintar(tester, reporte());
 
       expect(find.text('Guardado en el celular. Se enviará cuando haya señal.'), findsOneWidget);
+      expect(find.text('Reintentar'), findsNothing);
+    });
+
+    testWidgets('rechazado: dice cuándo reintenta, no que falta señal', (tester) async {
+      await pintar(tester, reporte(rechazos: 2));
+
+      expect(
+        find.text('No se pudo enviar. Se volverá a intentar en unos 15 minutos (intento 2 de 5).'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('señal'), findsNothing);
       expect(find.text('Reintentar'), findsNothing);
     });
   });

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/cola/cola_salida_repository.dart';
 import 'control_diario_form.dart';
 import 'reporte_diario_repository.dart';
 
@@ -19,6 +20,12 @@ class ReporteEnviadoView extends StatelessWidget {
 
   String get _estado {
     if (reporte.fallido) return 'No se pudo enviar. Avise a la administradora.';
+    if (!reporte.enviado && reporte.rechazos > 0) {
+      // Rechazo del servidor, no falta de señal: lo reintenta la tarea
+      // periódica de Android (~15 min, puede tardar más con ahorro de batería).
+      return 'No se pudo enviar. Se volverá a intentar en unos 15 minutos '
+          '(intento ${reporte.rechazos} de ${ColaSalidaRepository.maxIntentos}).';
+    }
     if (!reporte.enviado) return 'Guardado en el celular. Se enviará cuando haya señal.';
     if (reporte.firmado) return 'Enviado y firmado.';
     if (reporte.aRevisar) return 'Enviado. La administradora lo va a revisar.';
