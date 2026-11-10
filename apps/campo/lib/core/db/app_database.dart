@@ -13,13 +13,19 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _abrir());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   /// `shareAcrossIsolates` no cubre motores de Flutter independientes, y la
   /// tarea de WorkManager puede correr en uno aparte: si dos conexiones
   /// coinciden, SQLite espera en vez de fallar con "database is locked".
+  ///
+  /// Las actualizaciones del APK conservan la cola: cada versión nueva del
+  /// esquema solo agrega, nunca borra (un reporte sin enviar no se pierde).
   @override
   MigrationStrategy get migration => MigrationStrategy(
+        onUpgrade: (m, desde, hasta) async {
+          if (desde < 2) await m.addColumn(colaSalida, colaSalida.avisadoEn);
+        },
         beforeOpen: (_) => customStatement('PRAGMA busy_timeout = 5000'),
       );
 

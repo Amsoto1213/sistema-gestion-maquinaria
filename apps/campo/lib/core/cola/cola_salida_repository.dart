@@ -86,8 +86,25 @@ class ColaSalidaRepository {
         estado: Value(fallido ? 'fallido' : 'error'),
         ultimoError: Value(error),
         intentos: Value(intentosNuevos),
+        // Un rechazo nuevo es una noticia nueva: hasta que el aviso llegue al
+        // servidor, la administradora no la conoce.
+        avisadoEn: cuentaIntento ? const Value(null) : const Value.absent(),
       ),
     );
+  }
+
+  /// El servidor recibió el aviso del último rechazo (`envios_fallidos`).
+  Future<void> marcarAvisado(String clientId, DateTime cuando) {
+    return (_db.update(_db.colaSalida)..where((t) => t.clientId.equals(clientId)))
+        .write(ColaSalidaCompanion(avisadoEn: Value(cuando)));
+  }
+
+  /// `fallido` cuyo aviso no llegó (sin señal en ese momento): se reintenta
+  /// el aviso, no el reporte.
+  Future<List<ColaSalidaData>> fallidosSinAvisar() {
+    return (_db.select(_db.colaSalida)
+          ..where((t) => t.estado.equals('fallido') & t.avisadoEn.isNull()))
+        .get();
   }
 
   /// Botón "Reintentar" de la persona: los `fallido` vuelven a la cola con

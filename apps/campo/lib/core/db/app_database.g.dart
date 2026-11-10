@@ -84,6 +84,17 @@ class $ColaSalidaTable extends ColaSalida
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _avisadoEnMeta = const VerificationMeta(
+    'avisadoEn',
+  );
+  @override
+  late final GeneratedColumn<DateTime> avisadoEn = GeneratedColumn<DateTime>(
+    'avisado_en',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _creadoEnMeta = const VerificationMeta(
     'creadoEn',
   );
@@ -105,6 +116,7 @@ class $ColaSalidaTable extends ColaSalida
     estado,
     intentos,
     ultimoError,
+    avisadoEn,
     creadoEn,
   ];
   @override
@@ -175,6 +187,12 @@ class $ColaSalidaTable extends ColaSalida
         ),
       );
     }
+    if (data.containsKey('avisado_en')) {
+      context.handle(
+        _avisadoEnMeta,
+        avisadoEn.isAcceptableOrUnknown(data['avisado_en']!, _avisadoEnMeta),
+      );
+    }
     if (data.containsKey('creado_en')) {
       context.handle(
         _creadoEnMeta,
@@ -218,6 +236,10 @@ class $ColaSalidaTable extends ColaSalida
         DriftSqlType.string,
         data['${effectivePrefix}ultimo_error'],
       ),
+      avisadoEn: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}avisado_en'],
+      ),
       creadoEn: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}creado_en'],
@@ -249,6 +271,10 @@ class ColaSalidaData extends DataClass implements Insertable<ColaSalidaData> {
   final String estado;
   final int intentos;
   final String? ultimoError;
+
+  /// Cuándo el servidor recibió el aviso de este rechazo (`envios_fallidos`):
+  /// con valor, la administradora ya está enterada. Esquema v2.
+  final DateTime? avisadoEn;
   final DateTime creadoEn;
   const ColaSalidaData({
     required this.clientId,
@@ -258,6 +284,7 @@ class ColaSalidaData extends DataClass implements Insertable<ColaSalidaData> {
     required this.estado,
     required this.intentos,
     this.ultimoError,
+    this.avisadoEn,
     required this.creadoEn,
   });
   @override
@@ -271,6 +298,9 @@ class ColaSalidaData extends DataClass implements Insertable<ColaSalidaData> {
     map['intentos'] = Variable<int>(intentos);
     if (!nullToAbsent || ultimoError != null) {
       map['ultimo_error'] = Variable<String>(ultimoError);
+    }
+    if (!nullToAbsent || avisadoEn != null) {
+      map['avisado_en'] = Variable<DateTime>(avisadoEn);
     }
     map['creado_en'] = Variable<DateTime>(creadoEn);
     return map;
@@ -287,6 +317,9 @@ class ColaSalidaData extends DataClass implements Insertable<ColaSalidaData> {
       ultimoError: ultimoError == null && nullToAbsent
           ? const Value.absent()
           : Value(ultimoError),
+      avisadoEn: avisadoEn == null && nullToAbsent
+          ? const Value.absent()
+          : Value(avisadoEn),
       creadoEn: Value(creadoEn),
     );
   }
@@ -304,6 +337,7 @@ class ColaSalidaData extends DataClass implements Insertable<ColaSalidaData> {
       estado: serializer.fromJson<String>(json['estado']),
       intentos: serializer.fromJson<int>(json['intentos']),
       ultimoError: serializer.fromJson<String?>(json['ultimoError']),
+      avisadoEn: serializer.fromJson<DateTime?>(json['avisadoEn']),
       creadoEn: serializer.fromJson<DateTime>(json['creadoEn']),
     );
   }
@@ -318,6 +352,7 @@ class ColaSalidaData extends DataClass implements Insertable<ColaSalidaData> {
       'estado': serializer.toJson<String>(estado),
       'intentos': serializer.toJson<int>(intentos),
       'ultimoError': serializer.toJson<String?>(ultimoError),
+      'avisadoEn': serializer.toJson<DateTime?>(avisadoEn),
       'creadoEn': serializer.toJson<DateTime>(creadoEn),
     };
   }
@@ -330,6 +365,7 @@ class ColaSalidaData extends DataClass implements Insertable<ColaSalidaData> {
     String? estado,
     int? intentos,
     Value<String?> ultimoError = const Value.absent(),
+    Value<DateTime?> avisadoEn = const Value.absent(),
     DateTime? creadoEn,
   }) => ColaSalidaData(
     clientId: clientId ?? this.clientId,
@@ -339,6 +375,7 @@ class ColaSalidaData extends DataClass implements Insertable<ColaSalidaData> {
     estado: estado ?? this.estado,
     intentos: intentos ?? this.intentos,
     ultimoError: ultimoError.present ? ultimoError.value : this.ultimoError,
+    avisadoEn: avisadoEn.present ? avisadoEn.value : this.avisadoEn,
     creadoEn: creadoEn ?? this.creadoEn,
   );
   ColaSalidaData copyWithCompanion(ColaSalidaCompanion data) {
@@ -354,6 +391,7 @@ class ColaSalidaData extends DataClass implements Insertable<ColaSalidaData> {
       ultimoError: data.ultimoError.present
           ? data.ultimoError.value
           : this.ultimoError,
+      avisadoEn: data.avisadoEn.present ? data.avisadoEn.value : this.avisadoEn,
       creadoEn: data.creadoEn.present ? data.creadoEn.value : this.creadoEn,
     );
   }
@@ -368,6 +406,7 @@ class ColaSalidaData extends DataClass implements Insertable<ColaSalidaData> {
           ..write('estado: $estado, ')
           ..write('intentos: $intentos, ')
           ..write('ultimoError: $ultimoError, ')
+          ..write('avisadoEn: $avisadoEn, ')
           ..write('creadoEn: $creadoEn')
           ..write(')'))
         .toString();
@@ -382,6 +421,7 @@ class ColaSalidaData extends DataClass implements Insertable<ColaSalidaData> {
     estado,
     intentos,
     ultimoError,
+    avisadoEn,
     creadoEn,
   );
   @override
@@ -395,6 +435,7 @@ class ColaSalidaData extends DataClass implements Insertable<ColaSalidaData> {
           other.estado == this.estado &&
           other.intentos == this.intentos &&
           other.ultimoError == this.ultimoError &&
+          other.avisadoEn == this.avisadoEn &&
           other.creadoEn == this.creadoEn);
 }
 
@@ -406,6 +447,7 @@ class ColaSalidaCompanion extends UpdateCompanion<ColaSalidaData> {
   final Value<String> estado;
   final Value<int> intentos;
   final Value<String?> ultimoError;
+  final Value<DateTime?> avisadoEn;
   final Value<DateTime> creadoEn;
   final Value<int> rowid;
   const ColaSalidaCompanion({
@@ -416,6 +458,7 @@ class ColaSalidaCompanion extends UpdateCompanion<ColaSalidaData> {
     this.estado = const Value.absent(),
     this.intentos = const Value.absent(),
     this.ultimoError = const Value.absent(),
+    this.avisadoEn = const Value.absent(),
     this.creadoEn = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -427,6 +470,7 @@ class ColaSalidaCompanion extends UpdateCompanion<ColaSalidaData> {
     this.estado = const Value.absent(),
     this.intentos = const Value.absent(),
     this.ultimoError = const Value.absent(),
+    this.avisadoEn = const Value.absent(),
     this.creadoEn = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : clientId = Value(clientId),
@@ -441,6 +485,7 @@ class ColaSalidaCompanion extends UpdateCompanion<ColaSalidaData> {
     Expression<String>? estado,
     Expression<int>? intentos,
     Expression<String>? ultimoError,
+    Expression<DateTime>? avisadoEn,
     Expression<DateTime>? creadoEn,
     Expression<int>? rowid,
   }) {
@@ -452,6 +497,7 @@ class ColaSalidaCompanion extends UpdateCompanion<ColaSalidaData> {
       if (estado != null) 'estado': estado,
       if (intentos != null) 'intentos': intentos,
       if (ultimoError != null) 'ultimo_error': ultimoError,
+      if (avisadoEn != null) 'avisado_en': avisadoEn,
       if (creadoEn != null) 'creado_en': creadoEn,
       if (rowid != null) 'rowid': rowid,
     });
@@ -465,6 +511,7 @@ class ColaSalidaCompanion extends UpdateCompanion<ColaSalidaData> {
     Value<String>? estado,
     Value<int>? intentos,
     Value<String?>? ultimoError,
+    Value<DateTime?>? avisadoEn,
     Value<DateTime>? creadoEn,
     Value<int>? rowid,
   }) {
@@ -476,6 +523,7 @@ class ColaSalidaCompanion extends UpdateCompanion<ColaSalidaData> {
       estado: estado ?? this.estado,
       intentos: intentos ?? this.intentos,
       ultimoError: ultimoError ?? this.ultimoError,
+      avisadoEn: avisadoEn ?? this.avisadoEn,
       creadoEn: creadoEn ?? this.creadoEn,
       rowid: rowid ?? this.rowid,
     );
@@ -505,6 +553,9 @@ class ColaSalidaCompanion extends UpdateCompanion<ColaSalidaData> {
     if (ultimoError.present) {
       map['ultimo_error'] = Variable<String>(ultimoError.value);
     }
+    if (avisadoEn.present) {
+      map['avisado_en'] = Variable<DateTime>(avisadoEn.value);
+    }
     if (creadoEn.present) {
       map['creado_en'] = Variable<DateTime>(creadoEn.value);
     }
@@ -524,6 +575,7 @@ class ColaSalidaCompanion extends UpdateCompanion<ColaSalidaData> {
           ..write('estado: $estado, ')
           ..write('intentos: $intentos, ')
           ..write('ultimoError: $ultimoError, ')
+          ..write('avisadoEn: $avisadoEn, ')
           ..write('creadoEn: $creadoEn, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -805,6 +857,7 @@ typedef $$ColaSalidaTableCreateCompanionBuilder = ColaSalidaCompanion Function({
   Value<String> estado,
   Value<int> intentos,
   Value<String?> ultimoError,
+  Value<DateTime?> avisadoEn,
   Value<DateTime> creadoEn,
   Value<int> rowid,
 });
@@ -816,6 +869,7 @@ typedef $$ColaSalidaTableUpdateCompanionBuilder = ColaSalidaCompanion Function({
   Value<String> estado,
   Value<int> intentos,
   Value<String?> ultimoError,
+  Value<DateTime?> avisadoEn,
   Value<DateTime> creadoEn,
   Value<int> rowid,
 });
@@ -861,6 +915,11 @@ class $$ColaSalidaTableFilterComposer
 
   ColumnFilters<String> get ultimoError => $composableBuilder(
     column: $table.ultimoError,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get avisadoEn => $composableBuilder(
+    column: $table.avisadoEn,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -914,6 +973,11 @@ class $$ColaSalidaTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<DateTime> get avisadoEn => $composableBuilder(
+    column: $table.avisadoEn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get creadoEn => $composableBuilder(
     column: $table.creadoEn,
     builder: (column) => ColumnOrderings(column),
@@ -953,6 +1017,9 @@ class $$ColaSalidaTableAnnotationComposer
     column: $table.ultimoError,
     builder: (column) => column,
   );
+
+  GeneratedColumn<DateTime> get avisadoEn =>
+      $composableBuilder(column: $table.avisadoEn, builder: (column) => column);
 
   GeneratedColumn<DateTime> get creadoEn =>
       $composableBuilder(column: $table.creadoEn, builder: (column) => column);
@@ -996,6 +1063,7 @@ class $$ColaSalidaTableTableManager
                 Value<String> estado = const Value.absent(),
                 Value<int> intentos = const Value.absent(),
                 Value<String?> ultimoError = const Value.absent(),
+                Value<DateTime?> avisadoEn = const Value.absent(),
                 Value<DateTime> creadoEn = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ColaSalidaCompanion(
@@ -1006,6 +1074,7 @@ class $$ColaSalidaTableTableManager
                 estado: estado,
                 intentos: intentos,
                 ultimoError: ultimoError,
+                avisadoEn: avisadoEn,
                 creadoEn: creadoEn,
                 rowid: rowid,
               ),
@@ -1018,6 +1087,7 @@ class $$ColaSalidaTableTableManager
                 Value<String> estado = const Value.absent(),
                 Value<int> intentos = const Value.absent(),
                 Value<String?> ultimoError = const Value.absent(),
+                Value<DateTime?> avisadoEn = const Value.absent(),
                 Value<DateTime> creadoEn = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ColaSalidaCompanion.insert(
@@ -1028,6 +1098,7 @@ class $$ColaSalidaTableTableManager
                 estado: estado,
                 intentos: intentos,
                 ultimoError: ultimoError,
+                avisadoEn: avisadoEn,
                 creadoEn: creadoEn,
                 rowid: rowid,
               ),

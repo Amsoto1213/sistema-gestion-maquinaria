@@ -115,6 +115,38 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"envios_fallidos": {
+                  Row: {
+                    "capturado_en": string,"client_id": string,"datos": NonNullable<Json>,"detenido": boolean,"equipo_id": string | null,"error": string,"intentos": number,"obra_id": string | null,"perfil_id": string,"primer_aviso_en": string,"tipo": string,"ultimo_aviso_en": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "capturado_en": string,"client_id": string,"datos"?: NonNullable<Json>,"detenido"?: boolean,"equipo_id"?: string | null,"error": string,"intentos": number,"obra_id"?: string | null,"perfil_id": string,"primer_aviso_en"?: string,"tipo": string,"ultimo_aviso_en"?: string
+                  }
+                  Update: {
+                    "capturado_en"?: string,"client_id"?: string,"datos"?: NonNullable<Json>,"detenido"?: boolean,"equipo_id"?: string | null,"error"?: string,"intentos"?: number,"obra_id"?: string | null,"perfil_id"?: string,"primer_aviso_en"?: string,"tipo"?: string,"ultimo_aviso_en"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "envios_fallidos_equipo_id_fkey"
+      columns: ["equipo_id"]
+isOneToOne: false
+      referencedRelation: "equipos"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "envios_fallidos_obra_id_fkey"
+      columns: ["obra_id"]
+isOneToOne: false
+      referencedRelation: "obras"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "envios_fallidos_perfil_id_fkey"
+      columns: ["perfil_id"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"equipos": {
                   Row: {
                     "activo": boolean,"actualizado_en": string,"codigo": string,"creado_en": string,"dispositivo_externo_id": string | null,"estado": Database["public"]['Enums']["estado_equipo"],"estado_manual": Database["public"]['Enums']["estado_equipo"],"id": string,"lectura_base": number | null,"linea": string | null,"marca": string | null,"modelo_anio": number | null,"motor": string | null,"notas": string | null,"placa": string | null,"proximo_mant_lectura": number | null,"serie": string | null,"tipo": string,"ultima_lectura": number | null,"ultima_lectura_en": string | null,"ultimo_mant_fecha": string | null,"unidad": Database["public"]['Enums']["unidad_lectura"]
@@ -586,7 +618,33 @@ isOneToOne: false
                 }
           }
           Views: {
-            [_ in never]: never
+            "envios_sin_resolver": {
+                  Row: {
+                    "capturado_en": string | null,"client_id": string | null,"datos": Json | null,"detenido": boolean | null,"equipo_codigo": string | null,"equipo_id": string | null,"error": string | null,"intentos": number | null,"obra_id": string | null,"obra_nombre": string | null,"operador_nombre": string | null,"operador_usuario": string | null,"perfil_id": string | null,"primer_aviso_en": string | null,"tipo": string | null,"ultimo_aviso_en": string | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "envios_fallidos_equipo_id_fkey"
+      columns: ["equipo_id"]
+isOneToOne: false
+      referencedRelation: "equipos"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "envios_fallidos_obra_id_fkey"
+      columns: ["obra_id"]
+isOneToOne: false
+      referencedRelation: "obras"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "envios_fallidos_perfil_id_fkey"
+      columns: ["perfil_id"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                }
           }
           Functions: {
             "asignar":

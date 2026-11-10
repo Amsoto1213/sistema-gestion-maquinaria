@@ -19,7 +19,12 @@ const asignacion = AsignacionCampo(
   maxHoras: 24,
 );
 
-ReporteDeHoy reporte({bool enviado = false, bool fallido = false, int rechazos = 0}) =>
+ReporteDeHoy reporte({
+  bool enviado = false,
+  bool fallido = false,
+  int rechazos = 0,
+  bool administradoraAvisada = false,
+}) =>
     ReporteDeHoy(
       lecturaFinal: 1008.5,
       huboStandby: false,
@@ -31,6 +36,7 @@ ReporteDeHoy reporte({bool enviado = false, bool fallido = false, int rechazos =
       aRevisar: false,
       fallido: fallido,
       rechazos: rechazos,
+      administradoraAvisada: administradoraAvisada,
     );
 
 void main() {
@@ -133,6 +139,13 @@ void main() {
       expect(find.text('No se pudo enviar. Avise a la administradora.'), findsOneWidget);
       await tester.tap(find.text('Reintentar'));
       expect(pulsado, isTrue);
+    });
+
+    testWidgets('fallido con el aviso en el servidor: dice que ya está avisada', (tester) async {
+      await pintar(tester, reporte(fallido: true, administradoraAvisada: true));
+
+      expect(find.text('No se pudo enviar. La administradora ya fue avisada.'), findsOneWidget);
+      expect(find.text('Reintentar'), findsOneWidget);
     });
 
     testWidgets('pendiente: no ofrece reintentar', (tester) async {

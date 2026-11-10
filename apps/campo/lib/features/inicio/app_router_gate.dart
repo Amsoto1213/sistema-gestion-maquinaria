@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/datos_campo/datos_campo_repository.dart';
+import '../../core/notificaciones/notificaciones.dart';
 import '../../core/providers.dart';
 import '../login/login_page.dart';
 import 'destino.dart';
@@ -31,7 +34,13 @@ class _AppRouterGateState extends ConsumerState<AppRouterGate> {
     final auth = ref.read(authRepositoryProvider);
     if (!auth.haySesion) return Destino.login;
     final datos = await ref.read(datosCampoRepositoryProvider).obtener();
-    return decidirDestino(haySesion: true, rol: DatosCampoRepository.rolDe(datos));
+    final destino = decidirDestino(haySesion: true, rol: DatosCampoRepository.rolDe(datos));
+    // Para avisar si un reporte no se pudo enviar. No se espera: la pantalla
+    // abre igual, con o sin permiso.
+    if (destino != Destino.panelAdmin && destino != Destino.sinDatosSinSenal) {
+      unawaited(pedirPermisoNotificaciones());
+    }
+    return destino;
   }
 
   void _reintentar() => setState(() => _destino = _resolver());

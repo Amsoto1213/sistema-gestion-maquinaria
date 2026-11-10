@@ -127,4 +127,96 @@ void main() {
     expect(llamadas, 1);
     expect((await cola.porClientId('a'))!.estado, 'enviado');
   });
+
+  group('avisos de rechazo', () {
+    Future<void> rechazar(String tabla, Map<String, dynamic> payload) async =>
+        throw const PostgrestException(message: 'rechazado', code: 'P0001');
+
+    test('cada rechazo avisa al servidor con el intento y lo que se llenó', () async {
+      await encolar('malo');
+      final avisos = <AvisoRechazo>[];
+      final enviador = EnviadorCola(cola, rechazar, avisar: (a) async => avisos.add(a));
+
+      await enviador.vaciar();
+      await enviador.vaciar();
+
+      expect(avisos.map((a) => a.intentos), [1, 2]);
+      expect(avisos.last.detenido, isFalse);
+      expect(avisos.last.datos, {'client_id': 'malo'});
+      expect(avisos.last.error, contains('rechazado'));
+      expect((await cola.porClientId('malo'))!.avisadoEn, isNotNull);
+    });
+
+    test('sin señal no avisa: no es un rechazo', () async {
+      await encolar('a');
+      var avisos = 0;
+      final enviador = EnviadorCola(
+        cola,
+        (tabla, payload) async => throw const SocketException('sin red'),
+        avisar: (a) async => avisos++,
+      );
+
+      await enviador.vaciar();
+
+      expect(avisos, 0);
+    });
+
+    test('notifica en el celular solo al quinto rechazo, y una vez', () async {
+      await encolar('malo');
+      final notificados = <String>[];
+      final avisos = <AvisoRechazo>[];
+      final enviador = EnviadorCola(
+        cola,
+        rechazar,
+        avisar: (a) async => avisos.add(a),
+        notificar: (fila) async => notificados.add(fila.clientId),
+      );
+
+      for (var i = 0; i < ColaSalidaRepository.maxIntentos - 1; i++) {
+        await enviador.vaciar();
+      }
+      expect(notificados, isEmpty);
+
+      await enviador.vaciar();
+      expect(notificados, ['malo']);
+      expect(avisos.last.detenido, isTrue);
+
+      await enviador.vaciar(); // ya es fallido: no se envía ni se notifica de nuevo
+      expect(notificados, ['malo']);
+    });
+
+    test('si el aviso no sale, el reporte sigue igual y el aviso se reintenta después', () async {
+      await encolar('malo');
+      var avisoFalla = true;
+      final avisos = <AvisoRechazo>[];
+      final enviador = EnviadorCola(cola, rechazar, avisar: (a) async {
+        if (avisoFalla) throw const SocketException('se fue la señal');
+        avisos.add(a);
+      });
+
+      for (var i = 0; i < ColaSalidaRepository.maxIntentos; i++) {
+        await enviador.vaciar();
+      }
+      final fila = await cola.porClientId('malo');
+      expect(fila!.estado, 'fallido');
+      expect(fila.avisadoEn, isNull);
+
+      avisoFalla = false;
+      await enviador.vaciar();
+
+      expect(avisos.single.detenido, isTrue);
+      expect((await cola.porClientId('malo'))!.avisadoEn, isNotNull);
+    });
+
+    test('un rechazo nuevo borra la marca de avisado hasta que el aviso llegue', () async {
+      await encolar('malo');
+      await cola.marcarError('malo', 'x');
+      await cola.marcarAvisado('malo', DateTime(2026, 11, 1));
+      await cola.marcarError('malo', 'sin señal', cuentaIntento: false);
+      expect((await cola.porClientId('malo'))!.avisadoEn, isNotNull);
+
+      await cola.marcarError('malo', 'otra vez');
+      expect((await cola.porClientId('malo'))!.avisadoEn, isNull);
+    });
+  });
 }

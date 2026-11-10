@@ -22,6 +22,10 @@ class ColaSalida extends Table {
 
   IntColumn get intentos => integer().withDefault(const Constant(0))();
   TextColumn get ultimoError => text().nullable()();
+
+  /// Cuándo el servidor recibió el aviso de este rechazo (`envios_fallidos`):
+  /// con valor, la administradora ya está enterada. Esquema v2.
+  DateTimeColumn get avisadoEn => dateTime().nullable()();
   DateTimeColumn get creadoEn => dateTime().withDefault(currentDateAndTime)();
 
   @override

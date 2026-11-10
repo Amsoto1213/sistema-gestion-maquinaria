@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:workmanager/workmanager.dart';
 
 import '../db/app_database.dart';
+import '../notificaciones/notificaciones.dart';
 import '../supabase/supabase_config.dart';
 import 'cola_salida_repository.dart';
 import 'enviador_cola.dart';
@@ -90,7 +91,11 @@ Future<bool> ejecutarTareaDeFondo() async {
     }
     if (!await _sesionVigente()) return false;
 
-    final resultado = await EnviadorCola.supabase(cola, supabase).vaciar();
+    final resultado = await EnviadorCola.supabase(
+      cola,
+      supabase,
+      notificar: notificarReporteNoEnviado,
+    ).vaciar();
     return resultado.completo;
   } finally {
     await db.close();
