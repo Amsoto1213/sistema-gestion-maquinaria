@@ -11,8 +11,16 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 void main() {
   late AppDatabase db;
   late ColaSalidaRepository cola;
+  // Reloj falso: entre pasadas se adelanta más que la espera tras rechazo.
+  late DateTime reloj;
+  DateTime ahora() => reloj;
+  Future<ResultadoVaciado> otraPasada(EnviadorCola e) {
+    reloj = reloj.add(EnviadorCola.esperaTrasRechazo + const Duration(minutes: 1));
+    return e.vaciar();
+  }
 
   setUp(() {
+    reloj = DateTime(2026, 11, 1, 12);
     db = AppDatabase(NativeDatabase.memory());
     cola = ColaSalidaRepository(db);
   });
@@ -86,16 +94,16 @@ void main() {
     final enviador = EnviadorCola(cola, (tabla, payload) async {
       llamadas++;
       throw const PostgrestException(message: 'rechazado', code: '23503');
-    });
+    }, ahora: ahora);
 
     ResultadoVaciado? ultimo;
     for (var i = 0; i < ColaSalidaRepository.maxIntentos; i++) {
-      ultimo = await enviador.vaciar();
+      ultimo = await otraPasada(enviador);
     }
     expect(ultimo!.fallidos, 1);
     expect((await cola.porClientId('malo'))!.estado, 'fallido');
 
-    await enviador.vaciar();
+    await otraPasada(enviador);
     expect(llamadas, ColaSalidaRepository.maxIntentos);
   });
 
@@ -135,10 +143,11 @@ void main() {
     test('cada rechazo avisa al servidor con el intento y lo que se llenó', () async {
       await encolar('malo');
       final avisos = <AvisoRechazo>[];
-      final enviador = EnviadorCola(cola, rechazar, avisar: (a) async => avisos.add(a));
+      final enviador =
+          EnviadorCola(cola, rechazar, avisar: (a) async => avisos.add(a), ahora: ahora);
 
-      await enviador.vaciar();
-      await enviador.vaciar();
+      await otraPasada(enviador);
+      await otraPasada(enviador);
 
       expect(avisos.map((a) => a.intentos), [1, 2]);
       expect(avisos.last.detenido, isFalse);
@@ -170,18 +179,19 @@ void main() {
         rechazar,
         avisar: (a) async => avisos.add(a),
         notificar: (fila) async => notificados.add(fila.clientId),
+        ahora: ahora,
       );
 
       for (var i = 0; i < ColaSalidaRepository.maxIntentos - 1; i++) {
-        await enviador.vaciar();
+        await otraPasada(enviador);
       }
       expect(notificados, isEmpty);
 
-      await enviador.vaciar();
+      await otraPasada(enviador);
       expect(notificados, ['malo']);
       expect(avisos.last.detenido, isTrue);
 
-      await enviador.vaciar(); // ya es fallido: no se envía ni se notifica de nuevo
+      await otraPasada(enviador); // ya es fallido: no se envía ni se notifica de nuevo
       expect(notificados, ['malo']);
     });
 
@@ -192,17 +202,17 @@ void main() {
       final enviador = EnviadorCola(cola, rechazar, avisar: (a) async {
         if (avisoFalla) throw const SocketException('se fue la señal');
         avisos.add(a);
-      });
+      }, ahora: ahora);
 
       for (var i = 0; i < ColaSalidaRepository.maxIntentos; i++) {
-        await enviador.vaciar();
+        await otraPasada(enviador);
       }
       final fila = await cola.porClientId('malo');
       expect(fila!.estado, 'fallido');
       expect(fila.avisadoEn, isNull);
 
       avisoFalla = false;
-      await enviador.vaciar();
+      await otraPasada(enviador);
 
       expect(avisos.single.detenido, isTrue);
       expect((await cola.porClientId('malo'))!.avisadoEn, isNotNull);
@@ -217,6 +227,63 @@ void main() {
 
       await cola.marcarError('malo', 'otra vez');
       expect((await cola.porClientId('malo'))!.avisadoEn, isNull);
+    });
+  });
+
+  group('espera tras un rechazo', () {
+    test('varios avisos de red seguidos gastan un solo intento', () async {
+      await encolar('malo');
+      var llamadas = 0;
+      final enviador = EnviadorCola(cola, (tabla, payload) async {
+        llamadas++;
+        throw const PostgrestException(message: 'rechazado', code: 'P0001');
+      }, ahora: ahora);
+
+      // Al volver la señal: datos, wifi... tres pasadas en un minuto.
+      await enviador.vaciar();
+      reloj = reloj.add(const Duration(seconds: 20));
+      await enviador.vaciar();
+      reloj = reloj.add(const Duration(seconds: 40));
+      final r = await enviador.vaciar();
+
+      expect(llamadas, 1);
+      expect((await cola.porClientId('malo'))!.intentos, 1);
+      expect(r.completo, isTrue, reason: 'no pide a Android reintentar con espera');
+
+      reloj = reloj.add(EnviadorCola.esperaTrasRechazo);
+      await enviador.vaciar();
+      expect(llamadas, 2);
+    });
+
+    test('Reintentar envía de inmediato, sin esperar', () async {
+      await encolar('malo');
+      var rechaza = true;
+      final enviador = EnviadorCola(cola, (tabla, payload) async {
+        if (rechaza) throw const PostgrestException(message: 'rechazado', code: 'P0001');
+      }, ahora: ahora);
+      for (var i = 0; i < ColaSalidaRepository.maxIntentos; i++) {
+        await otraPasada(enviador);
+      }
+      rechaza = false;
+
+      await cola.reintentarFallidos();
+      await enviador.vaciar(); // mismo minuto del último rechazo
+
+      expect((await cola.porClientId('malo'))!.estado, 'enviado');
+    });
+
+    test('la falta de señal no activa la espera', () async {
+      await encolar('a');
+      var llamadas = 0;
+      final enviador = EnviadorCola(cola, (tabla, payload) async {
+        llamadas++;
+        throw const SocketException('sin red');
+      }, ahora: ahora);
+
+      await enviador.vaciar();
+      await enviador.vaciar();
+
+      expect(llamadas, 2);
     });
   });
 }

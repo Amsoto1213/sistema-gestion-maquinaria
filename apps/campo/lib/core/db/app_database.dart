@@ -13,7 +13,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _abrir());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   /// `shareAcrossIsolates` no cubre motores de Flutter independientes, y la
   /// tarea de WorkManager puede correr en uno aparte: si dos conexiones
@@ -25,6 +25,7 @@ class AppDatabase extends _$AppDatabase {
   MigrationStrategy get migration => MigrationStrategy(
         onUpgrade: (m, desde, hasta) async {
           if (desde < 2) await m.addColumn(colaSalida, colaSalida.avisadoEn);
+          if (desde < 3) await m.addColumn(colaSalida, colaSalida.ultimoRechazoEn);
         },
         beforeOpen: (_) => customStatement('PRAGMA busy_timeout = 5000'),
       );

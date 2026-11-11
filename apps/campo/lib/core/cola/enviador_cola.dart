@@ -140,6 +140,7 @@ class EnviadorCola {
       final fila = pendientes[i];
       final tabla = tablaPorTipo[fila.tipo];
       if (tabla == null) continue; // tipo aún sin enviador: se reintenta después
+      if (_esperandoTrasRechazo(fila)) continue; // lo toma una pasada posterior
       try {
         final payload = jsonDecode(fila.payload) as Map<String, dynamic>;
         await _enviar(tabla, payload);
@@ -147,7 +148,12 @@ class EnviadorCola {
         enviados++;
       } catch (e) {
         final tipo = clasificarError(e);
-        await _cola.marcarError(fila.clientId, e.toString(), cuentaIntento: tipo.cuentaIntento);
+        await _cola.marcarError(
+          fila.clientId,
+          e.toString(),
+          cuentaIntento: tipo.cuentaIntento,
+          ahora: _ahora(),
+        );
         if (tipo.cuentaIntento) {
           final actual = await _cola.porClientId(fila.clientId);
           if (actual != null) {
@@ -185,6 +191,18 @@ class EnviadorCola {
       porReintentar: porReintentar,
       fallidos: fallidos,
     );
+  }
+
+  /// Tras un rechazo del servidor, espera antes del siguiente intento. Al
+  /// volver la señal Android avisa varias veces seguidas (datos, wifi...) y
+  /// cada pasada gastaría un intento: con la espera, los 5 intentos quedan
+  /// repartidos (en la práctica, la tarea de cada 15 min). "Reintentar" la
+  /// borra.
+  static const esperaTrasRechazo = Duration(minutes: 10);
+
+  bool _esperandoTrasRechazo(ColaSalidaData fila) {
+    final ultimo = fila.ultimoRechazoEn;
+    return ultimo != null && _ahora().difference(ultimo) < esperaTrasRechazo;
   }
 
   /// El aviso es un extra: si falla, el reporte sigue igual en la cola y el

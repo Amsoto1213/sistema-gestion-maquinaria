@@ -95,6 +95,18 @@ class $ColaSalidaTable extends ColaSalida
     type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _ultimoRechazoEnMeta = const VerificationMeta(
+    'ultimoRechazoEn',
+  );
+  @override
+  late final GeneratedColumn<DateTime> ultimoRechazoEn =
+      GeneratedColumn<DateTime>(
+        'ultimo_rechazo_en',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
   static const VerificationMeta _creadoEnMeta = const VerificationMeta(
     'creadoEn',
   );
@@ -117,6 +129,7 @@ class $ColaSalidaTable extends ColaSalida
     intentos,
     ultimoError,
     avisadoEn,
+    ultimoRechazoEn,
     creadoEn,
   ];
   @override
@@ -193,6 +206,15 @@ class $ColaSalidaTable extends ColaSalida
         avisadoEn.isAcceptableOrUnknown(data['avisado_en']!, _avisadoEnMeta),
       );
     }
+    if (data.containsKey('ultimo_rechazo_en')) {
+      context.handle(
+        _ultimoRechazoEnMeta,
+        ultimoRechazoEn.isAcceptableOrUnknown(
+          data['ultimo_rechazo_en']!,
+          _ultimoRechazoEnMeta,
+        ),
+      );
+    }
     if (data.containsKey('creado_en')) {
       context.handle(
         _creadoEnMeta,
@@ -240,6 +262,10 @@ class $ColaSalidaTable extends ColaSalida
         DriftSqlType.dateTime,
         data['${effectivePrefix}avisado_en'],
       ),
+      ultimoRechazoEn: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}ultimo_rechazo_en'],
+      ),
       creadoEn: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}creado_en'],
@@ -275,6 +301,11 @@ class ColaSalidaData extends DataClass implements Insertable<ColaSalidaData> {
   /// Cuándo el servidor recibió el aviso de este rechazo (`envios_fallidos`):
   /// con valor, la administradora ya está enterada. Esquema v2.
   final DateTime? avisadoEn;
+
+  /// Último rechazo del servidor. Después de un rechazo se espera antes de
+  /// reintentar: si no, cada cambio de red (datos, wifi...) gastaría un
+  /// intento. Esquema v3.
+  final DateTime? ultimoRechazoEn;
   final DateTime creadoEn;
   const ColaSalidaData({
     required this.clientId,
@@ -285,6 +316,7 @@ class ColaSalidaData extends DataClass implements Insertable<ColaSalidaData> {
     required this.intentos,
     this.ultimoError,
     this.avisadoEn,
+    this.ultimoRechazoEn,
     required this.creadoEn,
   });
   @override
@@ -301,6 +333,9 @@ class ColaSalidaData extends DataClass implements Insertable<ColaSalidaData> {
     }
     if (!nullToAbsent || avisadoEn != null) {
       map['avisado_en'] = Variable<DateTime>(avisadoEn);
+    }
+    if (!nullToAbsent || ultimoRechazoEn != null) {
+      map['ultimo_rechazo_en'] = Variable<DateTime>(ultimoRechazoEn);
     }
     map['creado_en'] = Variable<DateTime>(creadoEn);
     return map;
@@ -320,6 +355,9 @@ class ColaSalidaData extends DataClass implements Insertable<ColaSalidaData> {
       avisadoEn: avisadoEn == null && nullToAbsent
           ? const Value.absent()
           : Value(avisadoEn),
+      ultimoRechazoEn: ultimoRechazoEn == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ultimoRechazoEn),
       creadoEn: Value(creadoEn),
     );
   }
@@ -338,6 +376,7 @@ class ColaSalidaData extends DataClass implements Insertable<ColaSalidaData> {
       intentos: serializer.fromJson<int>(json['intentos']),
       ultimoError: serializer.fromJson<String?>(json['ultimoError']),
       avisadoEn: serializer.fromJson<DateTime?>(json['avisadoEn']),
+      ultimoRechazoEn: serializer.fromJson<DateTime?>(json['ultimoRechazoEn']),
       creadoEn: serializer.fromJson<DateTime>(json['creadoEn']),
     );
   }
@@ -353,6 +392,7 @@ class ColaSalidaData extends DataClass implements Insertable<ColaSalidaData> {
       'intentos': serializer.toJson<int>(intentos),
       'ultimoError': serializer.toJson<String?>(ultimoError),
       'avisadoEn': serializer.toJson<DateTime?>(avisadoEn),
+      'ultimoRechazoEn': serializer.toJson<DateTime?>(ultimoRechazoEn),
       'creadoEn': serializer.toJson<DateTime>(creadoEn),
     };
   }
@@ -366,6 +406,7 @@ class ColaSalidaData extends DataClass implements Insertable<ColaSalidaData> {
     int? intentos,
     Value<String?> ultimoError = const Value.absent(),
     Value<DateTime?> avisadoEn = const Value.absent(),
+    Value<DateTime?> ultimoRechazoEn = const Value.absent(),
     DateTime? creadoEn,
   }) => ColaSalidaData(
     clientId: clientId ?? this.clientId,
@@ -376,6 +417,9 @@ class ColaSalidaData extends DataClass implements Insertable<ColaSalidaData> {
     intentos: intentos ?? this.intentos,
     ultimoError: ultimoError.present ? ultimoError.value : this.ultimoError,
     avisadoEn: avisadoEn.present ? avisadoEn.value : this.avisadoEn,
+    ultimoRechazoEn: ultimoRechazoEn.present
+        ? ultimoRechazoEn.value
+        : this.ultimoRechazoEn,
     creadoEn: creadoEn ?? this.creadoEn,
   );
   ColaSalidaData copyWithCompanion(ColaSalidaCompanion data) {
@@ -392,6 +436,9 @@ class ColaSalidaData extends DataClass implements Insertable<ColaSalidaData> {
           ? data.ultimoError.value
           : this.ultimoError,
       avisadoEn: data.avisadoEn.present ? data.avisadoEn.value : this.avisadoEn,
+      ultimoRechazoEn: data.ultimoRechazoEn.present
+          ? data.ultimoRechazoEn.value
+          : this.ultimoRechazoEn,
       creadoEn: data.creadoEn.present ? data.creadoEn.value : this.creadoEn,
     );
   }
@@ -407,6 +454,7 @@ class ColaSalidaData extends DataClass implements Insertable<ColaSalidaData> {
           ..write('intentos: $intentos, ')
           ..write('ultimoError: $ultimoError, ')
           ..write('avisadoEn: $avisadoEn, ')
+          ..write('ultimoRechazoEn: $ultimoRechazoEn, ')
           ..write('creadoEn: $creadoEn')
           ..write(')'))
         .toString();
@@ -422,6 +470,7 @@ class ColaSalidaData extends DataClass implements Insertable<ColaSalidaData> {
     intentos,
     ultimoError,
     avisadoEn,
+    ultimoRechazoEn,
     creadoEn,
   );
   @override
@@ -436,6 +485,7 @@ class ColaSalidaData extends DataClass implements Insertable<ColaSalidaData> {
           other.intentos == this.intentos &&
           other.ultimoError == this.ultimoError &&
           other.avisadoEn == this.avisadoEn &&
+          other.ultimoRechazoEn == this.ultimoRechazoEn &&
           other.creadoEn == this.creadoEn);
 }
 
@@ -448,6 +498,7 @@ class ColaSalidaCompanion extends UpdateCompanion<ColaSalidaData> {
   final Value<int> intentos;
   final Value<String?> ultimoError;
   final Value<DateTime?> avisadoEn;
+  final Value<DateTime?> ultimoRechazoEn;
   final Value<DateTime> creadoEn;
   final Value<int> rowid;
   const ColaSalidaCompanion({
@@ -459,6 +510,7 @@ class ColaSalidaCompanion extends UpdateCompanion<ColaSalidaData> {
     this.intentos = const Value.absent(),
     this.ultimoError = const Value.absent(),
     this.avisadoEn = const Value.absent(),
+    this.ultimoRechazoEn = const Value.absent(),
     this.creadoEn = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -471,6 +523,7 @@ class ColaSalidaCompanion extends UpdateCompanion<ColaSalidaData> {
     this.intentos = const Value.absent(),
     this.ultimoError = const Value.absent(),
     this.avisadoEn = const Value.absent(),
+    this.ultimoRechazoEn = const Value.absent(),
     this.creadoEn = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : clientId = Value(clientId),
@@ -486,6 +539,7 @@ class ColaSalidaCompanion extends UpdateCompanion<ColaSalidaData> {
     Expression<int>? intentos,
     Expression<String>? ultimoError,
     Expression<DateTime>? avisadoEn,
+    Expression<DateTime>? ultimoRechazoEn,
     Expression<DateTime>? creadoEn,
     Expression<int>? rowid,
   }) {
@@ -498,6 +552,7 @@ class ColaSalidaCompanion extends UpdateCompanion<ColaSalidaData> {
       if (intentos != null) 'intentos': intentos,
       if (ultimoError != null) 'ultimo_error': ultimoError,
       if (avisadoEn != null) 'avisado_en': avisadoEn,
+      if (ultimoRechazoEn != null) 'ultimo_rechazo_en': ultimoRechazoEn,
       if (creadoEn != null) 'creado_en': creadoEn,
       if (rowid != null) 'rowid': rowid,
     });
@@ -512,6 +567,7 @@ class ColaSalidaCompanion extends UpdateCompanion<ColaSalidaData> {
     Value<int>? intentos,
     Value<String?>? ultimoError,
     Value<DateTime?>? avisadoEn,
+    Value<DateTime?>? ultimoRechazoEn,
     Value<DateTime>? creadoEn,
     Value<int>? rowid,
   }) {
@@ -524,6 +580,7 @@ class ColaSalidaCompanion extends UpdateCompanion<ColaSalidaData> {
       intentos: intentos ?? this.intentos,
       ultimoError: ultimoError ?? this.ultimoError,
       avisadoEn: avisadoEn ?? this.avisadoEn,
+      ultimoRechazoEn: ultimoRechazoEn ?? this.ultimoRechazoEn,
       creadoEn: creadoEn ?? this.creadoEn,
       rowid: rowid ?? this.rowid,
     );
@@ -556,6 +613,9 @@ class ColaSalidaCompanion extends UpdateCompanion<ColaSalidaData> {
     if (avisadoEn.present) {
       map['avisado_en'] = Variable<DateTime>(avisadoEn.value);
     }
+    if (ultimoRechazoEn.present) {
+      map['ultimo_rechazo_en'] = Variable<DateTime>(ultimoRechazoEn.value);
+    }
     if (creadoEn.present) {
       map['creado_en'] = Variable<DateTime>(creadoEn.value);
     }
@@ -576,6 +636,7 @@ class ColaSalidaCompanion extends UpdateCompanion<ColaSalidaData> {
           ..write('intentos: $intentos, ')
           ..write('ultimoError: $ultimoError, ')
           ..write('avisadoEn: $avisadoEn, ')
+          ..write('ultimoRechazoEn: $ultimoRechazoEn, ')
           ..write('creadoEn: $creadoEn, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -858,6 +919,7 @@ typedef $$ColaSalidaTableCreateCompanionBuilder = ColaSalidaCompanion Function({
   Value<int> intentos,
   Value<String?> ultimoError,
   Value<DateTime?> avisadoEn,
+  Value<DateTime?> ultimoRechazoEn,
   Value<DateTime> creadoEn,
   Value<int> rowid,
 });
@@ -870,6 +932,7 @@ typedef $$ColaSalidaTableUpdateCompanionBuilder = ColaSalidaCompanion Function({
   Value<int> intentos,
   Value<String?> ultimoError,
   Value<DateTime?> avisadoEn,
+  Value<DateTime?> ultimoRechazoEn,
   Value<DateTime> creadoEn,
   Value<int> rowid,
 });
@@ -920,6 +983,11 @@ class $$ColaSalidaTableFilterComposer
 
   ColumnFilters<DateTime> get avisadoEn => $composableBuilder(
     column: $table.avisadoEn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get ultimoRechazoEn => $composableBuilder(
+    column: $table.ultimoRechazoEn,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -978,6 +1046,11 @@ class $$ColaSalidaTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<DateTime> get ultimoRechazoEn => $composableBuilder(
+    column: $table.ultimoRechazoEn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get creadoEn => $composableBuilder(
     column: $table.creadoEn,
     builder: (column) => ColumnOrderings(column),
@@ -1020,6 +1093,11 @@ class $$ColaSalidaTableAnnotationComposer
 
   GeneratedColumn<DateTime> get avisadoEn =>
       $composableBuilder(column: $table.avisadoEn, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get ultimoRechazoEn => $composableBuilder(
+    column: $table.ultimoRechazoEn,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<DateTime> get creadoEn =>
       $composableBuilder(column: $table.creadoEn, builder: (column) => column);
@@ -1064,6 +1142,7 @@ class $$ColaSalidaTableTableManager
                 Value<int> intentos = const Value.absent(),
                 Value<String?> ultimoError = const Value.absent(),
                 Value<DateTime?> avisadoEn = const Value.absent(),
+                Value<DateTime?> ultimoRechazoEn = const Value.absent(),
                 Value<DateTime> creadoEn = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ColaSalidaCompanion(
@@ -1075,6 +1154,7 @@ class $$ColaSalidaTableTableManager
                 intentos: intentos,
                 ultimoError: ultimoError,
                 avisadoEn: avisadoEn,
+                ultimoRechazoEn: ultimoRechazoEn,
                 creadoEn: creadoEn,
                 rowid: rowid,
               ),
@@ -1088,6 +1168,7 @@ class $$ColaSalidaTableTableManager
                 Value<int> intentos = const Value.absent(),
                 Value<String?> ultimoError = const Value.absent(),
                 Value<DateTime?> avisadoEn = const Value.absent(),
+                Value<DateTime?> ultimoRechazoEn = const Value.absent(),
                 Value<DateTime> creadoEn = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ColaSalidaCompanion.insert(
@@ -1099,6 +1180,7 @@ class $$ColaSalidaTableTableManager
                 intentos: intentos,
                 ultimoError: ultimoError,
                 avisadoEn: avisadoEn,
+                ultimoRechazoEn: ultimoRechazoEn,
                 creadoEn: creadoEn,
                 rowid: rowid,
               ),

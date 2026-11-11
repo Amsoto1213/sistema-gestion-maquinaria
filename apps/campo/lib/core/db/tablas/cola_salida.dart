@@ -26,6 +26,11 @@ class ColaSalida extends Table {
   /// Cuándo el servidor recibió el aviso de este rechazo (`envios_fallidos`):
   /// con valor, la administradora ya está enterada. Esquema v2.
   DateTimeColumn get avisadoEn => dateTime().nullable()();
+
+  /// Último rechazo del servidor. Después de un rechazo se espera antes de
+  /// reintentar: si no, cada cambio de red (datos, wifi...) gastaría un
+  /// intento. Esquema v3.
+  DateTimeColumn get ultimoRechazoEn => dateTime().nullable()();
   DateTimeColumn get creadoEn => dateTime().withDefault(currentDateAndTime)();
 
   @override

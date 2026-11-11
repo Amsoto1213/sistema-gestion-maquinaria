@@ -77,6 +77,7 @@ class ColaSalidaRepository {
     String clientId,
     String error, {
     bool cuentaIntento = true,
+    DateTime? ahora,
   }) async {
     final fila = await porClientId(clientId);
     final intentosNuevos = (fila?.intentos ?? 0) + (cuentaIntento ? 1 : 0);
@@ -89,6 +90,7 @@ class ColaSalidaRepository {
         // Un rechazo nuevo es una noticia nueva: hasta que el aviso llegue al
         // servidor, la administradora no la conoce.
         avisadoEn: cuentaIntento ? const Value(null) : const Value.absent(),
+        ultimoRechazoEn: cuentaIntento ? Value(ahora ?? DateTime.now()) : const Value.absent(),
       ),
     );
   }
@@ -111,7 +113,12 @@ class ColaSalidaRepository {
   /// el contador en cero.
   Future<void> reintentarFallidos() {
     return (_db.update(_db.colaSalida)..where((t) => t.estado.equals('fallido'))).write(
-      const ColaSalidaCompanion(estado: Value('pendiente'), intentos: Value(0)),
+      // Sin la espera tras rechazo: la persona pidió reintentar ya.
+      const ColaSalidaCompanion(
+        estado: Value('pendiente'),
+        intentos: Value(0),
+        ultimoRechazoEn: Value(null),
+      ),
     );
   }
 }
