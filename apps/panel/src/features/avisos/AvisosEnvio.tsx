@@ -44,7 +44,14 @@ export function AvisosEnvio() {
                   <td className="px-2 py-1">{a.operador_nombre}</td>
                   <td className="px-2 py-1">{a.equipo_codigo ?? '—'}</td>
                   <td className="px-2 py-1">{a.obra_nombre ?? '—'}</td>
-                  <td className="px-2 py-1">{textoEstadoAviso(a.intentos, a.detenido)}</td>
+                  <td className="px-2 py-1">
+                    {textoEstadoAviso(a.intentos, a.detenido)}
+                    {a.ultimo_aviso_en && (
+                      <div className="text-xs whitespace-nowrap text-slate-600">
+                        Último intento: {horaColombia(a.ultimo_aviso_en)}
+                      </div>
+                    )}
+                  </td>
                   <td className="px-2 py-1">{resumenDatos(a.tipo, a.datos) || '—'}</td>
                   <td className="max-w-64 truncate px-2 py-1 text-slate-600" title={a.error ?? undefined}>{a.error}</td>
                 </tr>

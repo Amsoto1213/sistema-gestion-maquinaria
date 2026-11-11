@@ -31,6 +31,11 @@ class ColaSalida extends Table {
   /// reintentar: si no, cada cambio de red (datos, wifi...) gastaría un
   /// intento. Esquema v3.
   DateTimeColumn get ultimoRechazoEn => dateTime().nullable()();
+
+  /// Una pasada de envío lo apartó (la app o la tarea de WorkManager, que
+  /// corren a la vez): la otra lo salta. Vence solo si la pasada se cortó.
+  /// Esquema v4.
+  DateTimeColumn get enviandoDesde => dateTime().nullable()();
   DateTimeColumn get creadoEn => dateTime().withDefault(currentDateAndTime)();
 
   @override

@@ -272,6 +272,45 @@ void main() {
       expect((await cola.porClientId('malo'))!.estado, 'enviado');
     });
 
+    test('la app y WorkManager a la vez: un solo envío y un solo intento', () async {
+      await encolar('malo');
+      var llamadas = 0;
+      final puerta = Completer<void>();
+      Future<void> rechazarTarde(String tabla, Map<String, dynamic> payload) async {
+        llamadas++;
+        await puerta.future;
+        throw const PostgrestException(message: 'rechazado', code: 'P0001');
+      }
+
+      // Dos enviadores distintos sobre la misma base: el de la app y el de
+      // la tarea de fondo (no comparten `_enCurso`).
+      final app = EnviadorCola(cola, rechazarTarde, ahora: ahora);
+      final fondo = EnviadorCola(cola, rechazarTarde, ahora: ahora);
+      final a = app.vaciar();
+      final b = fondo.vaciar();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      puerta.complete();
+      await Future.wait([a, b]);
+
+      expect(llamadas, 1);
+      final fila = await cola.porClientId('malo');
+      expect(fila!.intentos, 1);
+      expect(fila.enviandoDesde, isNull, reason: 'el rechazo libera el apartado');
+    });
+
+    test('un apartado de una pasada cortada vence solo', () async {
+      await encolar('a');
+      final t0 = DateTime(2026, 11, 1, 12);
+
+      expect(await cola.reclamar('a', t0), isTrue);
+      expect(await cola.reclamar('a', t0.add(const Duration(minutes: 1))), isFalse);
+      expect(
+        await cola.reclamar(
+            'a', t0.add(ColaSalidaRepository.duracionApartado + const Duration(seconds: 1))),
+        isTrue,
+      );
+    });
+
     test('la falta de señal no activa la espera', () async {
       await encolar('a');
       var llamadas = 0;

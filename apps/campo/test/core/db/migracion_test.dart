@@ -32,10 +32,44 @@ void main() {
     expect(fila.intentos, 2);
     expect(fila.avisadoEn, isNull);
     expect(fila.ultimoRechazoEn, isNull);
+    expect(fila.enviandoDesde, isNull);
     expect((await cola.pendientes()).map((f) => f.clientId), ['sin-enviar']);
   });
 
-  test('de v2 a v3 (celulares con el APK de prueba): conserva cola y aviso', () async {
+  test('de v3 a v4 (APK 0.2.1+4): conserva cola y la espera tras rechazo', () async {
+    final db = AppDatabase(NativeDatabase.memory(setup: (raw) {
+      raw.execute('''
+        CREATE TABLE cola_salida (
+          client_id TEXT NOT NULL, tipo TEXT NOT NULL, payload TEXT NOT NULL,
+          capturado_en INTEGER NOT NULL, estado TEXT NOT NULL DEFAULT 'pendiente',
+          intentos INTEGER NOT NULL DEFAULT 0, ultimo_error TEXT,
+          creado_en INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)),
+          avisado_en INTEGER NULL, ultimo_rechazo_en INTEGER NULL,
+          PRIMARY KEY (client_id));
+        CREATE TABLE cache_datos_campo (
+          id INTEGER NOT NULL DEFAULT 1, json TEXT NOT NULL, generado_en INTEGER NOT NULL,
+          PRIMARY KEY (id));
+        INSERT INTO cola_salida (client_id, tipo, payload, capturado_en, estado, intentos, ultimo_rechazo_en)
+        VALUES ('rechazado', 'reporte_diario', '{"client_id":"rechazado"}', 1793700000, 'error', 2, 1793700100);
+        PRAGMA user_version = 3;
+      ''');
+    }));
+    addTearDown(db.close);
+    final cola = ColaSalidaRepository(db);
+
+    final fila = await cola.porClientId('rechazado');
+
+    expect(fila!.intentos, 2);
+    expect(fila.ultimoRechazoEn, isNotNull);
+    expect(fila.enviandoDesde, isNull);
+    expect(
+        await cola.reclamar('rechazado', fila.ultimoRechazoEn!,
+            esperaTrasRechazo: const Duration(minutes: 10)),
+        isFalse,
+        reason: 'la espera tras el rechazo se respeta después de actualizar');
+  });
+
+  test('de v2 a la actual (celulares con el APK de prueba): conserva cola y aviso', () async {
     final db = AppDatabase(NativeDatabase.memory(setup: (raw) {
       raw.execute('''
         CREATE TABLE cola_salida (

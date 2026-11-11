@@ -140,7 +140,11 @@ class EnviadorCola {
       final fila = pendientes[i];
       final tabla = tablaPorTipo[fila.tipo];
       if (tabla == null) continue; // tipo aún sin enviador: se reintenta después
-      if (_esperandoTrasRechazo(fila)) continue; // lo toma una pasada posterior
+      // Lo tiene otra pasada (app y WorkManager a la vez) o aún está en la
+      // espera tras un rechazo: lo toma una pasada posterior.
+      if (!await _cola.reclamar(fila.clientId, _ahora(), esperaTrasRechazo: esperaTrasRechazo)) {
+        continue;
+      }
       try {
         final payload = jsonDecode(fila.payload) as Map<String, dynamic>;
         await _enviar(tabla, payload);
@@ -197,13 +201,9 @@ class EnviadorCola {
   /// volver la señal Android avisa varias veces seguidas (datos, wifi...) y
   /// cada pasada gastaría un intento: con la espera, los 5 intentos quedan
   /// repartidos (en la práctica, la tarea de cada 15 min). "Reintentar" la
-  /// borra.
+  /// borra. La revisa [ColaSalidaRepository.reclamar] en el mismo paso que
+  /// aparta el reporte, para que valga también entre la app y WorkManager.
   static const esperaTrasRechazo = Duration(minutes: 10);
-
-  bool _esperandoTrasRechazo(ColaSalidaData fila) {
-    final ultimo = fila.ultimoRechazoEn;
-    return ultimo != null && _ahora().difference(ultimo) < esperaTrasRechazo;
-  }
 
   /// El aviso es un extra: si falla, el reporte sigue igual en la cola y el
   /// aviso se reintenta en el próximo rechazo o en la próxima pasada.

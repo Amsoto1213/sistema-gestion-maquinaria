@@ -107,6 +107,18 @@ class $ColaSalidaTable extends ColaSalida
         type: DriftSqlType.dateTime,
         requiredDuringInsert: false,
       );
+  static const VerificationMeta _enviandoDesdeMeta = const VerificationMeta(
+    'enviandoDesde',
+  );
+  @override
+  late final GeneratedColumn<DateTime> enviandoDesde =
+      GeneratedColumn<DateTime>(
+        'enviando_desde',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
   static const VerificationMeta _creadoEnMeta = const VerificationMeta(
     'creadoEn',
   );
@@ -130,6 +142,7 @@ class $ColaSalidaTable extends ColaSalida
     ultimoError,
     avisadoEn,
     ultimoRechazoEn,
+    enviandoDesde,
     creadoEn,
   ];
   @override
@@ -215,6 +228,15 @@ class $ColaSalidaTable extends ColaSalida
         ),
       );
     }
+    if (data.containsKey('enviando_desde')) {
+      context.handle(
+        _enviandoDesdeMeta,
+        enviandoDesde.isAcceptableOrUnknown(
+          data['enviando_desde']!,
+          _enviandoDesdeMeta,
+        ),
+      );
+    }
     if (data.containsKey('creado_en')) {
       context.handle(
         _creadoEnMeta,
@@ -266,6 +288,10 @@ class $ColaSalidaTable extends ColaSalida
         DriftSqlType.dateTime,
         data['${effectivePrefix}ultimo_rechazo_en'],
       ),
+      enviandoDesde: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}enviando_desde'],
+      ),
       creadoEn: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}creado_en'],
@@ -306,6 +332,11 @@ class ColaSalidaData extends DataClass implements Insertable<ColaSalidaData> {
   /// reintentar: si no, cada cambio de red (datos, wifi...) gastaría un
   /// intento. Esquema v3.
   final DateTime? ultimoRechazoEn;
+
+  /// Una pasada de envío lo apartó (la app o la tarea de WorkManager, que
+  /// corren a la vez): la otra lo salta. Vence solo si la pasada se cortó.
+  /// Esquema v4.
+  final DateTime? enviandoDesde;
   final DateTime creadoEn;
   const ColaSalidaData({
     required this.clientId,
@@ -317,6 +348,7 @@ class ColaSalidaData extends DataClass implements Insertable<ColaSalidaData> {
     this.ultimoError,
     this.avisadoEn,
     this.ultimoRechazoEn,
+    this.enviandoDesde,
     required this.creadoEn,
   });
   @override
@@ -336,6 +368,9 @@ class ColaSalidaData extends DataClass implements Insertable<ColaSalidaData> {
     }
     if (!nullToAbsent || ultimoRechazoEn != null) {
       map['ultimo_rechazo_en'] = Variable<DateTime>(ultimoRechazoEn);
+    }
+    if (!nullToAbsent || enviandoDesde != null) {
+      map['enviando_desde'] = Variable<DateTime>(enviandoDesde);
     }
     map['creado_en'] = Variable<DateTime>(creadoEn);
     return map;
@@ -358,6 +393,9 @@ class ColaSalidaData extends DataClass implements Insertable<ColaSalidaData> {
       ultimoRechazoEn: ultimoRechazoEn == null && nullToAbsent
           ? const Value.absent()
           : Value(ultimoRechazoEn),
+      enviandoDesde: enviandoDesde == null && nullToAbsent
+          ? const Value.absent()
+          : Value(enviandoDesde),
       creadoEn: Value(creadoEn),
     );
   }
@@ -377,6 +415,7 @@ class ColaSalidaData extends DataClass implements Insertable<ColaSalidaData> {
       ultimoError: serializer.fromJson<String?>(json['ultimoError']),
       avisadoEn: serializer.fromJson<DateTime?>(json['avisadoEn']),
       ultimoRechazoEn: serializer.fromJson<DateTime?>(json['ultimoRechazoEn']),
+      enviandoDesde: serializer.fromJson<DateTime?>(json['enviandoDesde']),
       creadoEn: serializer.fromJson<DateTime>(json['creadoEn']),
     );
   }
@@ -393,6 +432,7 @@ class ColaSalidaData extends DataClass implements Insertable<ColaSalidaData> {
       'ultimoError': serializer.toJson<String?>(ultimoError),
       'avisadoEn': serializer.toJson<DateTime?>(avisadoEn),
       'ultimoRechazoEn': serializer.toJson<DateTime?>(ultimoRechazoEn),
+      'enviandoDesde': serializer.toJson<DateTime?>(enviandoDesde),
       'creadoEn': serializer.toJson<DateTime>(creadoEn),
     };
   }
@@ -407,6 +447,7 @@ class ColaSalidaData extends DataClass implements Insertable<ColaSalidaData> {
     Value<String?> ultimoError = const Value.absent(),
     Value<DateTime?> avisadoEn = const Value.absent(),
     Value<DateTime?> ultimoRechazoEn = const Value.absent(),
+    Value<DateTime?> enviandoDesde = const Value.absent(),
     DateTime? creadoEn,
   }) => ColaSalidaData(
     clientId: clientId ?? this.clientId,
@@ -420,6 +461,9 @@ class ColaSalidaData extends DataClass implements Insertable<ColaSalidaData> {
     ultimoRechazoEn: ultimoRechazoEn.present
         ? ultimoRechazoEn.value
         : this.ultimoRechazoEn,
+    enviandoDesde: enviandoDesde.present
+        ? enviandoDesde.value
+        : this.enviandoDesde,
     creadoEn: creadoEn ?? this.creadoEn,
   );
   ColaSalidaData copyWithCompanion(ColaSalidaCompanion data) {
@@ -439,6 +483,9 @@ class ColaSalidaData extends DataClass implements Insertable<ColaSalidaData> {
       ultimoRechazoEn: data.ultimoRechazoEn.present
           ? data.ultimoRechazoEn.value
           : this.ultimoRechazoEn,
+      enviandoDesde: data.enviandoDesde.present
+          ? data.enviandoDesde.value
+          : this.enviandoDesde,
       creadoEn: data.creadoEn.present ? data.creadoEn.value : this.creadoEn,
     );
   }
@@ -455,6 +502,7 @@ class ColaSalidaData extends DataClass implements Insertable<ColaSalidaData> {
           ..write('ultimoError: $ultimoError, ')
           ..write('avisadoEn: $avisadoEn, ')
           ..write('ultimoRechazoEn: $ultimoRechazoEn, ')
+          ..write('enviandoDesde: $enviandoDesde, ')
           ..write('creadoEn: $creadoEn')
           ..write(')'))
         .toString();
@@ -471,6 +519,7 @@ class ColaSalidaData extends DataClass implements Insertable<ColaSalidaData> {
     ultimoError,
     avisadoEn,
     ultimoRechazoEn,
+    enviandoDesde,
     creadoEn,
   );
   @override
@@ -486,6 +535,7 @@ class ColaSalidaData extends DataClass implements Insertable<ColaSalidaData> {
           other.ultimoError == this.ultimoError &&
           other.avisadoEn == this.avisadoEn &&
           other.ultimoRechazoEn == this.ultimoRechazoEn &&
+          other.enviandoDesde == this.enviandoDesde &&
           other.creadoEn == this.creadoEn);
 }
 
@@ -499,6 +549,7 @@ class ColaSalidaCompanion extends UpdateCompanion<ColaSalidaData> {
   final Value<String?> ultimoError;
   final Value<DateTime?> avisadoEn;
   final Value<DateTime?> ultimoRechazoEn;
+  final Value<DateTime?> enviandoDesde;
   final Value<DateTime> creadoEn;
   final Value<int> rowid;
   const ColaSalidaCompanion({
@@ -511,6 +562,7 @@ class ColaSalidaCompanion extends UpdateCompanion<ColaSalidaData> {
     this.ultimoError = const Value.absent(),
     this.avisadoEn = const Value.absent(),
     this.ultimoRechazoEn = const Value.absent(),
+    this.enviandoDesde = const Value.absent(),
     this.creadoEn = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -524,6 +576,7 @@ class ColaSalidaCompanion extends UpdateCompanion<ColaSalidaData> {
     this.ultimoError = const Value.absent(),
     this.avisadoEn = const Value.absent(),
     this.ultimoRechazoEn = const Value.absent(),
+    this.enviandoDesde = const Value.absent(),
     this.creadoEn = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : clientId = Value(clientId),
@@ -540,6 +593,7 @@ class ColaSalidaCompanion extends UpdateCompanion<ColaSalidaData> {
     Expression<String>? ultimoError,
     Expression<DateTime>? avisadoEn,
     Expression<DateTime>? ultimoRechazoEn,
+    Expression<DateTime>? enviandoDesde,
     Expression<DateTime>? creadoEn,
     Expression<int>? rowid,
   }) {
@@ -553,6 +607,7 @@ class ColaSalidaCompanion extends UpdateCompanion<ColaSalidaData> {
       if (ultimoError != null) 'ultimo_error': ultimoError,
       if (avisadoEn != null) 'avisado_en': avisadoEn,
       if (ultimoRechazoEn != null) 'ultimo_rechazo_en': ultimoRechazoEn,
+      if (enviandoDesde != null) 'enviando_desde': enviandoDesde,
       if (creadoEn != null) 'creado_en': creadoEn,
       if (rowid != null) 'rowid': rowid,
     });
@@ -568,6 +623,7 @@ class ColaSalidaCompanion extends UpdateCompanion<ColaSalidaData> {
     Value<String?>? ultimoError,
     Value<DateTime?>? avisadoEn,
     Value<DateTime?>? ultimoRechazoEn,
+    Value<DateTime?>? enviandoDesde,
     Value<DateTime>? creadoEn,
     Value<int>? rowid,
   }) {
@@ -581,6 +637,7 @@ class ColaSalidaCompanion extends UpdateCompanion<ColaSalidaData> {
       ultimoError: ultimoError ?? this.ultimoError,
       avisadoEn: avisadoEn ?? this.avisadoEn,
       ultimoRechazoEn: ultimoRechazoEn ?? this.ultimoRechazoEn,
+      enviandoDesde: enviandoDesde ?? this.enviandoDesde,
       creadoEn: creadoEn ?? this.creadoEn,
       rowid: rowid ?? this.rowid,
     );
@@ -616,6 +673,9 @@ class ColaSalidaCompanion extends UpdateCompanion<ColaSalidaData> {
     if (ultimoRechazoEn.present) {
       map['ultimo_rechazo_en'] = Variable<DateTime>(ultimoRechazoEn.value);
     }
+    if (enviandoDesde.present) {
+      map['enviando_desde'] = Variable<DateTime>(enviandoDesde.value);
+    }
     if (creadoEn.present) {
       map['creado_en'] = Variable<DateTime>(creadoEn.value);
     }
@@ -637,6 +697,7 @@ class ColaSalidaCompanion extends UpdateCompanion<ColaSalidaData> {
           ..write('ultimoError: $ultimoError, ')
           ..write('avisadoEn: $avisadoEn, ')
           ..write('ultimoRechazoEn: $ultimoRechazoEn, ')
+          ..write('enviandoDesde: $enviandoDesde, ')
           ..write('creadoEn: $creadoEn, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -920,6 +981,7 @@ typedef $$ColaSalidaTableCreateCompanionBuilder = ColaSalidaCompanion Function({
   Value<String?> ultimoError,
   Value<DateTime?> avisadoEn,
   Value<DateTime?> ultimoRechazoEn,
+  Value<DateTime?> enviandoDesde,
   Value<DateTime> creadoEn,
   Value<int> rowid,
 });
@@ -933,6 +995,7 @@ typedef $$ColaSalidaTableUpdateCompanionBuilder = ColaSalidaCompanion Function({
   Value<String?> ultimoError,
   Value<DateTime?> avisadoEn,
   Value<DateTime?> ultimoRechazoEn,
+  Value<DateTime?> enviandoDesde,
   Value<DateTime> creadoEn,
   Value<int> rowid,
 });
@@ -988,6 +1051,11 @@ class $$ColaSalidaTableFilterComposer
 
   ColumnFilters<DateTime> get ultimoRechazoEn => $composableBuilder(
     column: $table.ultimoRechazoEn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get enviandoDesde => $composableBuilder(
+    column: $table.enviandoDesde,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -1051,6 +1119,11 @@ class $$ColaSalidaTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<DateTime> get enviandoDesde => $composableBuilder(
+    column: $table.enviandoDesde,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get creadoEn => $composableBuilder(
     column: $table.creadoEn,
     builder: (column) => ColumnOrderings(column),
@@ -1099,6 +1172,11 @@ class $$ColaSalidaTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<DateTime> get enviandoDesde => $composableBuilder(
+    column: $table.enviandoDesde,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<DateTime> get creadoEn =>
       $composableBuilder(column: $table.creadoEn, builder: (column) => column);
 }
@@ -1143,6 +1221,7 @@ class $$ColaSalidaTableTableManager
                 Value<String?> ultimoError = const Value.absent(),
                 Value<DateTime?> avisadoEn = const Value.absent(),
                 Value<DateTime?> ultimoRechazoEn = const Value.absent(),
+                Value<DateTime?> enviandoDesde = const Value.absent(),
                 Value<DateTime> creadoEn = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ColaSalidaCompanion(
@@ -1155,6 +1234,7 @@ class $$ColaSalidaTableTableManager
                 ultimoError: ultimoError,
                 avisadoEn: avisadoEn,
                 ultimoRechazoEn: ultimoRechazoEn,
+                enviandoDesde: enviandoDesde,
                 creadoEn: creadoEn,
                 rowid: rowid,
               ),
@@ -1169,6 +1249,7 @@ class $$ColaSalidaTableTableManager
                 Value<String?> ultimoError = const Value.absent(),
                 Value<DateTime?> avisadoEn = const Value.absent(),
                 Value<DateTime?> ultimoRechazoEn = const Value.absent(),
+                Value<DateTime?> enviandoDesde = const Value.absent(),
                 Value<DateTime> creadoEn = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ColaSalidaCompanion.insert(
@@ -1181,6 +1262,7 @@ class $$ColaSalidaTableTableManager
                 ultimoError: ultimoError,
                 avisadoEn: avisadoEn,
                 ultimoRechazoEn: ultimoRechazoEn,
+                enviandoDesde: enviandoDesde,
                 creadoEn: creadoEn,
                 rowid: rowid,
               ),
