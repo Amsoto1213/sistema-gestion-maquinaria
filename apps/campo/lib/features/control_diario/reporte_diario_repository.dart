@@ -157,6 +157,17 @@ class ReporteDiarioRepository {
     return remoto == null ? null : _desdeFila(remoto);
   }
 
+  /// Reportes de otros días que quedaron en `fallido`. La pantalla solo
+  /// muestra el de hoy: sin este aviso, uno de ayer detenido no tendría
+  /// botón "Reintentar" y no saldría nunca.
+  Future<int> fallidosDeOtrosDias() async {
+    final hoy = fechaColombia(_ahora());
+    final locales = await cola.deTipo(tipo);
+    return locales
+        .where((f) => f.estado == 'fallido' && fechaColombia(f.capturadoEn) != hoy)
+        .length;
+  }
+
   Future<Map<String, dynamic>?> _intentarRemoto(String fecha) async {
     try {
       return await consultarRemoto(fecha);

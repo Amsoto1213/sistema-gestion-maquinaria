@@ -37,6 +37,7 @@ El nombre de estas opciones cambia según la marca del celular.
 
 - Si dice **Se volverá a intentar en unos 15 minutos**, no haga nada: la app lo intenta sola.
 - Si le llega la notificación **Reporte sin enviar**, abra la app y pulse **Reintentar**.
+  Si el reporte es de otro día, el botón está en el aviso rojo de arriba.
 - Si dice **La administradora ya fue avisada**, ella ya sabe. Si no lo dice, llámela.
 
 El reporte no se pierde.

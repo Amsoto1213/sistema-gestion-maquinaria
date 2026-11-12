@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/datos_campo/asignacion_campo.dart';
 import '../../core/providers.dart';
 import '../inicio/cerrar_sesion.dart';
+import 'aviso_reportes_anteriores.dart';
 import 'control_diario_form.dart';
 import 'control_diario_providers.dart';
 import 'fecha_colombia.dart';
@@ -36,6 +37,9 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
   AsignacionCampo? _asignacion;
   ReporteDeHoy? _reporte;
 
+  /// Reportes de otros días detenidos (`fallido`): se avisan arriba.
+  int _anteriores = 0;
+
   @override
   void initState() {
     super.initState();
@@ -61,10 +65,12 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
     // Con red trae datos frescos; sin red, lo que quedó guardado.
     final datos = await ref.read(datosCampoRepositoryProvider).obtener();
     final reporte = await repo.reporteDeHoy();
+    final anteriores = await repo.fallidosDeOtrosDias();
     if (!mounted) return;
     setState(() {
       _asignacion = AsignacionCampo.desde(datos);
       _reporte = reporte;
+      _anteriores = anteriores;
       _cargando = false;
     });
   }
@@ -72,17 +78,25 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
   Future<void> _alVolverLaRed() async {
     final repo = ref.read(reporteDiarioRepositoryProvider);
     await repo.intentarEnviar();
-    final reporte = await repo.reporteDeHoy();
-    if (!mounted || reporte == null) return;
-    setState(() => _reporte = reporte);
+    await _refrescar();
   }
 
   Future<void> _reintentar() async {
     final repo = ref.read(reporteDiarioRepositoryProvider);
     await repo.reintentarFallidos();
+    await _refrescar();
+  }
+
+  /// Vuelve a leer el estado del reporte de hoy y de los de otros días.
+  Future<void> _refrescar() async {
+    final repo = ref.read(reporteDiarioRepositoryProvider);
     final reporte = await repo.reporteDeHoy();
-    if (!mounted || reporte == null) return;
-    setState(() => _reporte = reporte);
+    final anteriores = await repo.fallidosDeOtrosDias();
+    if (!mounted) return;
+    setState(() {
+      if (reporte != null) _reporte = reporte;
+      _anteriores = anteriores;
+    });
   }
 
   String get _etiquetaLectura =>
@@ -128,9 +142,11 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
       observaciones: _observacionesCtrl.text,
     );
     final reporte = await repo.reporteDeHoy();
+    final anteriores = await repo.fallidosDeOtrosDias();
     if (!mounted) return;
     setState(() {
       _reporte = reporte;
+      _anteriores = anteriores;
       _enviando = false;
     });
   }
@@ -148,7 +164,13 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
           ),
         ],
       ),
-      body: _cuerpo(),
+      body: Column(
+        children: [
+          if (!_cargando && _anteriores > 0)
+            AvisoReportesAnteriores(cantidad: _anteriores, onReintentar: _reintentar),
+          Expanded(child: _cuerpo()),
+        ],
+      ),
     );
   }
 

@@ -164,4 +164,30 @@ void main() {
     expect(reporte.lecturaFinal, 1012);
     expect(reporte.firmado, isFalse);
   });
+
+  test('cuenta los detenidos de otros días, no el de hoy ni los que se reintentan', () async {
+    Future<void> guardar(String id, DateTime cuando, {required int rechazos}) async {
+      await cola.encolar(
+        clientId: id,
+        tipo: ReporteDiarioRepository.tipo,
+        payloadJson: jsonEncode({'client_id': id}),
+        capturadoEn: cuando,
+      );
+      for (var i = 0; i < rechazos; i++) {
+        await cola.marcarError(id, 'rechazado');
+      }
+    }
+
+    const max = ColaSalidaRepository.maxIntentos;
+    await guardar('ayer', ahora.subtract(const Duration(days: 1)), rechazos: max);
+    await guardar('antier', ahora.subtract(const Duration(days: 2)), rechazos: max);
+    await guardar('ayer-reintentando', ahora.subtract(const Duration(days: 1)), rechazos: 2);
+    await guardar('hoy', ahora, rechazos: max);
+
+    final repo = crear();
+    expect(await repo.fallidosDeOtrosDias(), 2);
+
+    await repo.reintentarFallidos();
+    expect(await repo.fallidosDeOtrosDias(), 0);
+  });
 }
