@@ -128,7 +128,7 @@ export function ReportesPage() {
             <table className="w-full text-left text-sm">
               <thead className="border-b bg-slate-50 text-slate-600">
                 <tr>
-                  {['Fecha', 'Obra', 'Equipo', 'Operador', 'Inicial', 'Final', 'Trabajado', 'Standby', 'Novedades', 'Estado', 'Firma', 'Recibido'].map((t) => (
+                  {['Fecha', 'Obra', 'Equipo', 'Operador', 'Inicial', 'Final', 'Trabajado', 'Standby', 'Novedades', 'Observaciones', 'Estado', 'Firma', 'Recibido'].map((t) => (
                     <th key={t} className="px-3 py-2 font-medium whitespace-nowrap">{t}</th>
                   ))}
                 </tr>
@@ -147,6 +147,10 @@ export function ReportesPage() {
                     </td>
                     <td className="px-3 py-2">{r.hubo_standby ? 'Sí' : 'No'}</td>
                     <td className="px-3 py-2">{textoNovedades(r.novedades, r.novedad_otro) || '—'}</td>
+                    {/* Una línea para no estirar la fila; el texto completo al pasar el mouse y en el Excel. */}
+                    <td className="max-w-56 truncate px-3 py-2" title={r.observaciones ?? undefined}>
+                      {r.observaciones || '—'}
+                    </td>
                     <td className="px-3 py-2 whitespace-nowrap">
                       <span
                         title={r.motivo_revision ?? undefined}

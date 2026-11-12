@@ -19,6 +19,7 @@ class ReporteDeHoy {
     required this.firmado,
     required this.aRevisar,
     this.fallido = false,
+    this.rechazos = 0,
   });
 
   final double? lecturaFinal;
@@ -39,6 +40,11 @@ class ReporteDeHoy {
   /// El servidor lo rechazó varias veces: sigue en el celular, ya no se
   /// reintenta solo y la persona debe avisar o reintentar.
   final bool fallido;
+
+  /// Veces que el servidor lo rechazó (la falta de señal no cuenta). Con
+  /// 1 a 4 sigue en la cola y se reintenta con la tarea de cada 15 min; con
+  /// [ColaSalidaRepository.maxIntentos] ya es [fallido].
+  final int rechazos;
 }
 
 typedef VaciarCola = Future<void> Function();
@@ -139,6 +145,7 @@ class ReporteDiarioRepository {
         payload,
         enviado: fila.estado == 'enviado',
         fallido: fila.estado == 'fallido',
+        rechazos: fila.intentos,
       );
     }
     final remoto = await _intentarRemoto(hoy);
@@ -157,6 +164,7 @@ class ReporteDiarioRepository {
     Map<String, dynamic> p, {
     required bool enviado,
     required bool fallido,
+    required int rechazos,
   }) {
     return ReporteDeHoy(
       lecturaFinal: (p['lectura_final'] as num?)?.toDouble(),
@@ -168,6 +176,7 @@ class ReporteDiarioRepository {
       firmado: false,
       aRevisar: false,
       fallido: fallido,
+      rechazos: rechazos,
     );
   }
 
