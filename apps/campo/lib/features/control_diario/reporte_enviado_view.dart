@@ -19,7 +19,11 @@ class ReporteEnviadoView extends StatelessWidget {
   final VoidCallback? onReintentar;
 
   String get _estado {
-    if (reporte.fallido) return 'No se pudo enviar. Avise a la administradora.';
+    if (reporte.fallido) {
+      return reporte.administradoraAvisada
+          ? 'No se pudo enviar. La administradora ya fue avisada.'
+          : 'No se pudo enviar. Avise a la administradora.';
+    }
     if (!reporte.enviado && reporte.rechazos > 0) {
       // Rechazo del servidor, no falta de señal: lo reintenta la tarea
       // periódica de Android (~15 min, puede tardar más con ahorro de batería).

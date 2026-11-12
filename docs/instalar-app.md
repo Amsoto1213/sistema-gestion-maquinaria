@@ -15,6 +15,7 @@
 
 1. Escriba el usuario y la clave que le entregaron.
 2. Confirme que salgan su obra y su equipo. Si no salen, llame a la administradora.
+3. Si el celular pregunta si permite **notificaciones**, pulse **Permitir**. Así le avisa si un reporte no se pudo enviar.
 
 ## Para que los reportes salgan solos
 
@@ -34,7 +35,12 @@ El nombre de estas opciones cambia según la marca del celular.
 
 ## Si dice "No se pudo enviar"
 
-Pulse **Reintentar**. Si sigue igual, llame a la administradora. El reporte no se pierde.
+- Si dice **Se volverá a intentar en unos 15 minutos**, no haga nada: la app lo intenta sola.
+- Si le llega la notificación **Reporte sin enviar**, abra la app y pulse **Reintentar**.
+  Si el reporte es de otro día, el botón está en el aviso rojo de arriba.
+- Si dice **La administradora ya fue avisada**, ella ya sabe. Si no lo dice, llámela.
+
+El reporte no se pierde.
 
 ## Actualizar
 

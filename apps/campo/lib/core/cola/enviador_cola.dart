@@ -2,11 +2,54 @@ import 'dart:convert';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../db/app_database.dart';
 import 'clasificar_error.dart';
 import 'cola_salida_repository.dart';
 
 /// Manda un registro a su tabla. Lanza si el servidor no lo recibió.
 typedef EnviarFila = Future<void> Function(String tabla, Map<String, dynamic> payload);
+
+/// Lo que el celular le cuenta al servidor cuando rechazó un reporte, para
+/// que la administradora se entere aunque el reporte no haya llegado.
+class AvisoRechazo {
+  const AvisoRechazo({
+    required this.clientId,
+    required this.tipo,
+    required this.error,
+    required this.intentos,
+    required this.detenido,
+    required this.datos,
+    required this.capturadoEn,
+  });
+
+  final String clientId;
+  final String tipo;
+  final String error;
+  final int intentos;
+
+  /// Llegó al tope: el celular ya no reintenta solo.
+  final bool detenido;
+
+  /// Lo que la persona llenó (el payload de la cola).
+  final Map<String, dynamic> datos;
+  final DateTime capturadoEn;
+
+  Map<String, dynamic> aFila() => {
+        'client_id': clientId,
+        'tipo': tipo,
+        'error': error,
+        'intentos': intentos,
+        'detenido': detenido,
+        'datos': datos,
+        'capturado_en': capturadoEn.toUtc().toIso8601String(),
+      };
+}
+
+/// Registra el aviso en el servidor. Lanza si no llegó.
+typedef AvisarRechazo = Future<void> Function(AvisoRechazo aviso);
+
+/// Avisa en el celular que un reporte quedó sin poder enviarse.
+typedef NotificarNoEnviado = Future<void> Function(ColaSalidaData fila);
 
 /// Cómo terminó una pasada por la cola.
 class ResultadoVaciado {
@@ -35,22 +78,46 @@ class ResultadoVaciado {
 /// tarea de segundo plano de WorkManager (`segundo_plano.dart`), que corre
 /// aunque la app esté cerrada.
 class EnviadorCola {
-  EnviadorCola(this._cola, this._enviar);
+  EnviadorCola(
+    this._cola,
+    this._enviar, {
+    this._avisar,
+    this._notificar,
+    DateTime Function()? ahora,
+  }) : _ahora = ahora ?? DateTime.now;
 
   /// El envío real: `on conflict (client_id) do nothing`, así que mandar el
   /// mismo reporte dos veces deja una sola fila (CLAUDE.md, regla 1).
-  factory EnviadorCola.supabase(ColaSalidaRepository cola, SupabaseClient cliente) {
-    return EnviadorCola(cola, (tabla, payload) async {
-      await cliente
-          .from(tabla)
-          .upsert(payload, onConflict: 'client_id', ignoreDuplicates: true)
-          // Sin tope, una red a medias deja la tarea colgada.
-          .timeout(const Duration(seconds: 30));
-    });
+  /// El aviso de un rechazo va a `envios_fallidos`, una fila por reporte.
+  factory EnviadorCola.supabase(
+    ColaSalidaRepository cola,
+    SupabaseClient cliente, {
+    NotificarNoEnviado? notificar,
+  }) {
+    return EnviadorCola(
+      cola,
+      (tabla, payload) async {
+        await cliente
+            .from(tabla)
+            .upsert(payload, onConflict: 'client_id', ignoreDuplicates: true)
+            // Sin tope, una red a medias deja la tarea colgada.
+            .timeout(const Duration(seconds: 30));
+      },
+      avisar: (aviso) async {
+        await cliente
+            .from('envios_fallidos')
+            .upsert(aviso.aFila(), onConflict: 'client_id')
+            .timeout(const Duration(seconds: 15));
+      },
+      notificar: notificar,
+    );
   }
 
   final ColaSalidaRepository _cola;
   final EnviarFila _enviar;
+  final AvisarRechazo? _avisar;
+  final NotificarNoEnviado? _notificar;
+  final DateTime Function() _ahora;
 
   Future<ResultadoVaciado>? _enCurso;
 
@@ -73,6 +140,11 @@ class EnviadorCola {
       final fila = pendientes[i];
       final tabla = tablaPorTipo[fila.tipo];
       if (tabla == null) continue; // tipo aún sin enviador: se reintenta después
+      // Lo tiene otra pasada (app y WorkManager a la vez) o aún está en la
+      // espera tras un rechazo: lo toma una pasada posterior.
+      if (!await _cola.reclamar(fila.clientId, _ahora(), esperaTrasRechazo: esperaTrasRechazo)) {
+        continue;
+      }
       try {
         final payload = jsonDecode(fila.payload) as Map<String, dynamic>;
         await _enviar(tabla, payload);
@@ -80,10 +152,22 @@ class EnviadorCola {
         enviados++;
       } catch (e) {
         final tipo = clasificarError(e);
-        await _cola.marcarError(fila.clientId, e.toString(), cuentaIntento: tipo.cuentaIntento);
+        await _cola.marcarError(
+          fila.clientId,
+          e.toString(),
+          cuentaIntento: tipo.cuentaIntento,
+          ahora: _ahora(),
+        );
         if (tipo.cuentaIntento) {
           final actual = await _cola.porClientId(fila.clientId);
-          if (actual?.estado == 'fallido') fallidos++;
+          if (actual != null) {
+            final detenido = actual.estado == 'fallido';
+            await _avisarSinFallar(actual);
+            if (detenido) {
+              fallidos++;
+              await _notificarSinFallar(actual);
+            }
+          }
         } else {
           porReintentar++;
         }
@@ -98,10 +182,55 @@ class EnviadorCola {
         }
       }
     }
+    // Avisos de `fallido` que no alcanzaron a salir (p. ej., se fue la señal
+    // justo después del rechazo). Sin esto, la administradora vería
+    // "reintentando" para siempre.
+    if (porReintentar == 0) {
+      for (final fila in await _cola.fallidosSinAvisar()) {
+        await _avisarSinFallar(fila);
+      }
+    }
     return ResultadoVaciado(
       enviados: enviados,
       porReintentar: porReintentar,
       fallidos: fallidos,
     );
+  }
+
+  /// Tras un rechazo del servidor, espera antes del siguiente intento. Al
+  /// volver la señal Android avisa varias veces seguidas (datos, wifi...) y
+  /// cada pasada gastaría un intento: con la espera, los 5 intentos quedan
+  /// repartidos (en la práctica, la tarea de cada 15 min). "Reintentar" la
+  /// borra. La revisa [ColaSalidaRepository.reclamar] en el mismo paso que
+  /// aparta el reporte, para que valga también entre la app y WorkManager.
+  /// Corta a propósito: los avisos de red llegan en segundos, y una espera
+  /// larga hacía que la tarea de 15 min (que Android corre con holgura) se
+  /// saltara pasadas: en la prueba, 31 min entre un intento y otro.
+  static const esperaTrasRechazo = Duration(minutes: 2);
+
+  /// El aviso es un extra: si falla, el reporte sigue igual en la cola y el
+  /// aviso se reintenta en el próximo rechazo o en la próxima pasada.
+  Future<void> _avisarSinFallar(ColaSalidaData fila) async {
+    final avisar = _avisar;
+    if (avisar == null) return;
+    try {
+      final error = fila.ultimoError ?? '';
+      await avisar(AvisoRechazo(
+        clientId: fila.clientId,
+        tipo: fila.tipo,
+        error: error.length > 500 ? error.substring(0, 500) : error,
+        intentos: fila.intentos,
+        detenido: fila.estado == 'fallido',
+        datos: jsonDecode(fila.payload) as Map<String, dynamic>,
+        capturadoEn: fila.capturadoEn,
+      ));
+      await _cola.marcarAvisado(fila.clientId, _ahora());
+    } catch (_) {}
+  }
+
+  Future<void> _notificarSinFallar(ColaSalidaData fila) async {
+    try {
+      await _notificar?.call(fila);
+    } catch (_) {}
   }
 }

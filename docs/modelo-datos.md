@@ -33,6 +33,8 @@ erDiagram
   materiales ||--o{ viajes_material : ""
 
   adjuntos }o--|| preoperacionales : "client_id"
+  perfiles ||--o{ envios_fallidos : "avisa"
+  envios_fallidos |o..o| reportes_diarios : "client_id (al llegar, se resuelve)"
   resumenes ||..|| preferencias_tablero : "tablero"
 ```
 
@@ -58,6 +60,7 @@ erDiagram
 | | `tanqueos`, `solicitudes_combustible` | Un tanqueo cierra las solicitudes pendientes del equipo |
 | | `viajes_material` | Un registro por viaje (ADR-04) |
 | | `adjuntos` | Id del archivo en SharePoint (o Storage); nunca URLs de descarga |
+| | `envios_fallidos` | Aviso que manda el celular cuando el servidor **rechaza** un reporte (que entonces no existe en su tabla): tipo, error, intento N de 5, `detenido` y copia de lo que se llenó (`datos`). Una fila por `client_id` del reporte; cada rechazo la actualiza. Persona, equipo y obra los fija el servidor. La vista `envios_sin_resolver` muestra solo los que aún no llegaron a su tabla (se resuelven solos). S2, 3-nov-2026 |
 | Panel | `resumenes`, `preferencias_tablero` | Catálogo configurable del tablero y corte semanal de la administradora |
 | | `auditoria` | Valor anterior, nuevo, quién y motivo de cada corrección |
 
@@ -79,6 +82,8 @@ erDiagram
 | `rpc('datos_campo')` | Campo | Todo lo que la app guarda para trabajar sin señal: perfil, asignación, equipo, plantilla con ítems aplicables, materiales, equipos y solicitudes (encargado), parámetros |
 | `rpc('enviar_preoperacional', {p})` | Operador, conductor | Cabecera e ítems en una transacción; abre novedades, alerta y cambia el estado del equipo. Idempotente |
 | `insert` + `on conflict (client_id)` | Campo | `reportes_diarios`, `tanqueos`, `viajes_material`, `solicitudes_combustible` |
+| `upsert` en `envios_fallidos` (`on conflict (client_id)` actualiza) | Campo | Aviso de un reporte rechazado por el servidor. Cada persona escribe y lee solo los suyos |
+| `select` en la vista `envios_sin_resolver` | Admin | Avisos cuyo reporte todavía no llegó, con nombre del operador, equipo y obra (aviso arriba de Reportes en el panel) |
 | `rpc('asignar')` | Admin | Cierra la asignación vigente de la persona y del equipo y abre la nueva |
 | `rpc('dar_vobo_preoperacionales')`, `rpc('firmar_reportes_diarios')` | Admin | En lote, con la firma vigente |
 | `rpc('cerrar_novedad')` | Admin | Con orden de trabajo y mecánico; libera el equipo si era la última |

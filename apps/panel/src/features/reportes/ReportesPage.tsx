@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useOutletContext, useSearchParams } from 'react-router';
 import { supabase } from '../../lib/supabase';
+import { AvisosEnvio } from '../avisos/AvisosEnvio';
 import { POR_PAGINA, traerCatalogos, traerPagina, traerTodo, type Opcion } from './consulta';
 import { descargarExcel } from './excel';
 import { TIPOS_REPORTE, filtrosAUrl, filtrosDesdeUrl, type Filtros } from './filtros';
@@ -75,6 +76,7 @@ export function ReportesPage() {
       </header>
 
       <main className="p-6">
+        <AvisosEnvio />
         <form onSubmit={aplicar} className="flex flex-wrap items-end gap-3 rounded-lg bg-white p-4 shadow-sm">
           <Campo etiqueta="Tipo">
             <select {...register('tipo')} className={entrada}>

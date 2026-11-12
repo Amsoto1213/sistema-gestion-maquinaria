@@ -22,6 +22,20 @@ class ColaSalida extends Table {
 
   IntColumn get intentos => integer().withDefault(const Constant(0))();
   TextColumn get ultimoError => text().nullable()();
+
+  /// Cuándo el servidor recibió el aviso de este rechazo (`envios_fallidos`):
+  /// con valor, la administradora ya está enterada. Esquema v2.
+  DateTimeColumn get avisadoEn => dateTime().nullable()();
+
+  /// Último rechazo del servidor. Después de un rechazo se espera antes de
+  /// reintentar: si no, cada cambio de red (datos, wifi...) gastaría un
+  /// intento. Esquema v3.
+  DateTimeColumn get ultimoRechazoEn => dateTime().nullable()();
+
+  /// Una pasada de envío lo apartó (la app o la tarea de WorkManager, que
+  /// corren a la vez): la otra lo salta. Vence solo si la pasada se cortó.
+  /// Esquema v4.
+  DateTimeColumn get enviandoDesde => dateTime().nullable()();
   DateTimeColumn get creadoEn => dateTime().withDefault(currentDateAndTime)();
 
   @override

@@ -53,9 +53,36 @@ class ColaSalidaRepository {
   /// Al cerrar sesión sin reportes pendientes: no dejar nada de otra persona.
   Future<void> borrarTodo() => _db.delete(_db.colaSalida).go();
 
+  /// Cuánto dura el apartado de [reclamar] si la pasada se corta (Android
+  /// mató la tarea, se cerró la app). Más que el tope de envío + aviso (45 s).
+  static const duracionApartado = Duration(minutes: 2);
+
+  /// Aparta [clientId] para enviarlo. La app y la tarea de WorkManager corren
+  /// a la vez (al guardar, al volver la red) y cada una gastaría un intento:
+  /// un solo UPDATE condicional, atómico en SQLite, deja pasar a una sola.
+  /// No lo aparta si otra pasada lo tiene, si ya no está por enviar, o si el
+  /// último rechazo fue hace menos de [esperaTrasRechazo].
+  Future<bool> reclamar(
+    String clientId,
+    DateTime ahora, {
+    Duration esperaTrasRechazo = Duration.zero,
+  }) async {
+    final apartadoVencido = ahora.subtract(duracionApartado);
+    final rechazoViejo = ahora.subtract(esperaTrasRechazo);
+    final filas = await (_db.update(_db.colaSalida)
+          ..where((t) =>
+              t.clientId.equals(clientId) &
+              t.estado.isIn(const ['pendiente', 'error']) &
+              (t.enviandoDesde.isNull() | t.enviandoDesde.isSmallerThanValue(apartadoVencido)) &
+              (t.ultimoRechazoEn.isNull() |
+                  t.ultimoRechazoEn.isSmallerOrEqualValue(rechazoViejo))))
+        .write(ColaSalidaCompanion(enviandoDesde: Value(ahora)));
+    return filas == 1;
+  }
+
   Future<void> marcarEnviado(String clientId) {
-    return (_db.update(_db.colaSalida)..where((t) => t.clientId.equals(clientId)))
-        .write(const ColaSalidaCompanion(estado: Value('enviado')));
+    return (_db.update(_db.colaSalida)..where((t) => t.clientId.equals(clientId))).write(
+        const ColaSalidaCompanion(estado: Value('enviado'), enviandoDesde: Value(null)));
   }
 
   /// Todo lo que el servidor aún no tiene, incluidos los `fallido`: un
@@ -77,6 +104,7 @@ class ColaSalidaRepository {
     String clientId,
     String error, {
     bool cuentaIntento = true,
+    DateTime? ahora,
   }) async {
     final fila = await porClientId(clientId);
     final intentosNuevos = (fila?.intentos ?? 0) + (cuentaIntento ? 1 : 0);
@@ -86,15 +114,40 @@ class ColaSalidaRepository {
         estado: Value(fallido ? 'fallido' : 'error'),
         ultimoError: Value(error),
         intentos: Value(intentosNuevos),
+        // Un rechazo nuevo es una noticia nueva: hasta que el aviso llegue al
+        // servidor, la administradora no la conoce.
+        avisadoEn: cuentaIntento ? const Value(null) : const Value.absent(),
+        ultimoRechazoEn: cuentaIntento ? Value(ahora ?? DateTime.now()) : const Value.absent(),
+        enviandoDesde: const Value(null),
       ),
     );
+  }
+
+  /// El servidor recibió el aviso del último rechazo (`envios_fallidos`).
+  Future<void> marcarAvisado(String clientId, DateTime cuando) {
+    return (_db.update(_db.colaSalida)..where((t) => t.clientId.equals(clientId)))
+        .write(ColaSalidaCompanion(avisadoEn: Value(cuando)));
+  }
+
+  /// `fallido` cuyo aviso no llegó (sin señal en ese momento): se reintenta
+  /// el aviso, no el reporte.
+  Future<List<ColaSalidaData>> fallidosSinAvisar() {
+    return (_db.select(_db.colaSalida)
+          ..where((t) => t.estado.equals('fallido') & t.avisadoEn.isNull()))
+        .get();
   }
 
   /// Botón "Reintentar" de la persona: los `fallido` vuelven a la cola con
   /// el contador en cero.
   Future<void> reintentarFallidos() {
     return (_db.update(_db.colaSalida)..where((t) => t.estado.equals('fallido'))).write(
-      const ColaSalidaCompanion(estado: Value('pendiente'), intentos: Value(0)),
+      // Sin la espera tras rechazo: la persona pidió reintentar ya.
+      const ColaSalidaCompanion(
+        estado: Value('pendiente'),
+        intentos: Value(0),
+        ultimoRechazoEn: Value(null),
+        enviandoDesde: Value(null),
+      ),
     );
   }
 }

@@ -308,5 +308,67 @@ select public._afirmar((select count(*) from public.reportes_diarios
   'y otro operador no ve el de hoy de op1');
 reset role;
 
+-- 11. Avisos de envíos fallidos: el celular avisa lo que el servidor rechazó ------------------
+select public._como('op1');
+set local role authenticated;
+-- Manda perfil_id ajeno a propósito: el servidor lo corrige (regla 2).
+insert into public.envios_fallidos (client_id, tipo, perfil_id, error, intentos, datos, capturado_en)
+values ('00000000-0000-0000-0000-0000000000f1', 'reporte_diario', '00000000-0000-0000-0000-000000000002',
+        'P0001: rechazo de prueba', 1, '{"lectura_final": 1234, "observaciones": "PRUEBA"}', now());
+select public._afirmar((select perfil_id = '00000000-0000-0000-0000-000000000001'
+                               and equipo_id is not distinct from (
+                                 select a.equipo_id from public.asignaciones a
+                                  where a.perfil_id = '00000000-0000-0000-0000-000000000001'
+                                    and a.vigencia @> now() limit 1)
+                        from public.envios_fallidos where client_id = '00000000-0000-0000-0000-0000000000f1'),
+  'aviso de envío fallido: persona y equipo los fija el servidor');
+-- Cada rechazo actualiza la misma fila (upsert por client_id), como hace el celular.
+insert into public.envios_fallidos (client_id, tipo, error, intentos, detenido, datos, capturado_en)
+values ('00000000-0000-0000-0000-0000000000f1', 'reporte_diario', 'P0001: rechazo de prueba', 5, true, '{}', now())
+on conflict (client_id) do update set intentos = excluded.intentos, detenido = excluded.detenido, error = excluded.error;
+select public._afirmar((select count(*) = 1 and bool_and(intentos = 5 and detenido)
+                        from public.envios_fallidos where client_id = '00000000-0000-0000-0000-0000000000f1'),
+  'el aviso se actualiza en la misma fila: intento 5, detenido');
+
+select public._como('op2');
+select public._afirmar((select count(*) from public.envios_sin_resolver) = 0,
+  'otro operador no ve avisos ajenos');
+update public.envios_fallidos set error = 'x' where client_id = '00000000-0000-0000-0000-0000000000f1';
+reset role;
+select public._afirmar((select error <> 'x' from public.envios_fallidos
+                        where client_id = '00000000-0000-0000-0000-0000000000f1'),
+  'ni los modifica');
+
+select public._como('admin');
+set local role authenticated;
+select public._afirmar((select count(*) = 1 and bool_and(operador_nombre = 'Fredy' and detenido)
+                        from public.envios_sin_resolver),
+  'la administradora ve el aviso sin resolver con el nombre del operador');
+do $$ begin
+  insert into public.envios_fallidos (client_id, tipo, error, intentos, capturado_en)
+  values (gen_random_uuid(), 'reporte_diario', 'x', 1, now());
+  raise exception 'FALLÓ: la administradora creó un aviso de campo';
+exception when insufficient_privilege then raise notice 'ok  la administradora no crea avisos de campo';
+end $$;
+reset role;
+
+-- Cuando el reporte por fin llega, el aviso sale solo de la vista.
+select set_config('request.jwt.claim.sub', '', true);
+insert into public.reportes_diarios (client_id, operador_id, equipo_id, fecha, lectura_final, capturado_en)
+values ('00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-000000000001', public._eq('VOL-01'),
+        current_date - 10, 700, now() - interval '10 days');
+select public._como('admin');
+set local role authenticated;
+select public._afirmar((select count(*) from public.envios_sin_resolver) = 0,
+  'al llegar el reporte, el aviso se resuelve solo');
+reset role;
+set local role anon;
+do $$ begin
+  perform 1 from public.envios_sin_resolver;
+  raise exception 'FALLÓ: anónimo leyó avisos';
+exception when insufficient_privilege then raise notice 'ok  sin sesión no se leen avisos';
+end $$;
+reset role;
+
 \echo 'TODAS LAS PRUEBAS PASARON'
 rollback;

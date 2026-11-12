@@ -4,6 +4,7 @@ import 'cola/cola_salida_repository.dart';
 import 'cola/enviador_cola.dart';
 import 'datos_campo/datos_campo_repository.dart';
 import 'db/app_database.dart';
+import 'notificaciones/notificaciones.dart';
 import 'supabase/auth_repository.dart';
 import 'supabase/supabase_config.dart';
 
@@ -21,7 +22,11 @@ final colaSalidaRepositoryProvider = Provider<ColaSalidaRepository>((ref) {
 });
 
 final enviadorColaProvider = Provider<EnviadorCola>((ref) {
-  return EnviadorCola.supabase(ref.watch(colaSalidaRepositoryProvider), supabase);
+  return EnviadorCola.supabase(
+    ref.watch(colaSalidaRepositoryProvider),
+    supabase,
+    notificar: notificarReporteNoEnviado,
+  );
 });
 
 final datosCampoRepositoryProvider = Provider<DatosCampoRepository>((ref) {

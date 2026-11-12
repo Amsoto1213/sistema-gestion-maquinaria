@@ -20,6 +20,7 @@ class ReporteDeHoy {
     required this.aRevisar,
     this.fallido = false,
     this.rechazos = 0,
+    this.administradoraAvisada = false,
   });
 
   final double? lecturaFinal;
@@ -45,6 +46,9 @@ class ReporteDeHoy {
   /// 1 a 4 sigue en la cola y se reintenta con la tarea de cada 15 min; con
   /// [ColaSalidaRepository.maxIntentos] ya es [fallido].
   final int rechazos;
+
+  /// El aviso del último rechazo llegó al servidor: el panel ya lo muestra.
+  final bool administradoraAvisada;
 }
 
 typedef VaciarCola = Future<void> Function();
@@ -146,10 +150,22 @@ class ReporteDiarioRepository {
         enviado: fila.estado == 'enviado',
         fallido: fila.estado == 'fallido',
         rechazos: fila.intentos,
+        administradoraAvisada: fila.avisadoEn != null,
       );
     }
     final remoto = await _intentarRemoto(hoy);
     return remoto == null ? null : _desdeFila(remoto);
+  }
+
+  /// Reportes de otros días que quedaron en `fallido`. La pantalla solo
+  /// muestra el de hoy: sin este aviso, uno de ayer detenido no tendría
+  /// botón "Reintentar" y no saldría nunca.
+  Future<int> fallidosDeOtrosDias() async {
+    final hoy = fechaColombia(_ahora());
+    final locales = await cola.deTipo(tipo);
+    return locales
+        .where((f) => f.estado == 'fallido' && fechaColombia(f.capturadoEn) != hoy)
+        .length;
   }
 
   Future<Map<String, dynamic>?> _intentarRemoto(String fecha) async {
@@ -165,6 +181,7 @@ class ReporteDiarioRepository {
     required bool enviado,
     required bool fallido,
     required int rechazos,
+    required bool administradoraAvisada,
   }) {
     return ReporteDeHoy(
       lecturaFinal: (p['lectura_final'] as num?)?.toDouble(),
@@ -177,6 +194,7 @@ class ReporteDiarioRepository {
       aRevisar: false,
       fallido: fallido,
       rechazos: rechazos,
+      administradoraAvisada: administradoraAvisada,
     );
   }
 
