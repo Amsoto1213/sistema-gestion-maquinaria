@@ -203,7 +203,10 @@ class EnviadorCola {
   /// repartidos (en la práctica, la tarea de cada 15 min). "Reintentar" la
   /// borra. La revisa [ColaSalidaRepository.reclamar] en el mismo paso que
   /// aparta el reporte, para que valga también entre la app y WorkManager.
-  static const esperaTrasRechazo = Duration(minutes: 10);
+  /// Corta a propósito: los avisos de red llegan en segundos, y una espera
+  /// larga hacía que la tarea de 15 min (que Android corre con holgura) se
+  /// saltara pasadas: en la prueba, 31 min entre un intento y otro.
+  static const esperaTrasRechazo = Duration(minutes: 2);
 
   /// El aviso es un extra: si falla, el reporte sigue igual en la cola y el
   /// aviso se reintenta en el próximo rechazo o en la próxima pasada.
