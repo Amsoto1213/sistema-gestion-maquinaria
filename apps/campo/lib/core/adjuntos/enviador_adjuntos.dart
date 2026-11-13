@@ -6,6 +6,7 @@ import 'package:http_parser/http_parser.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../cola/clasificar_error.dart';
+import '../cola/enviador_cola.dart' show renovarSesionSiVencio;
 import '../db/app_database.dart';
 import 'adjuntos_repository.dart';
 
@@ -35,6 +36,7 @@ class EnviadorAdjuntos {
 
   factory EnviadorAdjuntos.supabase(AdjuntosRepository repo, SupabaseClient cliente) {
     return EnviadorAdjuntos(repo, (a, bytes) async {
+      await renovarSesionSiVencio(cliente);
       final respuesta = await cliente.functions
           .invoke(
             'subir-adjunto',
