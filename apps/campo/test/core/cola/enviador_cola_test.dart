@@ -298,6 +298,18 @@ void main() {
       expect(fila.enviandoDesde, isNull, reason: 'el rechazo libera el apartado');
     });
 
+    test('si otra pasada lo tiene, pide a Android reintentar (puede fallarle)', () async {
+      await encolar('a');
+      var llamadas = 0;
+      final enviador = EnviadorCola(cola, (tabla, payload) async => llamadas++, ahora: ahora);
+      await cola.reclamar('a', reloj); // la app lo apartó
+
+      final r = await enviador.vaciar();
+
+      expect(llamadas, 0);
+      expect(r.completo, isFalse);
+    });
+
     test('un apartado de una pasada cortada vence solo', () async {
       await encolar('a');
       final t0 = DateTime(2026, 11, 1, 12);
