@@ -6,7 +6,8 @@ import '../db/app_database.dart';
 import 'clasificar_error.dart';
 import 'cola_salida_repository.dart';
 
-/// Manda un registro a su tabla. Lanza si el servidor no lo recibió.
+/// Manda un registro a su destino (tabla o `rpc:función`, ver
+/// [EnviadorCola.tablaPorTipo]). Lanza si el servidor no lo recibió.
 typedef EnviarFila = Future<void> Function(String tabla, Map<String, dynamic> payload);
 
 /// Lo que el celular le cuenta al servidor cuando rechazó un reporte, para
@@ -96,9 +97,17 @@ class EnviadorCola {
   }) {
     return EnviadorCola(
       cola,
-      (tabla, payload) async {
+      (destino, payload) async {
+        if (destino.startsWith(prefijoRpc)) {
+          // La función es idempotente por client_id (p. ej.
+          // enviar_preoperacional devuelve el existente con duplicado: true).
+          await cliente
+              .rpc(destino.substring(prefijoRpc.length), params: {'p': payload})
+              .timeout(const Duration(seconds: 30));
+          return;
+        }
         await cliente
-            .from(tabla)
+            .from(destino)
             .upsert(payload, onConflict: 'client_id', ignoreDuplicates: true)
             // Sin tope, una red a medias deja la tarea colgada.
             .timeout(const Duration(seconds: 30));
@@ -121,9 +130,15 @@ class EnviadorCola {
 
   Future<ResultadoVaciado>? _enCurso;
 
+  /// Destino de cada tipo de la cola: una tabla (insert con
+  /// `on conflict (client_id) do nothing`) o, con [prefijoRpc], una función
+  /// que recibe el payload como `p` (cabecera e ítems en una transacción).
   static const tablaPorTipo = {
     'reporte_diario': 'reportes_diarios',
+    'preoperacional': '${prefijoRpc}enviar_preoperacional',
   };
+
+  static const prefijoRpc = 'rpc:';
 
   /// Si ya hay una pasada en marcha (la app y el listener de red la piden a
   /// la vez), se espera esa misma en vez de empezar otra.

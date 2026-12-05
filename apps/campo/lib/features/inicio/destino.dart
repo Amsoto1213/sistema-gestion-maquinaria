@@ -4,6 +4,9 @@
 enum Destino {
   login,
   controlDiario,
+  // Conductor de volqueta: por ahora solo el preoperacional (los viajes
+  // llegan en S4).
+  preoperacional,
   proximamente,
   panelAdmin,
   // Hay sesión pero nunca se guardó datos_campo en caché y no hay red
@@ -17,6 +20,8 @@ Destino decidirDestino({required bool haySesion, required String? rol}) {
   switch (rol) {
     case 'operador':
       return Destino.controlDiario;
+    case 'volquetero':
+      return Destino.preoperacional;
     case 'admin':
       return Destino.panelAdmin;
     default:

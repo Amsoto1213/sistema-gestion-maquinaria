@@ -49,6 +49,17 @@ void main() {
     expect((await cola.porClientId('a'))!.estado, 'enviado');
   });
 
+  test('el preoperacional va a su función, no a una tabla', () async {
+    await encolar('p', tipo: 'preoperacional');
+    final destinos = <String>[];
+    final enviador = EnviadorCola(cola, (destino, payload) async => destinos.add(destino));
+
+    await enviador.vaciar();
+
+    expect(destinos, ['rpc:enviar_preoperacional']);
+    expect((await cola.porClientId('p'))!.estado, 'enviado');
+  });
+
   test('sin señal: no gasta intentos, se detiene y pide reintento', () async {
     await encolar('a', hora: 8);
     await encolar('b', hora: 9);

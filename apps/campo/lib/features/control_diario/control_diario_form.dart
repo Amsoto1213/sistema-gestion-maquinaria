@@ -19,6 +19,9 @@ enum NovedadDiaria {
   }
 }
 
+/// Únicas novedades que admite el control diario de un equipo NO APTO.
+const novedadesPermitidasNoApto = {NovedadDiaria.varado, NovedadDiaria.mantenimiento};
+
 class ResultadoControl {
   const ResultadoControl.ok({required this.lecturaFinal, required this.trabajado})
       : error = null;
@@ -60,6 +63,7 @@ ResultadoControl validarControlDiario({
   required double maxHoras,
   required Set<NovedadDiaria> novedades,
   required String otroTexto,
+  bool equipoNoApto = false,
 }) {
   if (lecturaTexto.trim().isEmpty) {
     return const ResultadoControl.error('Escriba la lectura final.');
@@ -81,6 +85,14 @@ ResultadoControl validarControlDiario({
         'Son más de ${maxHoras.toStringAsFixed(0)} h desde la anterior. Revísela.',
       );
     }
+  }
+  // Con el preoperacional de hoy en NO APTO el equipo no debió trabajar:
+  // el día solo se reporta como varado o en mantenimiento (HU-11, regla
+  // que el servidor también aplica).
+  if (equipoNoApto &&
+      (novedades.isEmpty || !novedades.every(novedadesPermitidasNoApto.contains))) {
+    return const ResultadoControl.error(
+        'El equipo quedó NO APTO hoy: marque solo Varado o Mantenimiento.');
   }
   if (novedades.contains(NovedadDiaria.otro) && otroTexto.trim().isEmpty) {
     return const ResultadoControl.error('Cuéntenos qué pasó en "Otro".');
