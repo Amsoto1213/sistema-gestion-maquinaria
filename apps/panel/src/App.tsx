@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
 import { LoginPage } from './features/auth/LoginPage';
 import { RutaProtegida } from './features/auth/RutaProtegida';
+import { FirmaPage } from './features/firma/FirmaPage';
 import { Marco } from './features/marco/Marco';
 import { NovedadesPage } from './features/novedades/NovedadesPage';
 import { ReportesPage } from './features/reportes/ReportesPage';
@@ -15,6 +16,7 @@ const rutas = createBrowserRouter([
         children: [
           { path: '/', element: <ReportesPage /> },
           { path: '/novedades', element: <NovedadesPage /> },
+          { path: '/firma', element: <FirmaPage /> },
         ],
       },
     ],

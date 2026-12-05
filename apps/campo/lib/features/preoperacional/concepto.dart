@@ -67,6 +67,8 @@ String? faltaParaEnviar({
   required Map<String, String> observaciones,
   required String lecturaTexto,
   required bool pideLectura,
+  Set<String>? itemsConFoto,
+  bool? firmado,
 }) {
   if (pideLectura && leerLectura(lecturaTexto) == null) {
     return lecturaTexto.trim().isEmpty
@@ -89,5 +91,16 @@ String? faltaParaEnviar({
     return 'Escriba qué pasa en ${sinObs.length == 1 ? 'el ítem' : 'los ítems'} '
         '${sinObs.join(', ')}.';
   }
+  // HU-19: cada M lleva foto (o la nota de que la cámara no abrió).
+  if (itemsConFoto != null) {
+    final sinFoto = items
+        .where((i) => calificaciones[i.id] == Calificacion.malo && !itemsConFoto.contains(i.id))
+        .map((i) => i.numero)
+        .toList();
+    if (sinFoto.isNotEmpty) {
+      return 'Tome la foto ${sinFoto.length == 1 ? 'del ítem' : 'de los ítems'} ${sinFoto.join(', ')}.';
+    }
+  }
+  if (firmado == false) return 'Falta su firma.';
   return null;
 }

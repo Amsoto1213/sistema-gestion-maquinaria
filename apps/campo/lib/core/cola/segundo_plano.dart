@@ -4,6 +4,8 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:workmanager/workmanager.dart';
 
+import '../adjuntos/adjuntos_repository.dart';
+import '../adjuntos/enviador_adjuntos.dart';
 import '../db/app_database.dart';
 import '../notificaciones/notificaciones.dart';
 import '../supabase/supabase_config.dart';
@@ -82,7 +84,8 @@ Future<bool> ejecutarTareaDeFondo() async {
   final db = AppDatabase();
   try {
     final cola = ColaSalidaRepository(db);
-    if ((await cola.pendientes()).isEmpty) return true;
+    final adjuntos = AdjuntosRepository(db);
+    if ((await cola.pendientes()).isEmpty && (await adjuntos.listosParaSubir()).isEmpty) return true;
 
     if (supabase.auth.currentSession == null) {
       // Sin sesión no hay a quién atribuirle el reporte. La cola espera el
@@ -95,6 +98,7 @@ Future<bool> ejecutarTareaDeFondo() async {
       cola,
       supabase,
       notificar: notificarReporteNoEnviado,
+      adjuntos: EnviadorAdjuntos.supabase(adjuntos, supabase),
     ).vaciar();
     return resultado.completo;
   } finally {

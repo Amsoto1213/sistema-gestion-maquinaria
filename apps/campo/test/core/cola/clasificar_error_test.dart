@@ -51,4 +51,10 @@ void main() {
     expect(TipoError.sesion.cuentaIntento, isFalse);
     expect(TipoError.sesion.detieneLaCola, isTrue);
   });
+
+  test('subir-adjunto: 401 es sesión, 502 es red y 400 es rechazo', () {
+    expect(clasificarError(FunctionException(status: 401)), TipoError.sesion);
+    expect(clasificarError(FunctionException(status: 502)), TipoError.red);
+    expect(clasificarError(FunctionException(status: 400)), TipoError.servidor);
+  });
 }

@@ -1,3 +1,4 @@
+import 'package:campo/core/adjuntos/captura.dart';
 import 'package:campo/core/cola/cola_salida_repository.dart';
 import 'package:campo/core/datos_campo/datos_campo_repository.dart';
 import 'package:campo/core/db/app_database.dart';
@@ -10,6 +11,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+/// Cámara y firma de mentira: devuelven rutas sin abrir nada.
+class _CapturaFalsa extends CapturaAdjuntos {
+  _CapturaFalsa({this.camaraFalla = false});
+  final bool camaraFalla;
+  final descartadas = <String?>[];
+  var fotos = 0;
+  @override
+  Future<String?> foto() async {
+    if (camaraFalla) throw Exception('sin cámara');
+    return '/falsa/foto${++fotos}.jpg';
+  }
+
+  @override
+  Future<String?> firma(BuildContext context, {required String titulo}) async => '/falsa/firma.png';
+  @override
+  Future<void> descartar(String? ruta) async => descartadas.add(ruta);
+}
 
 /// `datos_campo` sin red: devuelve lo que se le pase.
 class _DatosFijos implements DatosCampoRepository {
@@ -67,11 +86,15 @@ void main() {
   setUp(() => db = AppDatabase(NativeDatabase.memory()));
   tearDown(() => db.close());
 
-  Future<void> abrir(WidgetTester tester, Map<String, dynamic> datos) async {
+  late _CapturaFalsa captura;
+
+  Future<void> abrir(WidgetTester tester, Map<String, dynamic> datos, {bool camaraFalla = false}) async {
     final cola = ColaSalidaRepository(db);
+    captura = _CapturaFalsa(camaraFalla: camaraFalla);
     await tester.pumpWidget(ProviderScope(
       overrides: [
         datosCampoRepositoryProvider.overrideWithValue(_DatosFijos(datos)),
+        capturaAdjuntosProvider.overrideWithValue(captura),
         preoperacionalRepositoryProvider.overrideWithValue(PreoperacionalRepository(
           cola: cola,
           vaciarCola: () async => throw Exception('sin señal'),
@@ -116,6 +139,22 @@ void main() {
         scrollable: lista);
     await tester.enterText(find.widgetWithText(TextField, '¿Qué está mal? (obligatorio)'), 'No frena');
     await tester.tap(find.text('Enviar'));
+    await tester.pump();
+    expect(find.text('Tome la foto del ítem 2.'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Tomar foto (obligatoria)'));
+    await tester.tap(find.text('Tomar foto (obligatoria)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Foto lista'), findsOneWidget);
+    await tester.tap(find.text('Enviar'));
+    await tester.pump();
+    expect(find.text('Falta su firma.'), findsOneWidget);
+
+    await tester.scrollUntilVisible(find.text('Firmar'), 300, scrollable: lista);
+    await tester.tap(find.text('Firmar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Firmar de nuevo'), findsOneWidget);
+    await tester.tap(find.text('Enviar'));
     await tester.pumpAndSettle();
     expect(find.text('El equipo queda NO APTO'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Enviar').last);
@@ -124,6 +163,26 @@ void main() {
     expect(find.textContaining('NO opere este equipo'), findsOneWidget);
     expect(find.textContaining('Se enviará cuando haya señal'), findsOneWidget);
     expect(await ColaSalidaRepository(db).deTipo('preoperacional'), hasLength(1));
+  });
+
+  testWidgets('si la cámara no abre, se puede seguir sin foto', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 720));
+    await abrir(tester, datosCon(12), camaraFalla: true);
+
+    final mDelItem1 = find.descendant(
+      of: find.ancestor(of: find.textContaining('Ítem número 1 '), matching: find.byType(Card)),
+      matching: find.widgetWithText(ChoiceChip, 'M'),
+    );
+    await tester.tap(mDelItem1);
+    await tester.pump();
+    await tester.ensureVisible(find.text('Tomar foto (obligatoria)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tomar foto (obligatoria)'));
+    await tester.pumpAndSettle();
+    expect(find.text('La cámara no abrió'), findsOneWidget);
+    await tester.tap(find.text('Seguir sin foto'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sin foto. Intentar otra vez'), findsOneWidget);
   });
 
   testWidgets('la plantilla más larga (60 ítems) se pinta sin desbordes', (tester) async {

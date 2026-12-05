@@ -103,6 +103,24 @@ void main() {
         isNull,
       );
     });
+
+    test('cada M necesita foto (o la nota de que la cámara no abrió) y al final la firma', () {
+      final cal = {...todoBueno, 'i1': Calificacion.malo, 'i3': Calificacion.malo};
+      final obs = {'i1': 'Largos', 'i3': 'No suena'};
+      String? falta({Set<String>? conFoto, bool? firmado}) => faltaParaEnviar(
+          items: items,
+          calificaciones: cal,
+          observaciones: obs,
+          lecturaTexto: '100',
+          pideLectura: true,
+          itemsConFoto: conFoto,
+          firmado: firmado);
+      expect(falta(conFoto: {}, firmado: true), 'Tome la foto de los ítems 1, 3.');
+      expect(falta(conFoto: {'i1'}, firmado: true), 'Tome la foto del ítem 3.');
+      // Un ítem en B con foto no cuenta: lo que importa son los M.
+      expect(falta(conFoto: {'i1', 'i3'}, firmado: false), 'Falta su firma.');
+      expect(falta(conFoto: {'i1', 'i3'}, firmado: true), isNull);
+    });
   });
 
   group('PlantillaPreop.desde', () {

@@ -1,3 +1,4 @@
+import 'package:campo/core/adjuntos/adjuntos_repository.dart';
 import 'package:campo/core/cola/cola_salida_repository.dart';
 import 'package:campo/core/db/app_database.dart';
 import 'package:drift/native.dart';
@@ -94,5 +95,33 @@ void main() {
     expect(fila!.estado, 'fallido');
     expect(fila.avisadoEn, isNotNull);
     expect(fila.ultimoRechazoEn, isNull);
+  });
+
+  test('de v4 a v5 (HU-19): conserva la cola y crea la de adjuntos', () async {
+    final db = AppDatabase(NativeDatabase.memory(setup: (raw) {
+      raw.execute('''
+        CREATE TABLE cola_salida (
+          client_id TEXT NOT NULL, tipo TEXT NOT NULL, payload TEXT NOT NULL,
+          capturado_en INTEGER NOT NULL, estado TEXT NOT NULL DEFAULT 'pendiente',
+          intentos INTEGER NOT NULL DEFAULT 0, ultimo_error TEXT,
+          creado_en INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)),
+          avisado_en INTEGER NULL, ultimo_rechazo_en INTEGER NULL, enviando_desde INTEGER NULL,
+          PRIMARY KEY (client_id));
+        CREATE TABLE cache_datos_campo (
+          id INTEGER NOT NULL DEFAULT 1, json TEXT NOT NULL, generado_en INTEGER NOT NULL,
+          PRIMARY KEY (id));
+        INSERT INTO cola_salida (client_id, tipo, payload, capturado_en)
+        VALUES ('preop', 'preoperacional', '{"client_id":"preop"}', 1793700000);
+        PRAGMA user_version = 4;
+      ''');
+    }));
+    addTearDown(db.close);
+
+    expect((await ColaSalidaRepository(db).pendientes()).map((f) => f.clientId), ['preop']);
+    final adjuntos = AdjuntosRepository(db);
+    await adjuntos.registrar('preop', const [
+      NuevoAdjunto(entidad: 'preoperacional', entidadClientId: 'preop', categoria: 'firma', ruta: '/f.png', mime: 'image/png'),
+    ]);
+    expect(await adjuntos.todos(), hasLength(1));
   });
 }

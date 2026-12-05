@@ -17,6 +17,7 @@ export function Marco() {
         <nav className="flex gap-1 text-sm">
           <NavLink to="/" end className={enlace}>Reportes</NavLink>
           <NavLink to="/novedades" className={enlace}>Novedades</NavLink>
+          <NavLink to="/firma" className={enlace}>Mi firma</NavLink>
         </nav>
         <div className="ml-auto flex items-center gap-4 text-sm">
           <BandejaAlertas perfilId={perfil.id} />

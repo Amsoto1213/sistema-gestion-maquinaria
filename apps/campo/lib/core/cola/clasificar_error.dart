@@ -43,6 +43,12 @@ TipoError clasificarError(Object error) {
     if (_codigosTransitorios.contains(codigo)) return TipoError.red;
     return TipoError.servidor;
   }
+  if (error is FunctionException) {
+    final codigo = '${error.status}';
+    if (codigo == '401') return TipoError.sesion;
+    if (_codigosTransitorios.contains(codigo)) return TipoError.red;
+    return TipoError.servidor;
+  }
   // package:http no es dependencia directa; su ClientException es lo que
   // lanza el cliente cuando no hay conexión.
   if (error.runtimeType.toString().contains('ClientException')) return TipoError.red;

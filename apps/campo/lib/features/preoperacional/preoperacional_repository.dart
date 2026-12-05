@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:uuid/uuid.dart';
 
+import '../../core/adjuntos/adjuntos_repository.dart';
 import '../../core/cola/cola_salida_repository.dart';
 import '../../core/datos_campo/asignacion_campo.dart';
 import '../control_diario/fecha_colombia.dart';
@@ -57,6 +58,7 @@ class PreoperacionalRepository {
     required this.cola,
     required this.vaciarCola,
     required this.consultarRemoto,
+    this.adjuntos,
     this.programarEnvio,
     DateTime Function()? ahora,
     Uuid? uuid,
@@ -68,7 +70,14 @@ class PreoperacionalRepository {
   final ColaSalidaRepository cola;
   final VaciarCola vaciarCola;
   final ConsultarPreopRemoto consultarRemoto;
+
+  /// Fotos de los ítems en M y firma del operador (HU-19).
+  final AdjuntosRepository? adjuntos;
   final ProgramarEnvio? programarEnvio;
+
+  /// Se agrega a la observación de un M cuya foto no se pudo tomar: la
+  /// administradora lo ve, y el reporte llega igual (regla 3).
+  static const notaSinFoto = '(sin foto: la cámara no abrió)';
   final DateTime Function() _ahora;
   final Uuid _uuid;
 
@@ -80,6 +89,9 @@ class PreoperacionalRepository {
     required Map<String, Calificacion> calificaciones,
     required Map<String, String> observaciones,
     required double? lecturaInicial,
+    Map<String, String> fotos = const {},
+    Set<String> sinFoto = const {},
+    String? firma,
   }) async {
     final concepto = calcularConcepto(plantilla.items, calificaciones);
     if (concepto == Concepto.incompleto) {
@@ -87,6 +99,15 @@ class PreoperacionalRepository {
     }
     final instante = _ahora();
     final clientId = _uuid.v4();
+    // Cada ítem lleva su propio client_id: con él se enlaza su foto en
+    // `adjuntos` (HU-19), que llega después del reporte.
+    final idsItems = {for (final item in plantilla.items) item.id: _uuid.v4()};
+    String? observacion(String itemId) {
+      final texto = _limpio(observaciones[itemId]);
+      if (!sinFoto.contains(itemId) || calificaciones[itemId] != Calificacion.malo) return texto;
+      return texto == null ? notaSinFoto : '$texto $notaSinFoto';
+    }
+
     final anterior = asignacion.lecturaAnterior;
     final payload = <String, dynamic>{
       'client_id': clientId,
@@ -99,12 +120,10 @@ class PreoperacionalRepository {
       'items': [
         for (final item in plantilla.items)
           {
-            // Cada ítem lleva su propio client_id: con él se enlaza su foto
-            // en `adjuntos` (HU-19), que puede llegar antes o después.
-            'client_id': _uuid.v4(),
+            'client_id': idsItems[item.id],
             'plantilla_item_id': item.id,
             'calificacion': calificaciones[item.id]!.valor,
-            'observacion': _limpio(observaciones[item.id]),
+            'observacion': observacion(item.id),
           },
       ],
       // Solo para mostrarlo sin señal; el servidor lo recalcula.
@@ -117,7 +136,7 @@ class PreoperacionalRepository {
               'numero': item.numero,
               'texto': item.texto,
               'critico': item.critico,
-              'observacion': _limpio(observaciones[item.id]),
+              'observacion': observacion(item.id),
             },
       ],
     };
@@ -127,6 +146,25 @@ class PreoperacionalRepository {
       payloadJson: jsonEncode(payload),
       capturadoEn: instante,
     );
+    await adjuntos?.registrar(clientId, [
+      for (final e in fotos.entries)
+        if (calificaciones[e.key] == Calificacion.malo && idsItems.containsKey(e.key))
+          NuevoAdjunto(
+            entidad: 'preoperacional_item',
+            entidadClientId: idsItems[e.key]!,
+            categoria: 'foto',
+            ruta: e.value,
+            mime: 'image/jpeg',
+          ),
+      if (firma != null)
+        NuevoAdjunto(
+          entidad: 'preoperacional',
+          entidadClientId: clientId,
+          categoria: 'firma',
+          ruta: firma,
+          mime: 'image/png',
+        ),
+    ]);
     await programarEnvio?.call();
     await intentarEnviar();
     return concepto;

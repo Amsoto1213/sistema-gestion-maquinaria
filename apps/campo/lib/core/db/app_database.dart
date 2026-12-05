@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
+import 'tablas/adjuntos_pendientes.dart';
 import 'tablas/cache_datos_campo.dart';
 import 'tablas/cola_salida.dart';
 
@@ -8,12 +9,12 @@ part 'app_database.g.dart';
 
 /// Base local (SQLite vía drift). El celular escribe aquí primero;
 /// la cola envía cuando hay señal (CLAUDE.md, regla 4: offline first).
-@DriftDatabase(tables: [ColaSalida, CacheDatosCampo])
+@DriftDatabase(tables: [ColaSalida, CacheDatosCampo, AdjuntosPendientes])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _abrir());
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   /// `shareAcrossIsolates` no cubre motores de Flutter independientes, y la
   /// tarea de WorkManager puede correr en uno aparte: si dos conexiones
@@ -27,6 +28,7 @@ class AppDatabase extends _$AppDatabase {
           if (desde < 2) await m.addColumn(colaSalida, colaSalida.avisadoEn);
           if (desde < 3) await m.addColumn(colaSalida, colaSalida.ultimoRechazoEn);
           if (desde < 4) await m.addColumn(colaSalida, colaSalida.enviandoDesde);
+          if (desde < 5) await m.createTable(adjuntosPendientes);
         },
         beforeOpen: (_) => customStatement('PRAGMA busy_timeout = 5000'),
       );
