@@ -6,14 +6,14 @@ import type { Filtros } from '../reportes/filtros';
 // Dos FK van a perfiles (operador y vobo_por): el embed nombra la del operador.
 // De los ítems solo se traen los M: son los que la administradora revisa.
 const COLUMNAS = `
-  id, fecha, concepto, lectura_inicial, lectura_esperada, lectura_corregida,
+  id, client_id, fecha, concepto, lectura_inicial, lectura_esperada, lectura_corregida,
   licencia_numero, licencia_vence, estado, motivo_revision,
   vobo_en, autorizado_en, capturado_en, recibido_en,
   equipo:equipos(codigo, tipo, marca, linea, unidad),
   obra:obras(nombre),
   operador:perfiles!preoperacionales_operador_id_fkey(nombre, usuario),
   plantilla:plantillas_inspeccion(codigo_formato),
-  items:preoperacional_items(calificacion, observacion, item:plantilla_items(numero, texto, critico))
+  items:preoperacional_items(client_id, calificacion, observacion, item:plantilla_items(numero, texto, critico))
 `;
 
 function consultaBase(f: Filtros) {

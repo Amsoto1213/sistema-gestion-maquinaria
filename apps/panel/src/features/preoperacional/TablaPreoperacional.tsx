@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
 import { resultadoDeError, type Resultado } from '../firma/firma';
+import { DetalleEvidencias } from '../evidencias/DetalleEvidencias';
 import { MensajeResultado } from '../firma/Resultado';
 import { ESTADOS, fechaCorta, horaColombia } from '../reportes/formato';
 import { darVobo, type PreoperacionalFila } from './consulta';
@@ -155,15 +156,7 @@ export function TablaPreoperacional({ filas, atenuada }: { filas: Preoperacional
                   <tr className="border-b bg-slate-50">
                     <td />
                     <td colSpan={10} className="px-3 py-2">
-                      <ul className="space-y-1">
-                        {malos.map((m) => (
-                          <li key={m.numero}>
-                            <span className="font-medium">{m.numero}. {m.texto}</span>
-                            {m.critico && <span className="ml-2 text-xs font-semibold text-red-700">CRÍTICO</span>}
-                            {m.observacion && <span className="text-slate-600"> · {m.observacion}</span>}
-                          </li>
-                        ))}
-                      </ul>
+                      <DetalleEvidencias reporteClientId={p.client_id} malos={malos} />
                     </td>
                   </tr>
                 )}

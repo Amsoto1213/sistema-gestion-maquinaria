@@ -6,13 +6,14 @@ export const CONCEPTOS: Record<string, { etiqueta: string; clase: string; orden:
   APTO: { etiqueta: 'APTO', clase: 'bg-emerald-600 text-white', orden: 2 },
 };
 
-export type ItemMalo = { numero: number; texto: string; critico: boolean; observacion: string | null };
+export type ItemMalo = { clientId?: string; numero: number; texto: string; critico: boolean; observacion: string | null };
 
 /** Ítems en M de un preoperacional, por número. */
 export function itemsMalos(p: Pick<PreoperacionalFila, 'items'>): ItemMalo[] {
   return (p.items ?? [])
     .filter((i) => i.calificacion === 'M' && i.item)
     .map((i) => ({
+      clientId: i.client_id,
       numero: i.item!.numero,
       texto: i.item!.texto,
       critico: i.item!.critico,
