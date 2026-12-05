@@ -40,6 +40,8 @@ erDiagram
 
 `adjuntos` se enlaza por `(entidad, entidad_client_id)`: sirve a cualquier reporte, a cada ítem del preoperacional y a la firma guardada, y la foto puede llegar antes o después que su reporte.
 
+Mientras no haya acceso a SharePoint, los archivos van al bucket privado `evidencias` de Supabase Storage (migración `20261205120000_bucket_evidencias`, tope 3 MB, JPEG/PNG/WebP). Nadie lo toca directo: solo las dos Edge Functions con la service role.
+
 ## Tablas
 
 | Grupo | Tabla | Para qué |
@@ -89,7 +91,8 @@ erDiagram
 | `rpc('cerrar_novedad')` | Admin | Con orden de trabajo y mecánico; libera el equipo si era la última |
 | `rpc('corregir_reporte')` | Admin | Corrección auditada |
 | `rpc('siguiente_codigo', {p_prefijo})` | Admin | Próximo código libre de un equipo menor (RAN-01…) |
-| Edge Function `subir-adjunto` | Todos | Sube a SharePoint y registra en `adjuntos` (service role) |
+| Edge Function `subir-adjunto` (POST multipart: `archivo`, `entidad`, `entidad_client_id`, `categoria`, `orden`) | Todos | Guarda el archivo y hace upsert en `adjuntos` por `(entidad, entidad_client_id, categoria, orden)`: reenviar no duplica. Por ahora proveedor `supabase` (bucket privado `evidencias`, ruta `año/mes/equipo/entidad_clientid_categoriaN.ext`); SharePoint cuando haya acceso a Microsoft 365. `firma_perfil` solo la administradora |
+| Edge Function `adjunto-url` (GET `?id=`) | Quien puede ver el adjunto (RLS) | URL firmada de 10 minutos para mostrarlo; nunca se guarda |
 | `marcar_novedades_vencidas()` | pg_cron | Cada 15 min |
 
 ## Fases siguientes (previstas, no creadas)
