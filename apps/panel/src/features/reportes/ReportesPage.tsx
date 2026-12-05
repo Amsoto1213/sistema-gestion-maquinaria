@@ -8,8 +8,8 @@ import { descargarExcelPreop } from '../preoperacional/excel';
 import { TablaPreoperacional } from '../preoperacional/TablaPreoperacional';
 import { POR_PAGINA, traerCatalogos, traerPagina, traerTodo, type Opcion, type ReporteDiarioFila } from './consulta';
 import { descargarExcel } from './excel';
+import { TablaControlDiario } from './TablaControlDiario';
 import { TIPOS_REPORTE, filtrosAUrl, filtrosDesdeUrl, type Filtros } from './filtros';
-import { ESTADOS, fechaCorta, horaColombia, textoNovedades } from './formato';
 
 type FormFiltros = Pick<Filtros, 'tipo'> & Record<'obra' | 'equipo' | 'persona' | 'desde' | 'hasta' | 'vobo', string>;
 
@@ -24,8 +24,6 @@ function aFormulario(f: Filtros): FormFiltros {
     vobo: f.vobo ?? '',
   };
 }
-
-const lectura = (v: number | null) => (v === null ? '—' : v.toLocaleString('es-CO', { maximumFractionDigits: 1 }));
 
 export function ReportesPage() {
   const [params, setParams] = useSearchParams();
@@ -147,47 +145,7 @@ export function ReportesPage() {
               atenuada={pagina.isPlaceholderData}
             />
           ) : (
-            <table className="w-full text-left text-sm">
-              <thead className="border-b bg-slate-50 text-slate-600">
-                <tr>
-                  {['Fecha', 'Obra', 'Equipo', 'Operador', 'Inicial', 'Final', 'Trabajado', 'Standby', 'Novedades', 'Observaciones', 'Estado', 'Firma', 'Recibido'].map((t) => (
-                    <th key={t} className="px-3 py-2 font-medium whitespace-nowrap">{t}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className={pagina.isPlaceholderData ? 'opacity-50' : ''}>
-                {(pagina.data.filas as ReporteDiarioFila[]).map((r) => (
-                  <tr key={r.id} className="border-b last:border-0 hover:bg-slate-50">
-                    <td className="px-3 py-2 whitespace-nowrap">{fechaCorta(r.fecha)}</td>
-                    <td className="px-3 py-2">{r.obra?.nombre ?? '—'}</td>
-                    <td className="px-3 py-2 whitespace-nowrap" title={r.equipo?.tipo}>{r.equipo?.codigo}</td>
-                    <td className="px-3 py-2">{r.operador?.nombre}</td>
-                    <td className="px-3 py-2 text-right">{lectura(r.lectura_inicial)}</td>
-                    <td className="px-3 py-2 text-right">{lectura(r.lectura_final)}</td>
-                    <td className="px-3 py-2 text-right">
-                      {lectura(r.trabajado)} {r.trabajado !== null && r.equipo?.unidad}
-                    </td>
-                    <td className="px-3 py-2">{r.hubo_standby ? 'Sí' : 'No'}</td>
-                    <td className="px-3 py-2">{textoNovedades(r.novedades, r.novedad_otro) || '—'}</td>
-                    {/* Una línea para no estirar la fila; el texto completo al pasar el mouse y en el Excel. */}
-                    <td className="max-w-56 truncate px-3 py-2" title={r.observaciones ?? undefined}>
-                      {r.observaciones || '—'}
-                    </td>
-                    <td className="px-3 py-2 whitespace-nowrap">
-                      <span
-                        title={r.motivo_revision ?? undefined}
-                        className={r.estado === 'a_revisar' ? 'rounded bg-amber-100 px-2 py-0.5 text-amber-900' : ''}
-                      >
-                        {ESTADOS[r.estado] ?? r.estado}
-                      </span>
-                      {r.motivo_revision && <p className="mt-1 max-w-48 text-xs text-slate-500">{r.motivo_revision}</p>}
-                    </td>
-                    <td className="px-3 py-2 whitespace-nowrap">{r.firmado_en ? 'Firmado' : 'Pendiente'}</td>
-                    <td className="px-3 py-2 whitespace-nowrap text-slate-500">{horaColombia(r.recibido_en)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <TablaControlDiario filas={pagina.data.filas as ReporteDiarioFila[]} atenuada={pagina.isPlaceholderData} />
           )}
         </section>
 

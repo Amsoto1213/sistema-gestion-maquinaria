@@ -1,4 +1,5 @@
 import { supabase } from '../../lib/supabase';
+import { errorAlFirmar } from '../firma/firma';
 import { MAX_EXPORTAR, POR_PAGINA } from '../reportes/consulta';
 import type { Filtros } from '../reportes/filtros';
 
@@ -70,10 +71,7 @@ export async function darVobo(ids: string[], autorizadoEn?: string): Promise<num
     p_ids: ids,
     ...(autorizadoEn ? { p_autorizado_en: autorizadoEn } : {}),
   });
-  if (error) {
-    // firma_vigente() lanza P0002 si la administradora aún no guardó su firma.
-    if (error.code === 'P0002') throw new Error('Primero guarde su firma en el perfil.');
-    throw new Error('No se pudo dar el Vo.Bo. Revise la conexión e intente de nuevo.');
-  }
+  // firma_vigente() lanza P0002 si la administradora aún no guardó su firma.
+  if (error) throw errorAlFirmar(error, 'No se pudo dar el Vo.Bo. Revise la conexión e intente de nuevo.');
   return data ?? 0;
 }

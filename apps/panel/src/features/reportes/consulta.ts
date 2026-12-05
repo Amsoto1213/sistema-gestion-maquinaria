@@ -1,4 +1,5 @@
 import { supabase } from '../../lib/supabase';
+import { errorAlFirmar } from '../firma/firma';
 import type { Filtros } from './filtros';
 
 export const POR_PAGINA = 50;
@@ -74,4 +75,11 @@ export async function traerCatalogos(): Promise<{ obras: Opcion[]; equipos: Opci
     equipos: (equipos.data ?? []).map((e) => ({ id: e.id, etiqueta: `${e.codigo} · ${e.tipo}` })),
     personas: (personas.data ?? []).map((p) => ({ id: p.id, etiqueta: p.nombre })),
   };
+}
+
+/** Firma en lote los controles diarios con la firma vigente de la administradora. */
+export async function firmarReportes(ids: string[]): Promise<number> {
+  const { data, error } = await supabase.rpc('firmar_reportes_diarios', { p_ids: ids });
+  if (error) throw errorAlFirmar(error, 'No se pudieron firmar los controles. Revise la conexión e intente de nuevo.');
+  return data ?? 0;
 }

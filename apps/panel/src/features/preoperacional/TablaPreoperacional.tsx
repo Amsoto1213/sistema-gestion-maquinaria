@@ -1,5 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
+import { resultadoDeError, type Resultado } from '../firma/firma';
+import { MensajeResultado } from '../firma/Resultado';
 import { ESTADOS, fechaCorta, horaColombia } from '../reportes/formato';
 import { darVobo, type PreoperacionalFila } from './consulta';
 import { CONCEPTOS, horaLocalAIso, itemsMalos, ordenarParaVobo } from './formato';
@@ -15,7 +17,7 @@ export function TablaPreoperacional({ filas, atenuada }: { filas: Preoperacional
   const [seleccion, setSeleccion] = useState<Set<string>>(new Set());
   const [abierto, setAbierto] = useState<string | null>(null);
   const [autorizado, setAutorizado] = useState('');
-  const [mensaje, setMensaje] = useState<{ ok: boolean; texto: string } | null>(null);
+  const [mensaje, setMensaje] = useState<Resultado | null>(null);
 
   const ordenadas = ordenarParaVobo(filas);
   const pendientes = ordenadas.filter((p) => p.vobo_en === null && p.estado !== 'anulado');
@@ -30,7 +32,7 @@ export function TablaPreoperacional({ filas, atenuada }: { filas: Preoperacional
       setAutorizado('');
       void cliente.invalidateQueries({ queryKey: ['reportes'] });
     },
-    onError: (e) => setMensaje({ ok: false, texto: e instanceof Error ? e.message : 'No se pudo dar el Vo.Bo.' }),
+    onError: (e) => setMensaje(resultadoDeError(e, 'No se pudo dar el Vo.Bo.')),
   });
 
   function alternar(id: string) {
@@ -49,7 +51,7 @@ export function TablaPreoperacional({ filas, atenuada }: { filas: Preoperacional
     <>
       <div className="flex flex-wrap items-center gap-3 border-b px-3 py-2 text-sm">
         <span className="text-slate-600">
-          {pendientes.length === 0 ? 'Nada pendiente de Vo.Bo. en esta página.' : `${pendientes.length} pendientes de Vo.Bo. en esta página.`}
+          {pendientes.length === 0 ? 'Nada pendiente de Vo.Bo. en esta página.' : pendientes.length === 1 ? '1 pendiente de Vo.Bo. en esta página.' : `${pendientes.length} pendientes de Vo.Bo. en esta página.`}
         </span>
         {hayRestr && (
           <label className="flex items-center gap-2">
@@ -71,7 +73,7 @@ export function TablaPreoperacional({ filas, atenuada }: { filas: Preoperacional
         >
           {vobo.isPending ? 'Guardando…' : `Dar Vo.Bo. (${seleccionados.length})`}
         </button>
-        {mensaje && <p className={`w-full text-sm ${mensaje.ok ? 'text-emerald-700' : 'text-red-600'}`}>{mensaje.texto}</p>}
+        <MensajeResultado resultado={mensaje} />
       </div>
       <table className="w-full text-left text-sm">
         <thead className="border-b bg-slate-50 text-slate-600">
