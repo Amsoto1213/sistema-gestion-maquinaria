@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:campo/core/adjuntos/adjuntos_repository.dart';
 import 'package:campo/core/cola/cola_salida_repository.dart';
 import 'package:campo/core/datos_campo/asignacion_campo.dart';
 import 'package:campo/core/db/app_database.dart';
@@ -174,5 +175,46 @@ void main() {
       capturadoEn: DateTime.utc(2026, 10, 12, 15),
     );
     expect(await crear().deHoy('eq-1'), isNull);
+  });
+
+  test('registra la foto de cada M con el client_id del ítem y la firma con el del reporte', () async {
+    final adjuntos = AdjuntosRepository(db);
+    final repo = PreoperacionalRepository(
+      cola: cola,
+      adjuntos: adjuntos,
+      vaciarCola: () async => throw Exception('sin señal'),
+      consultarRemoto: (f, e) async => throw Exception('sin señal'),
+      ahora: () => ahora,
+    );
+    await repo.enviar(
+      asignacion: asignacion,
+      plantilla: plantilla,
+      calificaciones: {'i1': Calificacion.malo, 'i2': Calificacion.malo},
+      observaciones: {'i1': 'No frena', 'i2': ''},
+      lecturaInicial: 1000,
+      fotos: {'i1': '/fotos/i1.jpg'},
+      sinFoto: {'i2'},
+      firma: '/firmas/op.png',
+    );
+
+    final fila = (await cola.deTipo('preoperacional')).single;
+    final p = jsonDecode(fila.payload) as Map<String, dynamic>;
+    final items = {for (final i in p['items'] as List) i['plantilla_item_id']: i};
+    final guardados = await adjuntos.todos();
+    expect(guardados, hasLength(2));
+    final foto = guardados.singleWhere((a) => a.categoria == 'foto');
+    expect(foto.entidad, 'preoperacional_item');
+    expect(foto.entidadClientId, items['i1']['client_id']);
+    expect(foto.reporteClientId, fila.clientId);
+    expect(foto.ruta, '/fotos/i1.jpg');
+    final firma = guardados.singleWhere((a) => a.categoria == 'firma');
+    expect(firma.entidad, 'preoperacional');
+    expect(firma.entidadClientId, fila.clientId);
+    expect(firma.mime, 'image/png');
+    // El M sin foto llega igual, con la nota para la administradora (regla 3).
+    expect(items['i2']['observacion'], PreoperacionalRepository.notaSinFoto);
+    expect(items['i1']['observacion'], 'No frena');
+    // Mientras el reporte no llegue, ninguna sube.
+    expect(await adjuntos.listosParaSubir(), isEmpty);
   });
 }

@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/adjuntos/captura.dart';
 import '../../core/datos_campo/asignacion_campo.dart';
 import '../../core/providers.dart';
 import '../control_diario/control_diario_form.dart';
@@ -36,6 +38,19 @@ class _PreoperacionalPageState extends ConsumerState<PreoperacionalPage> {
   final _lecturaCtrl = TextEditingController();
   final _calificaciones = <String, Calificacion>{};
   final _observaciones = <String, TextEditingController>{};
+
+  /// HU-19: foto de cada ítem en M (id del ítem → archivo en el celular).
+  final _fotos = <String, String>{};
+
+  /// Ítems en M cuya foto no se pudo tomar porque la cámara no abrió.
+  final _sinFoto = <String>{};
+  String? _firma;
+
+  /// Ya se entregaron a la cola: los archivos dejan de ser de esta pantalla.
+  bool _entregado = false;
+
+  /// Se guarda al iniciar: en dispose ya no se puede leer `ref`.
+  late final CapturaAdjuntos _captura = ref.read(capturaAdjuntosProvider);
   StreamSubscription<List<ConnectivityResult>>? _red;
 
   bool _cargando = true;
@@ -49,6 +64,7 @@ class _PreoperacionalPageState extends ConsumerState<PreoperacionalPage> {
   @override
   void initState() {
     super.initState();
+    _captura; // se lee aquí, con la pantalla montada
     _cargar();
     _red = Connectivity().onConnectivityChanged.listen((estados) {
       if (estados.any((e) => e != ConnectivityResult.none)) _alVolverLaRed();
@@ -57,6 +73,12 @@ class _PreoperacionalPageState extends ConsumerState<PreoperacionalPage> {
 
   @override
   void dispose() {
+    if (!_entregado) {
+      // Salió sin enviar: las fotos y la firma no van a ningún reporte.
+      for (final ruta in [..._fotos.values, _firma]) {
+        unawaited(_captura.descartar(ruta));
+      }
+    }
     _red?.cancel();
     _lecturaCtrl.dispose();
     for (final c in _observaciones.values) {
@@ -115,6 +137,54 @@ class _PreoperacionalPageState extends ConsumerState<PreoperacionalPage> {
     });
   }
 
+  Future<void> _tomarFoto(ItemPlantilla item) async {
+    final captura = _captura;
+    String? ruta;
+    try {
+      ruta = await captura.foto();
+    } catch (_) {
+      if (!mounted) return;
+      final seguir = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('La cámara no abrió'),
+          content: const Text('Puede seguir sin foto. Quedará anotado en el reporte.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Intentar otra vez')),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Seguir sin foto')),
+          ],
+        ),
+      );
+      if (seguir == true && mounted) {
+        setState(() {
+          _sinFoto.add(item.id);
+          _error = null;
+        });
+      }
+      return;
+    }
+    if (ruta == null || !mounted) return;
+    final anterior = _fotos[item.id];
+    setState(() {
+      _fotos[item.id] = ruta!;
+      _sinFoto.remove(item.id);
+      _error = null;
+    });
+    await captura.descartar(anterior);
+  }
+
+  Future<void> _firmar() async {
+    final captura = _captura;
+    final ruta = await captura.firma(context, titulo: 'Firma del operador');
+    if (ruta == null || !mounted) return;
+    final anterior = _firma;
+    setState(() {
+      _firma = ruta;
+      _error = null;
+    });
+    await captura.descartar(anterior);
+  }
+
   void _todoBueno(SeccionPlantilla seccion) {
     setState(() {
       for (final item in seccion.items) {
@@ -136,6 +206,8 @@ class _PreoperacionalPageState extends ConsumerState<PreoperacionalPage> {
       observaciones: observaciones,
       lecturaTexto: _lecturaCtrl.text,
       pideLectura: asignacion.unidad != 'ninguna',
+      itemsConFoto: {..._fotos.keys, ..._sinFoto},
+      firmado: _firma != null,
     );
     if (falta != null) {
       setState(() => _error = falta);
@@ -154,7 +226,18 @@ class _PreoperacionalPageState extends ConsumerState<PreoperacionalPage> {
       calificaciones: Map.of(_calificaciones),
       observaciones: observaciones,
       lecturaInicial: leerLectura(_lecturaCtrl.text),
+      fotos: {
+        for (final e in _fotos.entries)
+          if (_calificaciones[e.key] == Calificacion.malo) e.key: e.value,
+      },
+      sinFoto: Set.of(_sinFoto),
+      firma: _firma,
     );
+    _entregado = true;
+    // Fotos de ítems que pasaron de M a B: no van en el reporte.
+    for (final e in _fotos.entries) {
+      if (_calificaciones[e.key] != Calificacion.malo) unawaited(_captura.descartar(e.value));
+    }
     final deHoy = await repo.deHoy(asignacion.equipoId);
     if (!mounted) return;
     setState(() {
@@ -327,10 +410,14 @@ class _PreoperacionalPageState extends ConsumerState<PreoperacionalPage> {
                 item: item,
                 calificacion: _calificaciones[item.id],
                 observacion: _obs(item.id),
+                foto: _fotos[item.id],
+                sinFoto: _sinFoto.contains(item.id),
                 onCalificar: (c) => _calificar(item, c),
                 onObservacion: () => setState(() => _error = null),
+                onFoto: () => _tomarFoto(item),
               ),
       ],
+      () => _FirmaOperador(firma: _firma, onFirmar: _firmar),
       () => const SizedBox(height: 24),
     ];
     return ListView.builder(
@@ -405,6 +492,9 @@ class _ItemFila extends StatelessWidget {
     required this.observacion,
     required this.onCalificar,
     required this.onObservacion,
+    required this.onFoto,
+    this.foto,
+    this.sinFoto = false,
   });
 
   final ItemPlantilla item;
@@ -412,6 +502,9 @@ class _ItemFila extends StatelessWidget {
   final TextEditingController observacion;
   final ValueChanged<Calificacion> onCalificar;
   final VoidCallback onObservacion;
+  final VoidCallback onFoto;
+  final String? foto;
+  final bool sinFoto;
 
   @override
   Widget build(BuildContext context) {
@@ -452,13 +545,114 @@ class _ItemFila extends StatelessWidget {
                   ),
               ],
             ),
-            if (malo)
+            if (malo) ...[
               TextField(
                 controller: observacion,
                 maxLines: 2,
                 decoration: const InputDecoration(labelText: '¿Qué está mal? (obligatorio)'),
                 onChanged: (_) => onObservacion(),
               ),
+              const SizedBox(height: 8),
+              _FotoItem(foto: foto, sinFoto: sinFoto, onFoto: onFoto),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Foto obligatoria de un ítem en M (HU-19).
+class _FotoItem extends StatelessWidget {
+  const _FotoItem({required this.foto, required this.sinFoto, required this.onFoto});
+
+  final String? foto;
+  final bool sinFoto;
+  final VoidCallback onFoto;
+
+  @override
+  Widget build(BuildContext context) {
+    final ruta = foto;
+    if (ruta == null) {
+      return Row(
+        children: [
+          Expanded(
+            child: SizedBox(
+              height: 48,
+              child: (sinFoto ? OutlinedButton.icon : FilledButton.tonalIcon)(
+                onPressed: onFoto,
+                icon: const Icon(Icons.photo_camera),
+                label: Text(sinFoto ? 'Sin foto. Intentar otra vez' : 'Tomar foto (obligatoria)',
+                    style: const TextStyle(fontSize: 16)),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+    return Row(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(6),
+          child: Image.file(
+            File(ruta),
+            width: 72,
+            height: 72,
+            fit: BoxFit.cover,
+            cacheWidth: 144,
+            errorBuilder: (_, _, _) => const SizedBox(width: 72, height: 72, child: Icon(Icons.image)),
+          ),
+        ),
+        const SizedBox(width: 12),
+        const Icon(Icons.check_circle, color: Colors.green),
+        const SizedBox(width: 4),
+        const Expanded(child: Text('Foto lista', style: TextStyle(fontSize: 16))),
+        TextButton(onPressed: onFoto, child: const Text('Cambiar')),
+      ],
+    );
+  }
+}
+
+/// Firma del operador al final del preoperacional (HU-19).
+class _FirmaOperador extends StatelessWidget {
+  const _FirmaOperador({required this.firma, required this.onFirmar});
+
+  final String? firma;
+  final VoidCallback onFirmar;
+
+  @override
+  Widget build(BuildContext context) {
+    final ruta = firma;
+    return Card(
+      margin: const EdgeInsets.only(top: 16),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('Firma del operador', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            if (ruta != null)
+              Container(
+                height: 90,
+                decoration: BoxDecoration(border: Border.all(color: Colors.black12)),
+                child: Image.file(
+                  File(ruta),
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, _, _) => const Center(child: Text('Firma guardada')),
+                ),
+              ),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 48,
+              child: ruta == null
+                  ? FilledButton.tonalIcon(
+                      onPressed: onFirmar,
+                      icon: const Icon(Icons.draw),
+                      label: const Text('Firmar', style: TextStyle(fontSize: 16)),
+                    )
+                  : OutlinedButton(onPressed: onFirmar, child: const Text('Firmar de nuevo')),
+            ),
           ],
         ),
       ),

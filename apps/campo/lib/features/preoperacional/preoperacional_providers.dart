@@ -9,6 +9,7 @@ final preoperacionalRepositoryProvider = Provider<PreoperacionalRepository>((ref
   return PreoperacionalRepository(
     cola: ref.watch(colaSalidaRepositoryProvider),
     vaciarCola: () => ref.read(enviadorColaProvider).vaciar(),
+    adjuntos: ref.watch(adjuntosRepositoryProvider),
     programarEnvio: programarEnvioEnSegundoPlano,
     // RLS: el operador solo ve los suyos.
     consultarRemoto: (fecha, equipoId) => supabase

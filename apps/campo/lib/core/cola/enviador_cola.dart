@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../adjuntos/enviador_adjuntos.dart';
 import '../db/app_database.dart';
 import 'clasificar_error.dart';
 import 'cola_salida_repository.dart';
@@ -84,6 +85,7 @@ class EnviadorCola {
     this._enviar, {
     this._avisar,
     this._notificar,
+    this._adjuntos,
     DateTime Function()? ahora,
   }) : _ahora = ahora ?? DateTime.now;
 
@@ -94,6 +96,7 @@ class EnviadorCola {
     ColaSalidaRepository cola,
     SupabaseClient cliente, {
     NotificarNoEnviado? notificar,
+    EnviadorAdjuntos? adjuntos,
   }) {
     return EnviadorCola(
       cola,
@@ -119,6 +122,7 @@ class EnviadorCola {
             .timeout(const Duration(seconds: 15));
       },
       notificar: notificar,
+      adjuntos: adjuntos,
     );
   }
 
@@ -126,6 +130,9 @@ class EnviadorCola {
   final EnviarFila _enviar;
   final AvisarRechazo? _avisar;
   final NotificarNoEnviado? _notificar;
+
+  /// Fotos y firmas (HU-19): suben después de los reportes, en la misma pasada.
+  final EnviadorAdjuntos? _adjuntos;
   final DateTime Function() _ahora;
 
   Future<ResultadoVaciado>? _enCurso;
@@ -203,6 +210,15 @@ class EnviadorCola {
     if (porReintentar == 0) {
       for (final fila in await _cola.fallidosSinAvisar()) {
         await _avisarSinFallar(fila);
+      }
+      // Con señal: ahora los adjuntos de los reportes que ya llegaron.
+      final adjuntos = _adjuntos;
+      if (adjuntos != null) {
+        try {
+          porReintentar += (await adjuntos.vaciar()).porReintentar;
+        } catch (_) {
+          porReintentar++; // p. ej. la base local ocupada: la próxima pasada
+        }
       }
     }
     return ResultadoVaciado(
