@@ -25,6 +25,7 @@ jobs:
       campo: ${{ steps.filtro.outputs.campo }}
       base: ${{ steps.filtro.outputs.base }}
       panel: ${{ steps.filtro.outputs.panel }}
+      funciones: ${{ steps.filtro.outputs.funciones }}
     steps:
       - uses: actions/checkout@v4
       - uses: dorny/paths-filter@v3
@@ -40,6 +41,9 @@ jobs:
               - '.github/workflows/ci.yml'
             panel:
               - 'apps/panel/**'
+              - '.github/workflows/ci.yml'
+            funciones:
+              - 'supabase/functions/**'
               - '.github/workflows/ci.yml'
 
   panel:
@@ -65,6 +69,20 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  funciones:
+    needs: cambios
+    if: needs.cambios.outputs.funciones == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Pruebas de las Edge Functions
+        run: deno test supabase/functions/
+      - name: Tipos de las Edge Functions
+        run: deno check supabase/functions/subir-adjunto/index.ts supabase/functions/adjunto-url/index.ts
 
   base-de-datos:
     needs: cambios
@@ -199,7 +217,7 @@ jobs:
 
   ci-ok:
     if: always()
-    needs: [cambios, base-de-datos, panel, analizar-y-probar, build-apk]
+    needs: [cambios, base-de-datos, panel, funciones, analizar-y-probar, build-apk]
     runs-on: ubuntu-latest
     steps:
       - name: Todo lo que corrió está en verde
