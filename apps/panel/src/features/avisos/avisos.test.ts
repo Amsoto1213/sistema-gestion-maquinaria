@@ -29,3 +29,10 @@ describe('avisos de envío', () => {
     expect(textoTipo('tanqueo')).toBe('tanqueo');
   });
 });
+
+describe('aviso de un preoperacional', () => {
+  it('muestra el concepto del celular y los ítems en M', () => {
+    expect(resumenDatos('preoperacional', { concepto_celular: 'NO_APTO', items_malos: [{}, {}] })).toBe('NO APTO · 2 ítems en M');
+    expect(textoTipo('preoperacional')).toBe('Preoperacional');
+  });
+});

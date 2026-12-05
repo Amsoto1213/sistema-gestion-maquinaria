@@ -11,6 +11,7 @@ export const MAX_INTENTOS = 5;
 
 const TIPOS: Record<string, string> = {
   reporte_diario: 'Control diario',
+  preoperacional: 'Preoperacional',
 };
 
 export async function traerAvisos(): Promise<AvisoEnvio[]> {
@@ -35,6 +36,12 @@ export function textoEstadoAviso(intentos: number | null, detenido: boolean | nu
 export function resumenDatos(tipo: string | null, datos: unknown): string {
   if (!datos || typeof datos !== 'object' || Array.isArray(datos)) return '';
   const d = datos as Record<string, unknown>;
+  if (tipo === 'preoperacional') {
+    const conceptos: Record<string, string> = { APTO: 'APTO', RESTR: 'RESTR.', NO_APTO: 'NO APTO' };
+    const malos = Array.isArray(d.items_malos) ? d.items_malos.length : 0;
+    const concepto = typeof d.concepto_celular === 'string' ? (conceptos[d.concepto_celular] ?? d.concepto_celular) : '';
+    return [concepto, malos > 0 ? `${malos} ${malos === 1 ? 'ítem' : 'ítems'} en M` : ''].filter(Boolean).join(' · ');
+  }
   if (tipo !== 'reporte_diario') return '';
   const partes: string[] = [];
   if (typeof d.lectura_final === 'number') partes.push(`Final ${d.lectura_final.toLocaleString('es-CO')}`);

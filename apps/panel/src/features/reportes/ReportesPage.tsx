@@ -1,8 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
-import { useOutletContext, useSearchParams } from 'react-router';
-import { supabase } from '../../lib/supabase';
+import { useSearchParams } from 'react-router';
 import { AvisosEnvio } from '../avisos/AvisosEnvio';
 import { traerPaginaPreop, traerTodoPreop, type PreoperacionalFila } from '../preoperacional/consulta';
 import { descargarExcelPreop } from '../preoperacional/excel';
@@ -29,7 +28,6 @@ function aFormulario(f: Filtros): FormFiltros {
 const lectura = (v: number | null) => (v === null ? '—' : v.toLocaleString('es-CO', { maximumFractionDigits: 1 }));
 
 export function ReportesPage() {
-  const perfil = useOutletContext<{ nombre: string }>();
   const [params, setParams] = useSearchParams();
   const filtros = filtrosDesdeUrl(params);
   const [errorExportar, setErrorExportar] = useState<string | null>(null);
@@ -82,17 +80,7 @@ export function ReportesPage() {
   const paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="flex items-center justify-between border-b bg-white px-6 py-3">
-        <h1 className="text-lg font-semibold">H&amp;N Maquinaria · Reportes</h1>
-        <div className="flex items-center gap-4 text-sm">
-          <span className="text-slate-600">{perfil.nombre}</span>
-          <button type="button" onClick={() => supabase.auth.signOut()} className="text-indigo-700 hover:underline">
-            Salir
-          </button>
-        </div>
-      </header>
-
+    <>
       <main className="p-6">
         <AvisosEnvio />
         <form onSubmit={aplicar} className="flex flex-wrap items-end gap-3 rounded-lg bg-white p-4 shadow-sm">
@@ -218,7 +206,7 @@ export function ReportesPage() {
           </nav>
         )}
       </main>
-    </div>
+    </>
   );
 }
 
