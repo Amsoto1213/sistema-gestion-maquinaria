@@ -38,9 +38,10 @@ asumen el seed). Antes de cualquier comando destructivo: `cat supabase/.temp/pro
 El token de acceso del CLI (Account → Access Tokens) debe tener alcance sobre la organización o sobre ambos
 proyectos; un token limitado a un proyecto no ve el otro (error 403 al vincular).
 
-Estado de prod: las 9 migraciones aplicadas con `db push` (22 tablas, todas con RLS, 44 políticas, 5 plantillas con
-234 ítems y 92 críticos, job `novedades-vencidas`), sin seed y sin usuarios. Faltan los operadores reales
-(importador con la service role key de prod) y la obra real.
+Estado de prod (al cierre de S2): las 9 migraciones de `reinicio` aplicadas con `db push` (22 tablas, todas con RLS,
+5 plantillas con 234 ítems y 92 críticos, job `novedades-vencidas`), sin seed, con los 21 equipos y 19 operadores
+reales en "Obra Prueba". Falta la migración `envios_fallidos` (S2) y la administradora. Nadie lo usa todavía.
+Detalle en `docs/sprints/S2-review.md`.
 
 Dos proyectos Supabase, el mismo esquema versionado en `supabase/migrations/`:
 
