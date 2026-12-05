@@ -10,6 +10,7 @@ import '../login/login_page.dart';
 import 'destino.dart';
 import '../control_diario/control_diario_page.dart';
 import 'pantalla_simple.dart';
+import '../preoperacional/preoperacional_page.dart';
 
 /// Decide, al abrir la app, si manda a Login o a la pantalla del rol.
 /// Con sesión previa y sin red, usa lo último guardado en caché (HU-01:
@@ -57,8 +58,9 @@ class _AppRouterGateState extends ConsumerState<AppRouterGate> {
           case Destino.login:
             return const LoginPage();
           case Destino.controlDiario:
-            
             return const ControlDiarioPage();
+          case Destino.preoperacional:
+            return const PreoperacionalPage();
           case Destino.panelAdmin:
             return const PantallaSimple(
               titulo: 'Panel web',

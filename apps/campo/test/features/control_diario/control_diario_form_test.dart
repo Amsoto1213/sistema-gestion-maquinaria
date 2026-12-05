@@ -90,4 +90,28 @@ void main() {
     expect(formatoLectura(1250), '1250');
     expect(formatoLectura(1250.5), '1250,5');
   });
+
+  group('equipo NO APTO por el preoperacional de hoy', () {
+    ResultadoControl validar(Set<NovedadDiaria> novedades) => validarControlDiario(
+          lecturaTexto: '1000',
+          lecturaAnterior: 1000,
+          unidad: 'h',
+          maxHoras: 24,
+          novedades: novedades,
+          otroTexto: 'x',
+          equipoNoApto: true,
+        );
+
+    test('exige varado o mantenimiento', () {
+      expect(validar({}).esValido, isFalse);
+      expect(validar({NovedadDiaria.pinchado}).esValido, isFalse);
+      expect(validar({NovedadDiaria.varado, NovedadDiaria.otro}).esValido, isFalse);
+    });
+
+    test('admite varado, mantenimiento o los dos', () {
+      expect(validar({NovedadDiaria.varado}).esValido, isTrue);
+      expect(validar({NovedadDiaria.mantenimiento}).esValido, isTrue);
+      expect(validar({NovedadDiaria.varado, NovedadDiaria.mantenimiento}).esValido, isTrue);
+    });
+  });
 }

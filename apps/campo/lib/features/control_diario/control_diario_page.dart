@@ -7,6 +7,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/datos_campo/asignacion_campo.dart';
 import '../../core/providers.dart';
 import '../inicio/cerrar_sesion.dart';
+import '../preoperacional/concepto.dart';
+import '../preoperacional/encabezado_preop.dart';
+import '../preoperacional/plantilla_preop.dart';
+import '../preoperacional/preoperacional_page.dart';
+import '../preoperacional/preoperacional_providers.dart';
+import '../preoperacional/preoperacional_repository.dart';
+import '../preoperacional/preoperacional_resumen_view.dart';
 import 'aviso_reportes_anteriores.dart';
 import 'control_diario_form.dart';
 import 'control_diario_providers.dart';
@@ -37,6 +44,11 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
   AsignacionCampo? _asignacion;
   ReporteDeHoy? _reporte;
 
+  /// El equipo lleva preoperacional (equipo mayor con plantilla).
+  bool _llevaPreop = false;
+  bool _exigePreop = false;
+  PreoperacionalDeHoy? _preop;
+
   /// Reportes de otros días detenidos (`fallido`): se avisan arriba.
   int _anteriores = 0;
 
@@ -66,11 +78,18 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
     final datos = await ref.read(datosCampoRepositoryProvider).obtener();
     final reporte = await repo.reporteDeHoy();
     final anteriores = await repo.fallidosDeOtrosDias();
+    final asignacion = AsignacionCampo.desde(datos);
+    final preop = asignacion == null
+        ? null
+        : await ref.read(preoperacionalRepositoryProvider).deHoy(asignacion.equipoId);
     if (!mounted) return;
     setState(() {
-      _asignacion = AsignacionCampo.desde(datos);
+      _asignacion = asignacion;
       _reporte = reporte;
       _anteriores = anteriores;
+      _llevaPreop = PlantillaPreop.desde(datos) != null;
+      _exigePreop = exigePreoperacional(datos);
+      _preop = preop;
       _cargando = false;
     });
   }
@@ -80,6 +99,23 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
     await repo.intentarEnviar();
     await _refrescar();
   }
+
+  /// Abre el preoperacional y, al volver, lee de nuevo su estado.
+  Future<void> _abrirPreoperacional() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (context) => PreoperacionalPage(
+        alTerminar: () => Navigator.of(context).pop(),
+        textoSeguir: 'Ir al control diario',
+      ),
+    ));
+    final asignacion = _asignacion;
+    if (asignacion == null) return;
+    final preop = await ref.read(preoperacionalRepositoryProvider).deHoy(asignacion.equipoId);
+    if (!mounted) return;
+    setState(() => _preop = preop);
+  }
+
+  bool get _equipoNoApto => _preop?.concepto == Concepto.noApto;
 
   Future<void> _reintentar() async {
     final repo = ref.read(reporteDiarioRepositoryProvider);
@@ -123,6 +159,7 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
       maxHoras: asignacion.maxHoras,
       novedades: _novedades,
       otroTexto: _otroCtrl.text,
+      equipoNoApto: _equipoNoApto,
     );
     if (!resultado.esValido) {
       setState(() => _error = resultado.error);
@@ -197,14 +234,29 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
         onReintentar: _reintentar,
       );
     }
+    if (_llevaPreop && _preop == null && _exigePreop) {
+      return _PedirPreoperacional(exigido: true, onAbrir: _abrirPreoperacional);
+    }
     return _formulario(asignacion);
   }
 
   Widget _formulario(AsignacionCampo a) {
     final trabajado = _textoTrabajado;
+    final preop = _preop;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        if (_llevaPreop && preop == null)
+          _PedirPreoperacional(exigido: false, onAbrir: _abrirPreoperacional),
+        if (preop != null)
+          Card(
+            child: ListTile(
+              leading: ConceptoChip(concepto: preop.concepto),
+              title: const Text('Preoperacional de hoy'),
+              subtitle: Text(instruccionConcepto(preop.concepto)),
+              onTap: _abrirPreoperacional,
+            ),
+          ),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -253,6 +305,7 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
           spacing: 8,
           children: [
             for (final n in NovedadDiaria.values)
+              if (!_equipoNoApto || novedadesPermitidasNoApto.contains(n))
               FilterChip(
                 label: Text(n.etiqueta),
                 selected: _novedades.contains(n),
@@ -319,5 +372,44 @@ class _Bloqueado extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// Aviso para hacer primero el preoperacional del día (HU-08 y HU-11).
+class _PedirPreoperacional extends StatelessWidget {
+  const _PedirPreoperacional({required this.exigido, required this.onAbrir});
+
+  /// true: el control diario no se habilita sin él.
+  final bool exigido;
+  final VoidCallback onAbrir;
+
+  @override
+  Widget build(BuildContext context) {
+    final contenido = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          exigido
+              ? 'Primero haga el preoperacional del equipo.'
+              : 'Haga el preoperacional antes de operar el equipo.',
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 18),
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 52,
+          child: FilledButton.icon(
+            onPressed: onAbrir,
+            icon: const Icon(Icons.fact_check_outlined),
+            label: const Text('Hacer preoperacional', style: TextStyle(fontSize: 18)),
+          ),
+        ),
+      ],
+    );
+    if (exigido) {
+      return Center(child: Padding(padding: const EdgeInsets.all(24), child: contenido));
+    }
+    return Card(child: Padding(padding: const EdgeInsets.all(16), child: contenido));
   }
 }

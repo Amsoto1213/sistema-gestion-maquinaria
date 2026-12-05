@@ -7,6 +7,7 @@ import '../../core/supabase/usuario.dart';
 import '../inicio/destino.dart';
 import '../control_diario/control_diario_page.dart';
 import '../inicio/pantalla_simple.dart';
+import '../preoperacional/preoperacional_page.dart';
 
 /// Pantalla de usuario y clave. Sin correo (CLAUDE.md regla 6): la persona
 /// solo ve su usuario.
@@ -76,6 +77,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   void _irA(Destino destino) {
     final Widget pantalla = switch (destino) {
       Destino.controlDiario => const ControlDiarioPage(),
+      Destino.preoperacional => const PreoperacionalPage(),
       Destino.panelAdmin => const PantallaSimple(
           titulo: 'Panel web',
           mensaje:
