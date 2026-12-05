@@ -13,6 +13,7 @@ describe('filtrosDesdeUrl', () => {
       persona: undefined,
       desde: undefined,
       hasta: undefined,
+      vobo: undefined,
     });
   });
 
@@ -50,5 +51,19 @@ describe('filtrosAUrl', () => {
     expect(f.obra).toBe(OBRA);
     expect(f.desde).toBe('2026-11-01');
     expect(f.pagina).toBe(3);
+  });
+});
+
+describe('filtro de Vo.Bo. (preoperacional)', () => {
+  it('lee pendiente o dado y descarta lo demás', () => {
+    expect(filtrosDesdeUrl(new URLSearchParams('tipo=preoperacional&vobo=pendiente')).vobo).toBe('pendiente');
+    expect(filtrosDesdeUrl(new URLSearchParams('vobo=dado')).vobo).toBe('dado');
+    expect(filtrosDesdeUrl(new URLSearchParams('vobo=quizas')).vobo).toBeUndefined();
+  });
+
+  it('viaja en la URL con el tipo', () => {
+    expect(filtrosAUrl({ tipo: 'preoperacional', vobo: 'pendiente', pagina: 1 }).toString()).toBe(
+      'tipo=preoperacional&vobo=pendiente',
+    );
   });
 });
