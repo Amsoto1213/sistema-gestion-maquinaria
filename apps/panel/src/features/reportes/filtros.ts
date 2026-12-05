@@ -1,11 +1,12 @@
 import { z } from 'zod';
 
 /**
- * Tipos de reporte que el panel sabe consultar. Hoy solo el control diario;
- * el preoperacional (S3), tanqueos y viajes (S4) se suman con una entrada.
+ * Tipos de reporte que el panel sabe consultar. Tanqueos y viajes (S4) se
+ * suman con una entrada aquí y su tabla en la página.
  */
 export const TIPOS_REPORTE = {
   control_diario: { etiqueta: 'Control diario', tabla: 'reportes_diarios' },
+  preoperacional: { etiqueta: 'Preoperacional', tabla: 'preoperacionales' },
 } as const;
 
 export type TipoReporte = keyof typeof TIPOS_REPORTE;
@@ -24,6 +25,8 @@ export const filtrosSchema = z
     persona: z.uuid().optional().catch(undefined),
     desde: fecha.optional().catch(undefined),
     hasta: fecha.optional().catch(undefined),
+    // Preoperacional: solo los que esperan Vo.Bo., o solo los que ya lo tienen.
+    vobo: z.enum(['pendiente', 'dado']).optional().catch(undefined),
     pagina: z.coerce.number().int().min(1).catch(1),
   })
   .transform((f) =>
@@ -33,7 +36,7 @@ export const filtrosSchema = z
 
 export type Filtros = z.output<typeof filtrosSchema>;
 
-const CLAVES = ['tipo', 'obra', 'equipo', 'persona', 'desde', 'hasta', 'pagina'] as const;
+const CLAVES = ['tipo', 'obra', 'equipo', 'persona', 'desde', 'hasta', 'vobo', 'pagina'] as const;
 
 export function filtrosDesdeUrl(params: URLSearchParams): Filtros {
   const crudo: Record<string, string | undefined> = {};
@@ -48,7 +51,7 @@ export function filtrosDesdeUrl(params: URLSearchParams): Filtros {
 export function filtrosAUrl(f: Partial<Filtros>): URLSearchParams {
   const params = new URLSearchParams();
   if (f.tipo && f.tipo !== 'control_diario') params.set('tipo', f.tipo);
-  for (const clave of ['obra', 'equipo', 'persona', 'desde', 'hasta'] as const) {
+  for (const clave of ['obra', 'equipo', 'persona', 'desde', 'hasta', 'vobo'] as const) {
     const valor = f[clave];
     if (valor) params.set(clave, valor);
   }

@@ -1,0 +1,99 @@
+// Novedades abiertas del preoperacional y su cierre con orden de trabajo
+// (HU-09: "solo la administradora libera un equipo No apto, registrando
+// orden de trabajo y mecánico").
+import { supabase } from '../../lib/supabase';
+
+const COLUMNAS = `
+  id, critico, descripcion, abierta_en, vence_en, veces_reportada, alerta_vencida_en,
+  equipo:equipos(id, codigo, tipo, estado),
+  item:plantilla_items(numero, texto)
+`;
+
+async function consultar() {
+  const { data, error } = await supabase
+    .from('novedades')
+    .select(COLUMNAS)
+    .eq('estado', 'abierta')
+    .order('abierta_en', { ascending: true });
+  if (error) throw error;
+  return data;
+}
+
+export type Novedad = Awaited<ReturnType<typeof consultar>>[number];
+
+export type GrupoEquipo = { equipoId: string; codigo: string; tipo: string; estado: string; novedades: Novedad[] };
+
+const PRIORIDAD_ESTADO: Record<string, number> = {
+  no_apto: 0,
+  fuera_servicio: 1,
+  mantenimiento: 2,
+  varado: 3,
+  restringido: 4,
+  operativo: 5,
+};
+
+/** Una fila por equipo; No apto primero, luego por código. Dentro, las críticas y las más viejas primero. */
+export function agruparPorEquipo(novedades: Novedad[]): GrupoEquipo[] {
+  const grupos = new Map<string, GrupoEquipo>();
+  for (const n of novedades) {
+    if (!n.equipo) continue;
+    const g = grupos.get(n.equipo.id) ?? {
+      equipoId: n.equipo.id,
+      codigo: n.equipo.codigo,
+      tipo: n.equipo.tipo,
+      estado: n.equipo.estado,
+      novedades: [],
+    };
+    g.novedades.push(n);
+    grupos.set(n.equipo.id, g);
+  }
+  for (const g of grupos.values()) {
+    g.novedades.sort((a, b) =>
+      a.critico !== b.critico ? (a.critico ? -1 : 1) : a.abierta_en < b.abierta_en ? -1 : 1,
+    );
+  }
+  return [...grupos.values()].sort((a, b) => {
+    const pa = PRIORIDAD_ESTADO[a.estado] ?? 9;
+    const pb = PRIORIDAD_ESTADO[b.estado] ?? 9;
+    return pa !== pb ? pa - pb : a.codigo.localeCompare(b.codigo);
+  });
+}
+
+export async function traerNovedadesAbiertas(): Promise<GrupoEquipo[]> {
+  return agruparPorEquipo(await consultar());
+}
+
+/** "hace 3 días", "vence en 5 h", "venció hace 2 h": en horas o días, sin segundos. */
+export function textoPlazo(n: Pick<Novedad, 'critico' | 'vence_en'>, ahora: Date): string {
+  if (n.critico) return 'Bloquea el equipo';
+  if (!n.vence_en) return '';
+  const horas = Math.round((new Date(n.vence_en).getTime() - ahora.getTime()) / 3_600_000);
+  const cuanto = (h: number) => (h >= 48 ? `${Math.round(h / 24)} días` : `${h} h`);
+  return horas >= 0 ? `Vence en ${cuanto(horas)}` : `Venció hace ${cuanto(-horas)}`;
+}
+
+export function textoAntiguedad(abiertaEn: string, ahora: Date): string {
+  const horas = Math.floor((ahora.getTime() - new Date(abiertaEn).getTime()) / 3_600_000);
+  if (horas < 24) return `${Math.max(horas, 0)} h`;
+  const dias = Math.floor(horas / 24);
+  return dias === 1 ? '1 día' : `${dias} días`;
+}
+
+export const ESTADOS_EQUIPO: Record<string, { etiqueta: string; clase: string }> = {
+  no_apto: { etiqueta: 'No apto', clase: 'bg-red-600 text-white' },
+  restringido: { etiqueta: 'Restringido', clase: 'bg-amber-500 text-white' },
+  varado: { etiqueta: 'Varado', clase: 'bg-slate-600 text-white' },
+  mantenimiento: { etiqueta: 'Mantenimiento', clase: 'bg-slate-500 text-white' },
+  fuera_servicio: { etiqueta: 'Fuera de servicio', clase: 'bg-slate-800 text-white' },
+  operativo: { etiqueta: 'Operativo', clase: 'bg-emerald-600 text-white' },
+};
+
+export async function cerrarNovedad(id: string, ordenTrabajo: string, mecanico: string, corregidaEn?: string) {
+  const { error } = await supabase.rpc('cerrar_novedad', {
+    p_id: id,
+    p_orden_trabajo: ordenTrabajo.trim(),
+    p_mecanico_nombre: mecanico.trim(),
+    ...(corregidaEn ? { p_corregida_en: corregidaEn } : {}),
+  });
+  if (error) throw new Error(error.message.includes('ya cerrada') ? 'Esa novedad ya estaba cerrada.' : 'No se pudo cerrar la novedad.');
+}

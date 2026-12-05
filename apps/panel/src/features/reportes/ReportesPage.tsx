@@ -1,15 +1,17 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { useOutletContext, useSearchParams } from 'react-router';
-import { supabase } from '../../lib/supabase';
+import { useForm, useWatch } from 'react-hook-form';
+import { useSearchParams } from 'react-router';
 import { AvisosEnvio } from '../avisos/AvisosEnvio';
-import { POR_PAGINA, traerCatalogos, traerPagina, traerTodo, type Opcion } from './consulta';
+import { traerPaginaPreop, traerTodoPreop, type PreoperacionalFila } from '../preoperacional/consulta';
+import { descargarExcelPreop } from '../preoperacional/excel';
+import { TablaPreoperacional } from '../preoperacional/TablaPreoperacional';
+import { POR_PAGINA, traerCatalogos, traerPagina, traerTodo, type Opcion, type ReporteDiarioFila } from './consulta';
 import { descargarExcel } from './excel';
 import { TIPOS_REPORTE, filtrosAUrl, filtrosDesdeUrl, type Filtros } from './filtros';
 import { ESTADOS, fechaCorta, horaColombia, textoNovedades } from './formato';
 
-type FormFiltros = Pick<Filtros, 'tipo'> & Record<'obra' | 'equipo' | 'persona' | 'desde' | 'hasta', string>;
+type FormFiltros = Pick<Filtros, 'tipo'> & Record<'obra' | 'equipo' | 'persona' | 'desde' | 'hasta' | 'vobo', string>;
 
 function aFormulario(f: Filtros): FormFiltros {
   return {
@@ -19,40 +21,54 @@ function aFormulario(f: Filtros): FormFiltros {
     persona: f.persona ?? '',
     desde: f.desde ?? '',
     hasta: f.hasta ?? '',
+    vobo: f.vobo ?? '',
   };
 }
 
 const lectura = (v: number | null) => (v === null ? '—' : v.toLocaleString('es-CO', { maximumFractionDigits: 1 }));
 
 export function ReportesPage() {
-  const perfil = useOutletContext<{ nombre: string }>();
   const [params, setParams] = useSearchParams();
   const filtros = filtrosDesdeUrl(params);
   const [errorExportar, setErrorExportar] = useState<string | null>(null);
   const [exportando, setExportando] = useState(false);
 
   const catalogos = useQuery({ queryKey: ['catalogos'], queryFn: traerCatalogos, staleTime: 5 * 60_000 });
-  const pagina = useQuery({
+  const esPreop = filtros.tipo === 'preoperacional';
+  const pagina = useQuery<{ filas: ReporteDiarioFila[] | PreoperacionalFila[]; total: number }>({
     queryKey: ['reportes', filtros],
-    queryFn: () => traerPagina(filtros),
+    queryFn: () => (esPreop ? traerPaginaPreop(filtros) : traerPagina(filtros)),
     placeholderData: keepPreviousData,
   });
 
-  const { register, handleSubmit, reset } = useForm<FormFiltros>({ defaultValues: aFormulario(filtros) });
+  const { register, handleSubmit, reset, control } = useForm<FormFiltros>({ defaultValues: aFormulario(filtros) });
+  const tipoElegido = useWatch({ control, name: 'tipo' });
   const claveUrl = params.toString();
   // Si la URL cambia (atrás/adelante del navegador), el formulario la sigue.
   useEffect(() => reset(aFormulario(filtrosDesdeUrl(new URLSearchParams(claveUrl)))), [claveUrl, reset]);
 
-  const aplicar = handleSubmit((form) => setParams(filtrosAUrl({ ...form, pagina: 1 })));
+  const aplicar = handleSubmit((form) =>
+    setParams(
+      filtrosAUrl({
+        ...form,
+        // El filtro de Vo.Bo. solo existe para el preoperacional.
+        vobo: form.tipo === 'preoperacional' && (form.vobo === 'pendiente' || form.vobo === 'dado') ? form.vobo : undefined,
+        pagina: 1,
+      }),
+    ),
+  );
   const irAPagina = (n: number) => setParams(filtrosAUrl({ ...filtros, pagina: n }));
 
   async function exportar() {
     setErrorExportar(null);
     setExportando(true);
     try {
-      const todos = await traerTodo(filtros);
       const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
-      await descargarExcel(todos, `control-diario_${hoy}.xlsx`);
+      if (esPreop) {
+        await descargarExcelPreop(await traerTodoPreop(filtros), `preoperacional_${hoy}.xlsx`);
+      } else {
+        await descargarExcel(await traerTodo(filtros), `control-diario_${hoy}.xlsx`);
+      }
     } catch (e) {
       setErrorExportar(e instanceof Error ? e.message : 'No se pudo exportar.');
     } finally {
@@ -64,17 +80,7 @@ export function ReportesPage() {
   const paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="flex items-center justify-between border-b bg-white px-6 py-3">
-        <h1 className="text-lg font-semibold">H&amp;N Maquinaria · Reportes</h1>
-        <div className="flex items-center gap-4 text-sm">
-          <span className="text-slate-600">{perfil.nombre}</span>
-          <button type="button" onClick={() => supabase.auth.signOut()} className="text-indigo-700 hover:underline">
-            Salir
-          </button>
-        </div>
-      </header>
-
+    <>
       <main className="p-6">
         <AvisosEnvio />
         <form onSubmit={aplicar} className="flex flex-wrap items-end gap-3 rounded-lg bg-white p-4 shadow-sm">
@@ -88,6 +94,15 @@ export function ReportesPage() {
           <Selector etiqueta="Obra" opciones={catalogos.data?.obras} {...register('obra')} />
           <Selector etiqueta="Equipo" opciones={catalogos.data?.equipos} {...register('equipo')} />
           <Selector etiqueta="Persona" opciones={catalogos.data?.personas} {...register('persona')} />
+          {tipoElegido === 'preoperacional' && (
+            <Campo etiqueta="Vo.Bo.">
+              <select {...register('vobo')} className={entrada}>
+                <option value="">Todos</option>
+                <option value="pendiente">Pendientes</option>
+                <option value="dado">Con Vo.Bo.</option>
+              </select>
+            </Campo>
+          )}
           <Campo etiqueta="Desde">
             <input type="date" {...register('desde')} className={entrada} />
           </Campo>
@@ -126,6 +141,11 @@ export function ReportesPage() {
             <p className="p-6 text-slate-500">Cargando…</p>
           ) : total === 0 ? (
             <p className="p-6 text-slate-500">No hay reportes con estos filtros.</p>
+          ) : esPreop ? (
+            <TablaPreoperacional
+              filas={pagina.data.filas as PreoperacionalFila[]}
+              atenuada={pagina.isPlaceholderData}
+            />
           ) : (
             <table className="w-full text-left text-sm">
               <thead className="border-b bg-slate-50 text-slate-600">
@@ -136,7 +156,7 @@ export function ReportesPage() {
                 </tr>
               </thead>
               <tbody className={pagina.isPlaceholderData ? 'opacity-50' : ''}>
-                {pagina.data.filas.map((r) => (
+                {(pagina.data.filas as ReporteDiarioFila[]).map((r) => (
                   <tr key={r.id} className="border-b last:border-0 hover:bg-slate-50">
                     <td className="px-3 py-2 whitespace-nowrap">{fechaCorta(r.fecha)}</td>
                     <td className="px-3 py-2">{r.obra?.nombre ?? '—'}</td>
@@ -173,7 +193,7 @@ export function ReportesPage() {
 
         {total > 0 && (
           <nav className="mt-3 flex items-center justify-between text-sm text-slate-600">
-            <span>{total} reportes</span>
+            <span>{total} {esPreop ? 'preoperacionales' : 'reportes'}</span>
             <div className="flex items-center gap-2">
               <button type="button" disabled={filtros.pagina <= 1} onClick={() => irAPagina(filtros.pagina - 1)} className={paso}>
                 Anterior
@@ -186,7 +206,7 @@ export function ReportesPage() {
           </nav>
         )}
       </main>
-    </div>
+    </>
   );
 }
 
