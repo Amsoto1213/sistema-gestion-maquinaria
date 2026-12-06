@@ -101,6 +101,7 @@ class EnviadorCola {
     return EnviadorCola(
       cola,
       (destino, payload) async {
+        await renovarSesionSiVencio(cliente);
         if (destino.startsWith(prefijoRpc)) {
           // La función es idempotente por client_id (p. ej.
           // enviar_preoperacional devuelve el existente con duplicado: true).
@@ -165,6 +166,11 @@ class EnviadorCola {
       // Lo tiene otra pasada (app y WorkManager a la vez) o aún está en la
       // espera tras un rechazo: lo toma una pasada posterior.
       if (!await _cola.reclamar(fila.clientId, _ahora(), esperaTrasRechazo: esperaTrasRechazo)) {
+        // Si lo tiene otra pasada, puede fallar (sin señal, sesión vencida):
+        // la tarea de fondo no debe darse por terminada, o Android no la
+        // repite hasta la periódica (en la prueba, 40 min después).
+        final actual = await _cola.porClientId(fila.clientId);
+        if (actual?.enviandoDesde != null) porReintentar++;
         continue;
       }
       try {
@@ -263,5 +269,16 @@ class EnviadorCola {
     try {
       await _notificar?.call(fila);
     } catch (_) {}
+  }
+}
+
+/// Al abrir la app, supabase_flutter carga la sesión guardada y la renueva
+/// después, sin esperar: si el permiso (1 h) ya venció, el envío fallaría por
+/// sesión y nada lo repetiría al renovarse. Varias llamadas a la vez comparten
+/// la misma renovación.
+Future<void> renovarSesionSiVencio(SupabaseClient cliente) async {
+  final sesion = cliente.auth.currentSession;
+  if (sesion != null && sesion.isExpired) {
+    await cliente.auth.refreshSession().timeout(const Duration(seconds: 15));
   }
 }
