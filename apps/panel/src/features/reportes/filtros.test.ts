@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filtrosAUrl, filtrosDesdeUrl } from './filtros';
+import { cambiaronFiltros, filtrosAUrl, filtrosDesdeUrl, urlDelFormulario } from './filtros';
 
 const OBRA = '0b5f3c1e-8a7d-4f2e-9c1b-2d3e4f5a6b7c';
 
@@ -65,5 +65,30 @@ describe('filtro de Vo.Bo. (preoperacional)', () => {
     expect(filtrosAUrl({ tipo: 'preoperacional', vobo: 'pendiente', pagina: 1 }).toString()).toBe(
       'tipo=preoperacional&vobo=pendiente',
     );
+  });
+});
+
+describe('filtrado automático', () => {
+  const vacio = filtrosDesdeUrl(new URLSearchParams());
+
+  it('el formulario igual a la URL no cambia nada (no vuelve a la página 1)', () => {
+    const actuales = filtrosDesdeUrl(new URLSearchParams(`obra=${OBRA}&pagina=3`));
+    expect(cambiaronFiltros({ tipo: 'control_diario', obra: OBRA, equipo: '', persona: '', desde: '', hasta: '', vobo: '' }, actuales)).toBe(false);
+  });
+
+  it('un filtro nuevo cambia la URL y vuelve a la página 1', () => {
+    const form = { tipo: 'control_diario', obra: OBRA, desde: '2026-12-01' };
+    expect(cambiaronFiltros(form, vacio)).toBe(true);
+    expect(urlDelFormulario(form).toString()).toBe(`obra=${OBRA}&desde=2026-12-01`);
+  });
+
+  it('el Vo.Bo. solo cuenta en el preoperacional', () => {
+    expect(urlDelFormulario({ tipo: 'control_diario', vobo: 'pendiente' }).toString()).toBe('');
+    expect(cambiaronFiltros({ tipo: 'control_diario', vobo: 'pendiente' }, vacio)).toBe(false);
+    expect(urlDelFormulario({ tipo: 'preoperacional', vobo: 'pendiente' }).toString()).toBe('tipo=preoperacional&vobo=pendiente');
+  });
+
+  it('fechas al revés se intercambian igual que en la URL', () => {
+    expect(urlDelFormulario({ desde: '2026-12-10', hasta: '2026-12-01' }).toString()).toBe('desde=2026-12-01&hasta=2026-12-10');
   });
 });

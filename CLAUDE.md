@@ -5,6 +5,7 @@ Operadores, conductores de volqueta y el encargado de combustible reportan desde
 - Backlog, criterios de aceptación, ADR y plan: `docs/fase1-backlog.md`
 - Modelo de datos y reglas del servidor: `docs/modelo-datos.md`
 - Alcance del sprint en curso: `docs/sprints/S<n>.md` ← leer primero
+- Reglas de interfaz para toda pantalla nueva (botones fijos, filtros automáticos): `docs/guia-ui.md`
 
 ## Estructura
 

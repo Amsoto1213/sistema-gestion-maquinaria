@@ -58,3 +58,20 @@ export function filtrosAUrl(f: Partial<Filtros>): URLSearchParams {
   if (f.pagina && f.pagina > 1) params.set('pagina', String(f.pagina));
   return params;
 }
+
+type Formulario = Partial<Record<Exclude<keyof Filtros, 'pagina'>, string>>;
+
+/**
+ * URL para lo que hay en el formulario de filtros: valores normalizados igual
+ * que los de la URL, página 1, y sin Vo.Bo. fuera del preoperacional.
+ */
+export function urlDelFormulario(form: Formulario): URLSearchParams {
+  const crudo = Object.fromEntries(Object.entries(form).map(([k, v]) => [k, v === '' ? undefined : v]));
+  const f = filtrosSchema.parse({ ...crudo, pagina: 1 });
+  return filtrosAUrl(f.tipo === 'preoperacional' ? f : { ...f, vobo: undefined });
+}
+
+/** ¿El formulario pide algo distinto de lo que ya muestra la URL? (sin contar la página) */
+export function cambiaronFiltros(form: Formulario, actuales: Filtros): boolean {
+  return urlDelFormulario(form).toString() !== filtrosAUrl({ ...actuales, pagina: 1 }).toString();
+}

@@ -3,10 +3,14 @@
 // orden de trabajo y mecánico").
 import { supabase } from '../../lib/supabase';
 
+// Dos FK van a preoperacionales (donde se abrió y el último que la repitió):
+// el embed nombra cada una para traer quién hizo cada reporte.
 const COLUMNAS = `
   id, critico, descripcion, abierta_en, vence_en, veces_reportada, alerta_vencida_en,
   equipo:equipos(id, codigo, tipo, estado),
-  item:plantilla_items(numero, texto)
+  item:plantilla_items(numero, texto),
+  apertura:preoperacionales!novedades_preoperacional_id_fkey(operador:perfiles!preoperacionales_operador_id_fkey(nombre)),
+  ultimo:preoperacionales!novedades_ultimo_preoperacional_id_fkey(operador:perfiles!preoperacionales_operador_id_fkey(nombre))
 `;
 
 async function consultar() {
@@ -61,6 +65,17 @@ export function agruparPorEquipo(novedades: Novedad[]): GrupoEquipo[] {
 
 export async function traerNovedadesAbiertas(): Promise<GrupoEquipo[]> {
   return agruparPorEquipo(await consultar());
+}
+
+/**
+ * Quién reportó la novedad: el operador del preoperacional donde se abrió y,
+ * si otro la volvió a reportar después, también el último.
+ */
+export function textoReportadaPor(n: Pick<Novedad, 'apertura' | 'ultimo'>): string {
+  const primero = n.apertura?.operador?.nombre;
+  const ultimo = n.ultimo?.operador?.nombre;
+  if (!primero) return ultimo ? `Último reporte: ${ultimo}` : '';
+  return ultimo && ultimo !== primero ? `Reportó ${primero} · último reporte: ${ultimo}` : `Reportó ${primero}`;
 }
 
 /** "hace 3 días", "vence en 5 h", "venció hace 2 h": en horas o días, sin segundos. */

@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useSearchParams } from 'react-router';
 import { AvisosEnvio } from '../avisos/AvisosEnvio';
@@ -9,7 +9,10 @@ import { TablaPreoperacional } from '../preoperacional/TablaPreoperacional';
 import { POR_PAGINA, traerCatalogos, traerPagina, traerTodo, type Opcion, type ReporteDiarioFila } from './consulta';
 import { descargarExcel } from './excel';
 import { TablaControlDiario } from './TablaControlDiario';
-import { TIPOS_REPORTE, filtrosAUrl, filtrosDesdeUrl, type Filtros } from './filtros';
+import { TIPOS_REPORTE, cambiaronFiltros, filtrosAUrl, filtrosDesdeUrl, urlDelFormulario, type Filtros } from './filtros';
+
+/** Espera tras el último cambio antes de filtrar (las fechas se escriben por partes). */
+const ESPERA_FILTRO_MS = 400;
 
 type FormFiltros = Pick<Filtros, 'tipo'> & Record<'obra' | 'equipo' | 'persona' | 'desde' | 'hasta' | 'vobo', string>;
 
@@ -39,22 +42,40 @@ export function ReportesPage() {
     placeholderData: keepPreviousData,
   });
 
-  const { register, handleSubmit, reset, control } = useForm<FormFiltros>({ defaultValues: aFormulario(filtros) });
+  const { register, reset, control, subscribe } = useForm<FormFiltros>({ defaultValues: aFormulario(filtros) });
   const tipoElegido = useWatch({ control, name: 'tipo' });
   const claveUrl = params.toString();
   // Si la URL cambia (atrás/adelante del navegador), el formulario la sigue.
   useEffect(() => reset(aFormulario(filtrosDesdeUrl(new URLSearchParams(claveUrl)))), [claveUrl, reset]);
 
-  const aplicar = handleSubmit((form) =>
-    setParams(
-      filtrosAUrl({
-        ...form,
-        // El filtro de Vo.Bo. solo existe para el preoperacional.
-        vobo: form.tipo === 'preoperacional' && (form.vobo === 'pendiente' || form.vobo === 'dado') ? form.vobo : undefined,
-        pagina: 1,
-      }),
-    ),
-  );
+  // Filtra solo, sin botón: lo que la persona cambia pasa a la URL (y la URL
+  // trae los datos) tras una pausa corta. El reset de arriba no cuenta como
+  // cambio, así que atrás/adelante no se pisa.
+  const urlActual = useRef(claveUrl);
+  useEffect(() => {
+    urlActual.current = claveUrl;
+  }, [claveUrl]);
+  useEffect(() => {
+    let espera: ReturnType<typeof setTimeout> | undefined;
+    const dejar = subscribe({
+      formState: { values: true },
+      callback: ({ values, type }) => {
+        if (type !== 'change') return;
+        const form = { ...values };
+        clearTimeout(espera);
+        espera = setTimeout(() => {
+          if (cambiaronFiltros(form, filtrosDesdeUrl(new URLSearchParams(urlActual.current)))) {
+            setParams(urlDelFormulario(form));
+          }
+        }, ESPERA_FILTRO_MS);
+      },
+    });
+    return () => {
+      clearTimeout(espera);
+      dejar();
+    };
+  }, [subscribe, setParams]);
+
   const irAPagina = (n: number) => setParams(filtrosAUrl({ ...filtros, pagina: n }));
 
   async function exportar() {
@@ -81,52 +102,58 @@ export function ReportesPage() {
     <>
       <main className="p-6">
         <AvisosEnvio />
-        <form onSubmit={aplicar} className="flex flex-wrap items-end gap-3 rounded-lg bg-white p-4 shadow-sm">
-          <Campo etiqueta="Tipo">
-            <select {...register('tipo')} className={entrada}>
-              {Object.entries(TIPOS_REPORTE).map(([valor, t]) => (
-                <option key={valor} value={valor}>{t.etiqueta}</option>
-              ))}
-            </select>
-          </Campo>
-          <Selector etiqueta="Obra" opciones={catalogos.data?.obras} {...register('obra')} />
-          <Selector etiqueta="Equipo" opciones={catalogos.data?.equipos} {...register('equipo')} />
-          <Selector etiqueta="Persona" opciones={catalogos.data?.personas} {...register('persona')} />
-          {tipoElegido === 'preoperacional' && (
-            <Campo etiqueta="Vo.Bo.">
-              <select {...register('vobo')} className={entrada}>
-                <option value="">Todos</option>
-                <option value="pendiente">Pendientes</option>
-                <option value="dado">Con Vo.Bo.</option>
+        {/*
+          Filtros a la izquierda (los que dependen del tipo van al final) y
+          acciones en un bloque fijo a la derecha: los botones no se mueven
+          aunque aparezca o desaparezca un filtro. Ver docs/guia-ui.md.
+        */}
+        <form onSubmit={(e) => e.preventDefault()} className="flex items-start gap-4 rounded-lg bg-white p-4 shadow-sm">
+          <div className="flex flex-1 flex-wrap items-end gap-3">
+            <Campo etiqueta="Tipo">
+              <select {...register('tipo')} className={entrada}>
+                {Object.entries(TIPOS_REPORTE).map(([valor, t]) => (
+                  <option key={valor} value={valor}>{t.etiqueta}</option>
+                ))}
               </select>
             </Campo>
-          )}
-          <Campo etiqueta="Desde">
-            <input type="date" {...register('desde')} className={entrada} />
-          </Campo>
-          <Campo etiqueta="Hasta">
-            <input type="date" {...register('hasta')} className={entrada} />
-          </Campo>
-          <button type="submit" className="rounded-md bg-indigo-700 px-4 py-2 text-white hover:bg-indigo-600">
-            Filtrar
-          </button>
-          <button
-            type="button"
-            onClick={() => setParams(new URLSearchParams())}
-            className="rounded-md px-3 py-2 text-slate-600 hover:bg-slate-100"
-          >
-            Limpiar
-          </button>
-          <div className="ml-auto flex flex-col items-end">
-            <button
-              type="button"
-              onClick={exportar}
-              disabled={exportando || total === 0}
-              className="rounded-md border border-emerald-700 px-4 py-2 text-emerald-800 hover:bg-emerald-50 disabled:opacity-50"
-            >
-              {exportando ? 'Exportando…' : 'Exportar a Excel'}
-            </button>
-            {errorExportar && <p className="mt-1 max-w-xs text-sm text-red-600">{errorExportar}</p>}
+            <Selector etiqueta="Obra" opciones={catalogos.data?.obras} {...register('obra')} />
+            <Selector etiqueta="Equipo" opciones={catalogos.data?.equipos} {...register('equipo')} />
+            <Selector etiqueta="Persona" opciones={catalogos.data?.personas} {...register('persona')} />
+            <Campo etiqueta="Desde">
+              <input type="date" {...register('desde')} className={entrada} />
+            </Campo>
+            <Campo etiqueta="Hasta">
+              <input type="date" {...register('hasta')} className={entrada} />
+            </Campo>
+            {tipoElegido === 'preoperacional' && (
+              <Campo etiqueta="Vo.Bo.">
+                <select {...register('vobo')} className={entrada}>
+                  <option value="">Todos</option>
+                  <option value="pendiente">Pendientes</option>
+                  <option value="dado">Con Vo.Bo.</option>
+                </select>
+              </Campo>
+            )}
+          </div>
+          <div className="flex shrink-0 flex-col items-end gap-1 pt-6">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setParams(new URLSearchParams())}
+                className="rounded-md px-3 py-2 text-slate-600 hover:bg-slate-100"
+              >
+                Limpiar
+              </button>
+              <button
+                type="button"
+                onClick={exportar}
+                disabled={exportando || total === 0}
+                className="w-40 rounded-md border border-emerald-700 px-4 py-2 text-emerald-800 hover:bg-emerald-50 disabled:opacity-50"
+              >
+                {exportando ? 'Exportando…' : 'Exportar a Excel'}
+              </button>
+            </div>
+            {errorExportar && <p className="max-w-xs text-sm text-red-600">{errorExportar}</p>}
           </div>
         </form>
 
