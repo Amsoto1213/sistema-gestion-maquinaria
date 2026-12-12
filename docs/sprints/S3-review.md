@@ -1,7 +1,7 @@
 # Sprint 3 · Review y cierre
 
 **Objetivo:** el operador diligencia el preoperacional sin señal, con foto en cada ítem malo; un crítico en M bloquea la máquina en el celular al instante y la administradora recibe la alerta y da el Vo.Bo. en el panel.
-**Resultado:** **sprint cerrado el 12-dic-2026.** Las 4 historias (21 puntos) y el arrastre de S2 (firma de la administradora y Firmar en lote) están en `main`, aplicados en dev y probados por la PO en celular y panel: las 9 pruebas pasaron. Las evidencias van a **Supabase Storage**; SharePoint queda para cuando se decida la arquitectura de almacenamiento. Prod no ha recibido las migraciones de S2 ni de S3.
+**Resultado:** **sprint cerrado el 12-dic-2026.** Las 4 historias (21 puntos) y el arrastre de S2 (firma de la administradora y Firmar en lote) están en `main`, aplicados en dev y probados por la PO en celular y panel: las 9 pruebas pasaron. Las evidencias van a **Supabase Storage**; SharePoint queda para cuando se decida la arquitectura de almacenamiento. Prod quedó al día con S2 y S3 el 12-dic (migraciones y funciones), con autorización de la PO.
 
 Documento de traspaso al Sprint 4. Leer junto con `S2-review.md` (sección 6) y `S3.md`.
 
@@ -18,7 +18,7 @@ Documento de traspaso al Sprint 4. Leer junto con `S2-review.md` (sección 6) y 
 | (arrastre S2) Firma de la administradora | — | Hecho | #25 | "Mi firma" en el panel; Firmar uno o varios controles diarios |
 | (arrastre S2) HU-18 en celular | — | Hecho | #26, #27 | Reintento a los 10 y 30 s al volver la red; renovar la sesión vencida antes de enviar |
 
-APK al cierre: **0.4.2+12** (dev). Migraciones en dev: **12**, local y remoto coinciden. Prod: sin aplicar `envios_fallidos`, `bucket_evidencias` ni `exigir_preoperacional`.
+APK al cierre: **0.4.2+12** (dev). Migraciones en dev: **12**, local y remoto coinciden. Prod (12-dic, 6 pm): 12 migraciones aplicadas por la PO con `db push` (verificado en el SQL Editor: `exigir_preoperacional = true`, bucket `evidencias`, tabla `envios_fallidos`); `subir-adjunto` y `adjunto-url` activas (v1).
 
 ## 2. Cómo funciona lo nuevo
 
@@ -60,7 +60,7 @@ APK al cierre: **0.4.2+12** (dev). Migraciones en dev: **12**, local y remoto co
 | Código en `main` por PR | Sí (#22 a #29) |
 | CI verde | Sí |
 | Pruebas unitarias y RLS por rol | Sí; prueba SQL nueva para `exigir_preoperacional` |
-| Migración versionada y aplicada en dev | Sí (12 de 12). Prod no |
+| Migración versionada y aplicada en dev | Sí (12 de 12), también en prod |
 | Gama baja, pleno sol y modo avión | **Parcial.** Modo avión sí; gama baja aplazada |
 | Desplegada y mostrada a la PO | Sí en dev; la PO hizo las 9 pruebas |
 | Sin secretos en front ni Git | Sí |
@@ -68,10 +68,17 @@ APK al cierre: **0.4.2+12** (dev). Migraciones en dev: **12**, local y remoto co
 ## 6. Pendientes
 
 ### Requieren acción de Amilcar
-1. **Prod para el piloto** (con su autorización): `db push` de las 3 migraciones nuevas, desplegar `subir-adjunto` y `adjunto-url`, crear la administradora, APK de prod y entrega de claves.
+1. **Lo que falta en prod para el piloto** (cada paso con autorización de la PO):
+   - ~~Migraciones de S2 y S3 y funciones de fotos~~: hecho el 12-dic.
+   - Crear la administradora en prod con `crear_admin.ts` (la clave sale una vez; guardarla fuera del repo).
+   - Revisar que los operadores de prod tengan clave y entregarlas (`salida/prod/`, fuera de Git).
+   - Generar e instalar el APK de **prod** (sale del CI solo en `main`, sabor `prod`, `arm64-v8a`).
+   - Vercel: panel de prod con Root Directory `apps/panel`, variables `VITE_*` de prod y sin *Ignored Build Step*.
+   - Probar en prod un preoperacional con foto y un control diario de punta a punta.
+   - Supabase Pro al arrancar el piloto (el plan gratis pausa tras 7 días sin uso y no hace respaldos) y respaldo nocturno al NAS.
+   - Revocar los tokens de Supabase que pasaron por el chat (del S1).
 2. **Arquitectura de almacenamiento:** decidir SharePoint frente a Storage (y el NAS para respaldos). Requiere el acceso de Nando al Microsoft 365 si se va a SharePoint.
 3. **Gama baja a pleno sol** cuando haya un celular de gama baja, incluida la plantilla de 60 ítems.
-4. Del S2: Vercel (Root Directory, variables por entorno), tokens de Supabase por revocar, plan Pro de Supabase al arrancar el piloto.
 
 ### Del producto y la deuda
 1. Rendimiento del formulario de 60 ítems en gama baja: sin medir.
