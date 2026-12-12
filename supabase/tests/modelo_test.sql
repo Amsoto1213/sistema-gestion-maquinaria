@@ -31,6 +31,9 @@ insert into public.perfiles (id, usuario, nombre, rol, licencia_numero) values
   ('00000000-0000-0000-0000-0000000000c0', 'comb', 'Encargado', 'combustible', null),
   ('00000000-0000-0000-0000-0000000000b0', 'volq', 'Baldomero Torres', 'volquetero', 'LIC-3');
 update public.equipos set lectura_base = 1000 where codigo = 'EXC-1';
+-- Las reglas base del control diario se prueban sin exigir el preoperacional; la exigencia
+-- (activa desde la migración de S3) tiene su propia prueba en la sección 10.
+update public.parametros set valor = 'false'::jsonb where clave = 'exigir_preoperacional';
 
 -- Atajos: actuar como un usuario
 create function public._como(p_usuario text) returns void language plpgsql as $$
@@ -295,6 +298,19 @@ select public._afirmar((select estado = 'enviado' and lectura_inicial = 500 and 
   'en km no hay tope de 24: 100 km en un día queda enviado');
 delete from public.reportes_diarios where equipo_id = public._eq('VOL-01');
 update public.equipos set ultima_lectura = null, ultima_lectura_en = null where codigo = 'VOL-01';
+
+-- HU-08: con exigir_preoperacional = true, un control diario sin preoperacional del día va a revisar
+-- (nunca se rechaza, regla 3).
+update public.parametros set valor = 'true'::jsonb where clave = 'exigir_preoperacional';
+insert into public.reportes_diarios (client_id, operador_id, equipo_id, fecha, lectura_final, capturado_en)
+values (gen_random_uuid(), '00000000-0000-0000-0000-000000000002', public._eq('VOL-01'),
+        current_date - 4, 500, now() - interval '4 days');
+select public._afirmar((select estado = 'a_revisar' and motivo_revision like '%sin preoperacional del día%'
+                        from public.reportes_diarios where equipo_id = public._eq('VOL-01')),
+  'con exigir_preoperacional, control diario sin preoperacional del día → a revisar');
+delete from public.reportes_diarios where equipo_id = public._eq('VOL-01');
+update public.equipos set ultima_lectura = null, ultima_lectura_en = null where codigo = 'VOL-01';
+update public.parametros set valor = 'false'::jsonb where clave = 'exigir_preoperacional';
 
 -- La app consulta su reporte de hoy por fecha: RLS le deja ver el suyo y solo el suyo.
 select public._como('op1');
