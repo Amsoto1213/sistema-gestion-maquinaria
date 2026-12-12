@@ -1,7 +1,7 @@
 # Sprint 2 · Review y cierre
 
 **Objetivo:** el reporte hecho sin señal llega solo cuando vuelve la red, aunque la app esté cerrada, y la administradora lo consulta y exporta desde un panel web.
-**Resultado:** las 4 historias (21 puntos) y el alcance que agregó la PO el 3-nov (avisos de envíos fallidos) están en `main`. El cierre se retomó el 5-dic-2026, después de una pausa desde el 13-nov. Las pruebas de HU-18 en el celular pasaron (rechazo hasta el 5.º intento el 6-dic, sesión vencida con la app cerrada el 12-dic, con el arreglo del PR #27). **Quedan abiertos** la prueba de gama baja a pleno sol (DoD), la demo y la puesta a punto de prod para el piloto. El piloto R0.1, previsto para el 13-nov, **no ha arrancado**.
+**Resultado:** las 4 historias (21 puntos) y el alcance que agregó la PO el 3-nov (avisos de envíos fallidos) están en `main`. El cierre se retomó el 5-dic-2026, después de una pausa desde el 13-nov. Las pruebas de HU-18 en el celular pasaron (rechazo hasta el 5.º intento el 6-dic, sesión vencida con la app cerrada el 12-dic, con el arreglo del PR #27). **Sprint cerrado el 12-dic-2026 por la PO.** La prueba en gama baja a pleno sol se aplaza (el celular de pruebas, Redmi Note 14, es gama media) y queda anotada como pendiente. Sigue abierta la puesta a punto de prod para el piloto. El piloto R0.1, previsto para el 13-nov, **no ha arrancado**.
 
 Documento de traspaso al Sprint 3. Leer junto con `S1-review.md` (sección 6, pendientes que siguen vigentes).
 
@@ -40,7 +40,7 @@ Pruebas en `main`: **61** comprobaciones SQL, **16** Vitest del panel, unas **88
 | Tarea de fondo con la app abierta: sin "database is locked" | ✅ |
 | Rechazo del servidor hasta el 5.º intento, notificación, aviso en el panel, "Reintentar", Salir no lo borra | ✅ 6-dic, con `doyler` (rol cambiado a volquetero en dev y devuelto): notificación, "Detenido" en el panel, Reintentar llega una sola fila. Originó #26 (reintento a los 10 y 30 s al volver la red) |
 | Sesión vencida con la app cerrada | ✅ 12-dic con el APK 0.4.2+12 (PR #27, `renovarSesionSiVencio` antes de enviar): más de 1 h en modo avión, llega sin abrir la app |
-| Gama baja y a pleno sol (DoD) | ⏳ No hecha |
+| Gama baja y a pleno sol (DoD) | ⏸ Aplazada por la PO el 12-dic: no hay celular de gama baja (el Redmi Note 14 es gama media) |
 
 Notas de las pruebas:
 - **APK de 32 bits:** en el Redmi el `armeabi-v7a` funciona, pero Android avisa "no es compatible". Se reparte siempre el `arm64-v8a`.
@@ -66,8 +66,8 @@ Notas de las pruebas:
 | `tsc` y `flutter analyze` sin errores, CI verde | Sí |
 | Pruebas unitarias y RLS por rol | Sí |
 | Migración versionada y aplicada en dev | **Sí en dev** (5-dic, 11 migraciones). Prod sin aplicar (requiere autorización de la PO) |
-| Gama baja, pleno sol y modo avión | **Parcial.** Modo avión sí; gama baja y sol no |
-| Desplegada y mostrada a la PO | **Parcial.** APK dev y prod en el CI; panel en Vercel (verificar Root Directory y que se quitó el *Ignored Build Step*). Demo de la review sin hacer |
+| Gama baja, pleno sol y modo avión | **Parcial.** Modo avión sí; gama baja y sol aplazadas (excepción aceptada por la PO) |
+| Desplegada y mostrada a la PO | **Parcial.** APK dev y prod en el CI; panel en Vercel (verificar Root Directory y que se quitó el *Ignored Build Step*). La PO probó todo en dev entre el 5 y el 12-dic; sin demo formal |
 | Sin secretos en front ni Git | Sí |
 | Changelog y contexto | Este documento; no hay CHANGELOG |
 
@@ -76,7 +76,7 @@ Notas de las pruebas:
 ### Requieren acción de Amilcar
 1. ~~Aplicar `envios_fallidos` en dev y repetir la prueba de rechazo.~~ Hecho el 5 y 6-dic.
 2. ~~Probar la sesión vencida.~~ Pasó el 12-dic con el PR #27; el PR #20 se cerró.
-2b. **Prueba de gama baja a pleno sol** (DoD) y **demo** a la PO.
+2b. **Prueba de gama baja a pleno sol** (DoD): aplazada el 12-dic hasta conseguir un celular de gama baja. Repetirla también con el preoperacional de 60 ítems (VC).
 3. **Prod para el piloto:** `db push --dry-run` y `db push` de la migración, crear la administradora con `crear_admin.ts`, instalar el APK de prod y entregar las claves de `salida/prod/`.
 4. **Vercel:** confirmar Root Directory = `apps/panel`, variables `VITE_*` por entorno y que no queda el *Ignored Build Step*.
 5. **Del S1, sin confirmar:** revocar los tokens de Supabase que pasaron por el chat; dónde viven los Excel de H&N.
