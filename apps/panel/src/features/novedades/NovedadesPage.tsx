@@ -10,6 +10,7 @@ import {
   cerrarNovedad,
   textoAntiguedad,
   textoPlazo,
+  textoReportadaPor,
   traerNovedadesAbiertas,
   type Novedad,
 } from './novedades';
@@ -73,6 +74,7 @@ function FilaNovedad({ novedad: n, ahora }: { novedad: Novedad; ahora: Date }) {
     },
   });
   const plazo = textoPlazo(n, ahora);
+  const reporto = textoReportadaPor(n);
   const vencida = !n.critico && n.vence_en !== null && new Date(n.vence_en) < ahora;
 
   return (
@@ -84,6 +86,7 @@ function FilaNovedad({ novedad: n, ahora }: { novedad: Novedad; ahora: Date }) {
             {n.critico && <span className="ml-2 text-xs font-semibold text-red-700">CRÍTICO</span>}
           </p>
           {n.descripcion && <p className="text-slate-700">{n.descripcion}</p>}
+          {reporto && <p className="text-slate-700">{reporto}</p>}
           <p className="text-xs text-slate-500">
             Abierta {horaColombia(n.abierta_en)} · hace {textoAntiguedad(n.abierta_en, ahora)}
             {n.veces_reportada > 1 && ` · reportada ${n.veces_reportada} veces`}

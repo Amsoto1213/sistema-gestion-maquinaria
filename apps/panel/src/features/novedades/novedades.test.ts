@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cierreSchema } from './cierre';
-import { agruparPorEquipo, textoAntiguedad, textoPlazo, type Novedad } from './novedades';
+import { agruparPorEquipo, textoAntiguedad, textoPlazo, textoReportadaPor, type Novedad } from './novedades';
 
 const nov = (p: Partial<Novedad> & { equipo: Novedad['equipo'] }): Novedad =>
   ({
@@ -54,5 +54,24 @@ describe('cierreSchema', () => {
   it('pide orden de trabajo y mecánico', () => {
     expect(cierreSchema.safeParse({ ordenTrabajo: ' ', mecanico: 'Juan', corregidaEn: '' }).success).toBe(false);
     expect(cierreSchema.safeParse({ ordenTrabajo: 'OT-12', mecanico: 'Juan', corregidaEn: '' }).success).toBe(true);
+  });
+});
+
+describe('textoReportadaPor', () => {
+  const de = (nombre: string) => ({ operador: { nombre } });
+
+  it('quien la abrió', () => {
+    expect(textoReportadaPor({ apertura: de('Fredy Pérez'), ultimo: null })).toBe('Reportó Fredy Pérez');
+    expect(textoReportadaPor({ apertura: de('Fredy Pérez'), ultimo: de('Fredy Pérez') })).toBe('Reportó Fredy Pérez');
+  });
+
+  it('si otro la volvió a reportar, también el último', () => {
+    expect(textoReportadaPor({ apertura: de('Fredy Pérez'), ultimo: de('Wilson Díaz') })).toBe(
+      'Reportó Fredy Pérez · último reporte: Wilson Díaz',
+    );
+  });
+
+  it('sin datos del operador (RLS o dato viejo) no muestra nada', () => {
+    expect(textoReportadaPor({ apertura: null, ultimo: null } as unknown as Parameters<typeof textoReportadaPor>[0])).toBe('');
   });
 });
