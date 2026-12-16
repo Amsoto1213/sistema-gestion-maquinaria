@@ -14,6 +14,8 @@ export type FilaMaestro = {
   serie: string;
   operador: string;
   notas: string;
+  /** Columna UBICACIÓN de la codificación de H&N: la obra donde está la máquina. */
+  ubicacion?: string;
 };
 
 export type Nivel = 'bloqueante' | 'aviso' | 'info';
@@ -77,6 +79,26 @@ export function tipoDeEquipo(texto: string, linea = ''): string | null {
 }
 
 /** "EXC-1" → "EXC-01", "cp-2" → "CP-02": H&N escribe el número con dos dígitos. */
+// Cómo escribe la codificación algunas obras → nombre de la obra en el sistema.
+const OBRAS_ESCRITAS: Record<string, string> = {
+  SANJACINTO: 'San Jacinto',
+  'CARTAGENA-VILLA ROSA 20 DE JULIO': 'Cartagena - Villa Rosa 20 de Julio',
+};
+const MINUSCULAS = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'el']);
+
+/** 'MAHATES' → 'Mahates'; 'SANJACINTO' y 'SAN JACINTO' → 'San Jacinto'. Vacío si no hay ubicación. */
+export function nombreObra(ubicacion: string | undefined): string {
+  const t = (ubicacion ?? '').replace(/\s+/g, ' ').trim();
+  if (!t) return '';
+  const fijo = OBRAS_ESCRITAS[t.toUpperCase()];
+  if (fijo) return fijo;
+  return t
+    .toLowerCase()
+    .split(' ')
+    .map((p, i) => (i > 0 && MINUSCULAS.has(p) ? p : p.charAt(0).toUpperCase() + p.slice(1)))
+    .join(' ');
+}
+
 export function normalizarCodigo(codigo: string): string {
   const c = codigo.trim().toUpperCase().replace(/\s+/g, '');
   const m = /^([A-Z]{2,4})-?(\d{1,3})$/.exec(c);

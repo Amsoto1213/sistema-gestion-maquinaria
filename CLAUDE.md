@@ -6,6 +6,7 @@ Operadores, conductores de volqueta y el encargado de combustible reportan desde
 - Modelo de datos y reglas del servidor: `docs/modelo-datos.md`
 - Alcance del sprint en curso: `docs/sprints/S<n>.md` ← leer primero
 - Reglas de interfaz para toda pantalla nueva (botones fijos, filtros automáticos): `docs/guia-ui.md`
+- Montar desde cero un proyecto de Supabase (el de H&N): `docs/montar-supabase-hyn.md` y `supabase/scripts/montar_proyecto.sh`
 
 ## Estructura
 
@@ -16,8 +17,8 @@ supabase/
   migrations/   esquema versionado (fuente de verdad)
   seed.sql      datos solo para desarrollo local
   tests/        pruebas SQL de reglas y RLS
-  functions/    Edge Functions (subir-adjunto, adjunto-url, crear-usuario)
-  scripts/      generadores (plantillas desde el Excel FT-SST-001)
+  functions/    Edge Functions (subir-adjunto, adjunto-url)
+  scripts/      generadores, importador de la codificación, crear_admin, montar_proyecto.sh
 docs/
 ```
 
