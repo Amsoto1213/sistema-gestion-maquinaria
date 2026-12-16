@@ -12,6 +12,9 @@ export const MAX_INTENTOS = 5;
 const TIPOS: Record<string, string> = {
   reporte_diario: 'Control diario',
   preoperacional: 'Preoperacional',
+  viaje_material: 'Viaje de volqueta',
+  tanqueo: 'Tanqueo',
+  solicitud_combustible: 'Pedido de combustible',
 };
 
 export async function traerAvisos(): Promise<AvisoEnvio[]> {
@@ -32,7 +35,7 @@ export function textoEstadoAviso(intentos: number | null, detenido: boolean | nu
   return `Reintentando (${intentos ?? 0} de ${MAX_INTENTOS})`;
 }
 
-/** Lo que la persona llenó, en una línea. Hoy solo el control diario tiene app. */
+/** Lo que la persona llenó, en una línea. */
 export function resumenDatos(tipo: string | null, datos: unknown): string {
   if (!datos || typeof datos !== 'object' || Array.isArray(datos)) return '';
   const d = datos as Record<string, unknown>;
@@ -42,6 +45,15 @@ export function resumenDatos(tipo: string | null, datos: unknown): string {
     const concepto = typeof d.concepto_celular === 'string' ? (conceptos[d.concepto_celular] ?? d.concepto_celular) : '';
     return [concepto, malos > 0 ? `${malos} ${malos === 1 ? 'ítem' : 'ítems'} en M` : ''].filter(Boolean).join(' · ');
   }
+  if (tipo === 'viaje_material') {
+    return [typeof d.m3 === 'number' ? `${d.m3.toLocaleString('es-CO')} m³` : '', typeof d.receptor_nombre === 'string' ? `recibió ${d.receptor_nombre}` : '']
+      .filter(Boolean)
+      .join(' · ');
+  }
+  if (tipo === 'tanqueo') {
+    return typeof d.galones === 'number' ? `${d.galones.toLocaleString('es-CO')} gal ${d.combustible === 'gasolina' ? 'gasolina' : 'ACPM'}` : '';
+  }
+  if (tipo === 'solicitud_combustible') return typeof d.nota === 'string' ? `“${d.nota}”` : '';
   if (tipo !== 'reporte_diario') return '';
   const partes: string[] = [];
   if (typeof d.lectura_final === 'number') partes.push(`Final ${d.lectura_final.toLocaleString('es-CO')}`);

@@ -1,0 +1,97 @@
+import 'dart:convert';
+
+import 'package:campo/core/adjuntos/adjuntos_repository.dart';
+import 'package:campo/core/adjuntos/captura.dart';
+import 'package:campo/core/cola/cola_salida_repository.dart';
+import 'package:campo/core/db/app_database.dart';
+import 'package:campo/core/providers.dart';
+import 'package:campo/features/tanqueos/datos_combustible.dart';
+import 'package:campo/features/tanqueos/tanqueo_form_page.dart';
+import 'package:campo/features/tanqueos/tanqueo_providers.dart';
+import 'package:campo/features/tanqueos/tanqueo_repository.dart';
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class _CapturaFalsa extends CapturaAdjuntos {
+  @override
+  Future<String?> foto() async => '/falsa/foto.jpg';
+  @override
+  Future<String?> firma(BuildContext context, {required String titulo}) async => '/falsa/firma.png';
+  @override
+  Future<void> descartar(String? ruta) async {}
+}
+
+const mayor = EquipoTanqueo(
+  id: 'e1', codigo: 'EXC-1', tipo: 'EXCAVADORA', esMenor: false, placa: null, unidad: 'h',
+  ultimaLectura: 1000, operadorId: 'op-1', operadorNombre: 'Fredy', obraId: 'o1');
+const rana = EquipoTanqueo(
+  id: 'e3', codigo: 'RAN-01', tipo: 'RANA', esMenor: true, placa: null, unidad: 'ninguna',
+  ultimaLectura: null, operadorId: null, operadorNombre: null, obraId: null);
+
+void main() {
+  late AppDatabase db;
+  late ColaSalidaRepository cola;
+
+  setUp(() {
+    db = AppDatabase(NativeDatabase.memory());
+    cola = ColaSalidaRepository(db);
+  });
+  tearDown(() => db.close());
+
+  Future<void> abrir(WidgetTester tester, EquipoTanqueo e) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        tanqueoRepositoryProvider.overrideWithValue(TanqueoRepository(
+            cola: cola, vaciarCola: () async => throw Exception('sin señal'), adjuntos: AdjuntosRepository(db))),
+        capturaAdjuntosProvider.overrideWithValue(_CapturaFalsa()),
+      ],
+      child: MaterialApp(home: TanqueoFormPage(equipo: e, despachadoPor: 'comb-1')),
+    ));
+  }
+
+  String error(WidgetTester tester) => tester.widget<Text>(find.byKey(const Key('error'))).data ?? '';
+
+  testWidgets('equipo mayor: exige horómetro y galones; prellena el operador', (tester) async {
+    await abrir(tester, mayor);
+    expect(find.text('Fredy'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('guardar')));
+    await tester.pump();
+    expect(error(tester), 'Escriba el horómetro actual.');
+    await tester.enterText(find.byKey(const Key('lectura')), '1008,5');
+    await tester.tap(find.byKey(const Key('guardar')));
+    await tester.pump();
+    expect(error(tester), 'Escriba los galones.');
+    await tester.enterText(find.byKey(const Key('galones')), '35,5');
+    await tester.tap(find.byKey(const Key('guardar')));
+    await tester.pump();
+    expect(error(tester), 'Falta la firma de quien recibe.');
+    await tester.tap(find.byKey(const Key('firmar')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('guardar')));
+    await tester.pumpAndSettle();
+    final p = jsonDecode((await cola.pendientes()).single.payload) as Map<String, dynamic>;
+    expect(p['lectura'], 1008.5);
+    expect(p['galones'], 35.5);
+    expect(p['entregado_a_id'], 'op-1');
+  });
+
+  testWidgets('equipo menor sin horómetro: no pide lectura', (tester) async {
+    await abrir(tester, rana);
+    expect(find.byKey(const Key('lectura')), findsNothing);
+    await tester.enterText(find.byKey(const Key('galones')), '2');
+    await tester.enterText(find.byKey(const Key('recibe')), 'Almacén');
+    await tester.tap(find.byKey(const Key('sin-firma')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('guardar')));
+    await tester.pumpAndSettle();
+    final p = jsonDecode((await cola.pendientes()).single.payload) as Map<String, dynamic>;
+    expect(p['lectura'], isNull);
+    expect(p['equipo_id'], 'e3');
+    expect(p['entregado_a_nombre'], contains('Almacén'));
+  });
+}

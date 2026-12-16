@@ -10,6 +10,7 @@ import '../login/login_page.dart';
 import 'destino.dart';
 import '../control_diario/control_diario_page.dart';
 import 'pantalla_simple.dart';
+import '../tanqueos/inicio_combustible_page.dart';
 import '../viajes/inicio_conductor_page.dart';
 
 /// Decide, al abrir la app, si manda a Login o a la pantalla del rol.
@@ -61,6 +62,8 @@ class _AppRouterGateState extends ConsumerState<AppRouterGate> {
             return const ControlDiarioPage();
           case Destino.conductor:
             return const InicioConductorPage();
+          case Destino.combustible:
+            return const InicioCombustiblePage();
           case Destino.panelAdmin:
             return const PantallaSimple(
               titulo: 'Panel web',
