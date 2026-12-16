@@ -5,7 +5,10 @@
 //   node --experimental-strip-types importar_maestro.ts \
 //     --xlsx ../../Formato_Preoperacional.xlsx --obra "Obra Prueba" [--dry-run]
 //   Con la codificación de H&N (25 equipos, dic-2026):
-//     --xlsx "MTO-CODIFICACION DE QUIPOS Y VEHICULOS.xlsx" --hoja "COD EQUIPOS -VEHICULOS " --obra ...
+//     --xlsx "MTO-CODIFICACION DE QUIPOS Y VEHICULOS.xlsx" --hoja "COD EQUIPOS -VEHICULOS "
+//   Cada máquina queda en la obra de su columna UBICACIÓN (la crea si no existe).
+//   --obra solo se usa para las filas sin ubicación (o en hojas sin esa columna).
+//   Una máquina que ya está ubicada no se mueve: eso se hace desde el panel.
 //
 // La service role key solo vive en el entorno de esta ejecución (CLAUDE.md:
 // nunca en apps/ ni en Git). Se puede correr varias veces: no duplica nada
@@ -16,6 +19,8 @@ import { createClient } from '@supabase/supabase-js';
 import ExcelJS from 'exceljs';
 import {
   generarClave,
+  nombreObra,
+  normalizarCodigo,
   planificar,
   reporteInconsistencias,
   sinTildes,
@@ -42,7 +47,7 @@ function exigir(valor: string | undefined, nombre: string): string {
 }
 
 const rutaXlsx = exigir(values.xlsx, '--xlsx');
-const nombreObra = exigir(values.obra, '--obra');
+const obraPorDefecto = values.obra?.trim() ?? '';
 const dryRun = values['dry-run'] === true;
 
 function celda(v: ExcelJS.CellValue): string {
@@ -89,6 +94,7 @@ async function leerMaestro(ruta: string, hoja: string): Promise<FilaMaestro[]> {
       serie: col('NO. SERIE / VIN', 'NO. SERIE'),
       operador: col('OPERADOR ASIGNADO', 'OPERADOR'),
       notas: col('NOTAS DE DEPURACION DE DATOS'),
+      ubicacion: col('UBICACION', 'UBICACACION'),
     });
   });
   if (!encabezado) throw new Error('No encontré la fila de encabezados (CÓDIGO INTERNO)');
@@ -97,12 +103,28 @@ async function leerMaestro(ruta: string, hoja: string): Promise<FilaMaestro[]> {
 
 const filas = await leerMaestro(rutaXlsx, values.hoja!);
 const plan = planificar(filas);
+
+// Obra de cada máquina: la de la hoja o, si no tiene, la de --obra.
+const obraDeEquipo = new Map<string, string>();
+for (const f of filas) {
+  const codigo = normalizarCodigo(f.codigo);
+  const obra = nombreObra(f.ubicacion) || obraPorDefecto;
+  if (codigo && obra) obraDeEquipo.set(codigo, obra);
+}
+const sinObra = plan.equipos.filter((e) => !obraDeEquipo.has(e.codigo)).map((e) => e.codigo);
+if (sinObra.length > 0 && !obraPorDefecto) {
+  console.error(`Sin obra: ${sinObra.join(', ')}. La hoja no trae UBICACIÓN para ellas; agregue --obra.`);
+  process.exit(1);
+}
+const obrasUsadas = [...new Set(obraDeEquipo.values())].sort();
+const textoObras = obrasUsadas.join(', ');
 const hoy = new Date().toISOString().slice(0, 10);
 
+console.log(`Obras: ${textoObras}`);
 console.log(`Equipos: ${plan.equipos.length} · Operadores: ${plan.operadores.length} · Avisos: ${plan.avisos.length}`);
 const salidaDir = values.salida!;
 mkdirSync(salidaDir, { recursive: true });
-writeFileSync(`${salidaDir}/inconsistencias.md`, reporteInconsistencias(plan, nombreObra, hoy));
+writeFileSync(`${salidaDir}/inconsistencias.md`, reporteInconsistencias(plan, textoObras, hoy));
 console.log(`Reporte: ${salidaDir}/inconsistencias.md`);
 
 if (dryRun) {
@@ -119,13 +141,14 @@ function ok<T>(r: { data: T; error: { message: string } | null }, paso: string):
   return r.data;
 }
 
-// 1. Obra
-let obraId: string;
-const obraExistente = ok(await db.from('obras').select('id').eq('nombre', nombreObra).maybeSingle(), 'obra');
-if (obraExistente) {
-  obraId = obraExistente.id;
-} else {
-  obraId = ok(await db.from('obras').insert({ nombre: nombreObra }).select('id').single(), 'crear obra').id;
+// 1. Obras (por nombre; las que faltan se crean)
+const obraId = new Map<string, string>();
+for (const nombre of obrasUsadas) {
+  const existente = ok(await db.from('obras').select('id').eq('nombre', nombre).maybeSingle(), `obra ${nombre}`);
+  obraId.set(
+    nombre,
+    existente?.id ?? ok(await db.from('obras').insert({ nombre }).select('id').single(), `crear obra ${nombre}`).id,
+  );
 }
 
 // 2. Equipos (por código). unidad la pone el trigger desde el tipo.
@@ -133,6 +156,19 @@ const payloadEquipos = plan.equipos.map(({ operador: _op, ...e }) => e);
 ok(await db.from('equipos').upsert(payloadEquipos, { onConflict: 'codigo' }), 'equipos');
 const equipos = ok(await db.from('equipos').select('id, codigo').in('codigo', plan.equipos.map((e) => e.codigo)), 'leer equipos');
 const equipoId = new Map(equipos.map((e) => [e.codigo, e.id]));
+
+// 2b. Ubicación: la máquina sin obra vigente queda en la de la hoja. La que ya
+// está en una obra no se mueve (eso lo hace la administradora con ubicar_equipo).
+const ubicadas = new Set(
+  ok(await db.from('ubicaciones_equipo').select('equipo_id').is('hasta', null), 'leer ubicaciones').map((u) => u.equipo_id),
+);
+let ubicadasNuevas = 0;
+for (const [codigo, id] of equipoId) {
+  const obra = obraDeEquipo.get(codigo);
+  if (!obra || ubicadas.has(id)) continue;
+  ok(await db.from('ubicaciones_equipo').insert({ equipo_id: id, obra_id: obraId.get(obra)! }), `ubicar ${codigo}`);
+  ubicadasNuevas++;
+}
 
 // 3. Usuarios de Auth + perfiles + asignaciones
 const existentes = new Map<string, string>();
@@ -162,17 +198,22 @@ for (const op of plan.operadores) {
   if (!eqId) continue;
   const vigente = ok(await db.from('asignaciones').select('equipo_id, obra_id').eq('perfil_id', id).is('hasta', null).maybeSingle(), `asignación de ${op.usuario}`);
   if (vigente) {
-    if (vigente.equipo_id !== eqId || vigente.obra_id !== obraId) {
+    if (vigente.equipo_id !== eqId) {
       console.warn(`  ! ${op.usuario} ya tiene otra asignación vigente: no se toca (usar asignar() desde el panel).`);
     }
     yaAsignados++;
     continue;
   }
-  ok(await db.from('asignaciones').insert({ perfil_id: id, equipo_id: eqId, obra_id: obraId }), `asignar ${op.usuario}`);
+  // La obra la pone el trigger t05 desde la ubicación de la máquina.
+  const obra = obraDeEquipo.get(op.equipo);
+  ok(
+    await db.from('asignaciones').insert({ perfil_id: id, equipo_id: eqId, obra_id: obra ? obraId.get(obra)! : null }),
+    `asignar ${op.usuario}`,
+  );
   asignados++;
 }
 
-console.log(`Obra: ${nombreObra} (${obraId})`);
+console.log(`Obras: ${textoObras} · máquinas ubicadas ahora: ${ubicadasNuevas}`);
 console.log(`Asignaciones nuevas: ${asignados} · ya existentes: ${yaAsignados}`);
 if (credenciales.length > 1) {
   // Un archivo por corrida: repetir el importador nunca pisa claves ya entregadas.

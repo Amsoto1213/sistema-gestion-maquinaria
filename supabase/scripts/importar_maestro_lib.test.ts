@@ -4,6 +4,7 @@ import {
   generarClave,
   normalizarCodigo,
   normalizarMarca,
+  nombreObra,
   planificar,
   tipoDeEquipo,
   usuarioBase,
@@ -118,4 +119,14 @@ test('codificación de H&N: manda la tarjeta o la póliza cuando la hoja trae el
   assert.equal(por['VOL-03'].serie, '1FVHG3DV7RHVD7646');
   assert.ok(!plan.avisos.some((a) => /Serie duplicada/.test(a.mensaje)));
   assert.ok(plan.avisos.some((a) => a.codigo === 'VOL-02' && /póliza de QJZ862/.test(a.mensaje)));
+});
+
+test('nombreObra: la ubicación de la codificación como nombre de obra', () => {
+  assert.equal(nombreObra('MAHATES'), 'Mahates');
+  assert.equal(nombreObra('SANJACINTO'), 'San Jacinto');
+  assert.equal(nombreObra(' SAN  JACINTO '), 'San Jacinto');
+  assert.equal(nombreObra('SANTO TOMAS'), 'Santo Tomas');
+  assert.equal(nombreObra('CARTAGENA-VILLA ROSA 20 DE JULIO'), 'Cartagena - Villa Rosa 20 de Julio');
+  assert.equal(nombreObra(''), '');
+  assert.equal(nombreObra(undefined), '');
 });
