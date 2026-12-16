@@ -79,33 +79,46 @@ void main() {
     });
     tearDown(() => db.close());
 
-    NuevoTanqueo t(EquipoTanqueo e, {String recibe = 'Fredy', String? firma = '/f.png', double galones = 35.55}) =>
+    NuevoTanqueo t(EquipoTanqueo e, {String recibe = 'Fredy', String? firma = '/f.png', double galones = 55.1474, int? valor = 560000, double? precio}) =>
         NuevoTanqueo(
           equipo: e,
           lectura: 1008.5,
           combustible: Combustible.acpm,
           galones: galones,
-          valorCop: 560000,
+          valorCop: valor,
+          precioGalon: precio,
+          recibo: ' 140 ',
           entregadoA: recibe,
           firma: firma,
           fotos: const ['/1.jpg', '/2.jpg', '/3.jpg', '/4.jpg', '/5.jpg'],
         );
 
-    test('al operador asignado va su id; galones a un decimal; solo columnas reales', () async {
+    test('al operador asignado va su id; galones a tres decimales; solo columnas reales', () async {
       await crear().enviar(despachadoPor: 'comb-1', t: t(equipos[0], recibe: ' fredy '));
       final (tabla, p) = enviados.single;
       expect(tabla, 'tanqueos');
       expect(p.keys.toSet(), {
         'client_id', 'despachado_por', 'equipo_id', 'obra_id', 'fecha', 'capturado_en', 'lectura',
-        'combustible', 'galones', 'valor_cop', 'entregado_a_id', 'entregado_a_nombre',
+        'combustible', 'galones', 'precio_galon', 'valor_cop', 'recibo', 'entregado_a_id', 'entregado_a_nombre',
       });
       expect(p['entregado_a_id'], 'op-1');
       expect(p['entregado_a_nombre'], isNull);
-      expect(p['galones'], 35.6);
+      expect(p['galones'], 55.147);
+      expect(p['recibo'], '140');
       expect(p['combustible'], 'ACPM');
       final adj = await db.select(db.adjuntosPendientes).get();
       expect(adj.where((a) => a.categoria == 'foto'), hasLength(4));
       expect(adj.where((a) => a.categoria == 'firma'), hasLength(1));
+    });
+
+    test('sin valor escrito: galones × precio; el precio queda para el siguiente', () async {
+      final repo = crear();
+      expect(await repo.ultimoPrecio(), isNull);
+      await repo.enviar(despachadoPor: 'comb-1', t: t(equipos[0], galones: 55.147, valor: null, precio: 10880));
+      final p = enviados.single.$2;
+      expect(p['precio_galon'], 10880);
+      expect(p['valor_cop'], 599999);
+      expect(await repo.ultimoPrecio(), 10880);
     });
 
     test('otra persona recibe: va su nombre; sin firma queda anotado', () async {
@@ -141,6 +154,10 @@ void main() {
     expect(haceCuanto(a.subtract(const Duration(hours: 3)), a), '3 h');
     expect(haceCuanto(a.subtract(const Duration(days: 2)), a), '2 días');
     expect(formatoGalones(35.6), '35,6');
+    expect(formatoGalones(55.147), '55,147');
+    expect(formatoGalones(55.150), '55,15');
+    expect(formatoPesos(600000), '600.000');
+    expect(formatoPesos(950), '950');
     expect(formatoGalones(20), '20');
   });
 }

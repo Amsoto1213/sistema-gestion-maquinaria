@@ -527,14 +527,14 @@ isOneToOne: false
                   ]
                 },"tanqueos": {
                   Row: {
-                    "capturado_en": string,"client_id": string,"combustible": Database["public"]['Enums']["tipo_combustible"],"despachado_por": string,"entregado_a_id": string | null,"entregado_a_nombre": string | null,"equipo_id": string,"estado": Database["public"]['Enums']["estado_reporte"],"fecha": string,"galones": number,"id": string,"lectura": number | null,"motivo_revision": string | null,"obra_id": string | null,"recibido_en": string,"valor_cop": number | null
+                    "capturado_en": string,"client_id": string,"combustible": Database["public"]['Enums']["tipo_combustible"],"despachado_por": string,"entregado_a_id": string | null,"entregado_a_nombre": string | null,"equipo_id": string,"estado": Database["public"]['Enums']["estado_reporte"],"fecha": string,"galones": number,"id": string,"lectura": number | null,"motivo_revision": string | null,"obra_id": string | null,"precio_galon": number | null,"recibido_en": string,"recibo": string | null,"valor_cop": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "capturado_en": string,"client_id": string,"combustible": Database["public"]['Enums']["tipo_combustible"],"despachado_por": string,"entregado_a_id"?: string | null,"entregado_a_nombre"?: string | null,"equipo_id": string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha": string,"galones": number,"id"?: string,"lectura"?: number | null,"motivo_revision"?: string | null,"obra_id"?: string | null,"recibido_en"?: string,"valor_cop"?: number | null
+                    "capturado_en": string,"client_id": string,"combustible": Database["public"]['Enums']["tipo_combustible"],"despachado_por": string,"entregado_a_id"?: string | null,"entregado_a_nombre"?: string | null,"equipo_id": string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha": string,"galones": number,"id"?: string,"lectura"?: number | null,"motivo_revision"?: string | null,"obra_id"?: string | null,"precio_galon"?: number | null,"recibido_en"?: string,"recibo"?: string | null,"valor_cop"?: number | null
                   }
                   Update: {
-                    "capturado_en"?: string,"client_id"?: string,"combustible"?: Database["public"]['Enums']["tipo_combustible"],"despachado_por"?: string,"entregado_a_id"?: string | null,"entregado_a_nombre"?: string | null,"equipo_id"?: string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha"?: string,"galones"?: number,"id"?: string,"lectura"?: number | null,"motivo_revision"?: string | null,"obra_id"?: string | null,"recibido_en"?: string,"valor_cop"?: number | null
+                    "capturado_en"?: string,"client_id"?: string,"combustible"?: Database["public"]['Enums']["tipo_combustible"],"despachado_por"?: string,"entregado_a_id"?: string | null,"entregado_a_nombre"?: string | null,"equipo_id"?: string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha"?: string,"galones"?: number,"id"?: string,"lectura"?: number | null,"motivo_revision"?: string | null,"obra_id"?: string | null,"precio_galon"?: number | null,"recibido_en"?: string,"recibo"?: string | null,"valor_cop"?: number | null
                   }
                   Relationships: [
                     {

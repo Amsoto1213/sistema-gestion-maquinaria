@@ -25,6 +25,8 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
   final _lectura = TextEditingController();
   final _galones = TextEditingController();
   final _valor = TextEditingController();
+  final _precio = TextEditingController();
+  final _recibo = TextEditingController();
   late final TextEditingController _recibe;
   Combustible _combustible = Combustible.acpm;
   String? _firma;
@@ -39,14 +41,26 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
   void initState() {
     super.initState();
     _recibe = TextEditingController(text: _e.operadorNombre ?? '');
+    ref.read(tanqueoRepositoryProvider).ultimoPrecio().then((p) {
+      if (!mounted || p == null || _precio.text.isNotEmpty) return;
+      setState(() => _precio.text = formatoGalones(p));
+    });
   }
 
   @override
   void dispose() {
-    for (final c in [_lectura, _galones, _valor, _recibe]) {
+    for (final c in [_lectura, _galones, _valor, _precio, _recibo, _recibe]) {
       c.dispose();
     }
     super.dispose();
+  }
+
+  /// Galones × precio, para mostrarlo y guardarlo si no escribe el valor.
+  int? get _valorSugerido {
+    final g = leerNumero(_galones.text);
+    final p = leerNumero(_precio.text);
+    if (g == null || g <= 0 || p == null || p <= 0 || _valor.text.trim().isNotEmpty) return null;
+    return valorCalculado(g, p);
   }
 
   String get _etiquetaLectura => _e.unidad == 'km' ? 'Kilometraje actual' : 'Horómetro actual';
@@ -59,6 +73,8 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
     final g = leerNumero(_galones.text);
     if (g == null || g <= 0) return 'Escriba los galones.';
     if (g > 500) return 'Revise los galones: $g es mucho.';
+    final precio = leerNumero(_precio.text);
+    if (_precio.text.trim().isNotEmpty && (precio == null || precio <= 0)) return 'Revise el precio del galón.';
     if (_valor.text.trim().isNotEmpty && int.tryParse(_valor.text.replaceAll(RegExp(r'[.\s$]'), '')) == null) {
       return 'Revise el valor: solo números.';
     }
@@ -86,6 +102,8 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
             combustible: _combustible,
             galones: leerNumero(_galones.text)!,
             valorCop: valor.isEmpty ? null : int.parse(valor),
+            precioGalon: leerNumero(_precio.text),
+            recibo: _recibo.text,
             entregadoA: _recibe.text,
             firma: _sinFirma ? null : _firma,
             fotos: List.of(_fotos),
@@ -151,7 +169,17 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
           const SizedBox(height: 16),
           _campo(_galones, 'Galones', key: 'galones', numero: true, grande: true),
           const SizedBox(height: 12),
+          _campo(_precio, 'Precio del galón (opcional)', key: 'precio', numero: true),
+          const SizedBox(height: 12),
           _campo(_valor, 'Valor en pesos (opcional)', key: 'valor', numero: true),
+          if (_valorSugerido != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text('Valor: \$${formatoPesos(_valorSugerido!)} (galones × precio)',
+                  key: const Key('valor-sugerido'), style: const TextStyle(color: Colors.black54)),
+            ),
+          const SizedBox(height: 12),
+          _campo(_recibo, 'Recibo N.º (opcional)', key: 'recibo', numero: true),
           const SizedBox(height: 20),
           _campo(_recibe, 'Entregado a', key: 'recibe'),
           const SizedBox(height: 8),

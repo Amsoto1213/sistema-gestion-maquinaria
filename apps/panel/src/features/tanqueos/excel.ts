@@ -4,6 +4,7 @@ import { textoReceptor, type TanqueoFila } from './consulta';
 
 export const COLUMNAS_EXCEL_TANQUEOS = [
   { titulo: 'Fecha', ancho: 11 },
+  { titulo: 'Recibo', ancho: 9 },
   { titulo: 'Obra', ancho: 20 },
   { titulo: 'Equipo', ancho: 10 },
   { titulo: 'Tipo de equipo', ancho: 22 },
@@ -12,6 +13,7 @@ export const COLUMNAS_EXCEL_TANQUEOS = [
   { titulo: 'Unidad', ancho: 7 },
   { titulo: 'Combustible', ancho: 11 },
   { titulo: 'Galones', ancho: 9 },
+  { titulo: 'Precio galón', ancho: 11 },
   { titulo: 'Valor (COP)', ancho: 12 },
   { titulo: 'Despachó', ancho: 22 },
   { titulo: 'Recibió', ancho: 22 },
@@ -23,6 +25,7 @@ export const COLUMNAS_EXCEL_TANQUEOS = [
 export function filasTanqueosParaExcel(tanqueos: TanqueoFila[]): Celda[][] {
   return tanqueos.map((t) => [
     fechaCorta(t.fecha),
+    t.recibo ?? '',
     t.obra?.nombre ?? '',
     t.equipo?.codigo ?? '',
     t.equipo?.tipo ?? '',
@@ -31,6 +34,7 @@ export function filasTanqueosParaExcel(tanqueos: TanqueoFila[]): Celda[][] {
     t.equipo?.unidad ?? '',
     t.combustible === 'gasolina' ? 'Gasolina' : 'ACPM',
     Number(t.galones),
+    t.precio_galon === null ? null : Number(t.precio_galon),
     t.valor_cop === null ? null : Number(t.valor_cop),
     t.despachador?.nombre ?? '',
     textoReceptor(t),

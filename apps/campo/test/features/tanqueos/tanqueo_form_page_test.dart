@@ -94,4 +94,23 @@ void main() {
     expect(p['equipo_id'], 'e3');
     expect(p['entregado_a_nombre'], contains('Almacén'));
   });
+
+  testWidgets('precio del galón: muestra el valor y lo guarda con el recibo', (tester) async {
+    await abrir(tester, mayor);
+    await tester.enterText(find.byKey(const Key('lectura')), '9515');
+    await tester.enterText(find.byKey(const Key('galones')), '55,147');
+    await tester.enterText(find.byKey(const Key('precio')), '10880');
+    await tester.pump();
+    expect(find.text('Valor: \$599.999 (galones × precio)'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('recibo')), '140');
+    await tester.tap(find.byKey(const Key('firmar')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('guardar')));
+    await tester.pumpAndSettle();
+    final p = jsonDecode((await cola.pendientes()).single.payload) as Map<String, dynamic>;
+    expect(p['galones'], 55.147);
+    expect(p['precio_galon'], 10880);
+    expect(p['valor_cop'], 599999);
+    expect(p['recibo'], '140');
+  });
 }

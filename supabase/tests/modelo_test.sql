@@ -432,5 +432,22 @@ exception when insufficient_privilege then raise notice 'ok  sin sesión no se l
 end $$;
 reset role;
 
+-- 13. Combustible como lo despacha H&N: tres decimales, precio y recibo ----------------------
+select public._como('comb');
+set local role authenticated;
+insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones,
+                             precio_galon, valor_cop, recibo, capturado_en)
+values ('00000000-0000-0000-0000-0000000000d3', auth.uid(), public._eq('VOL-01'), current_date, 9515,
+        'ACPM', 55.147, 10880, 600000, '140', now());
+reset role;
+select public._afirmar((select galones = 55.147 and precio_galon = 10880 and recibo = '140'
+                          from public.tanqueos where client_id = '00000000-0000-0000-0000-0000000000d3'),
+  'el tanqueo guarda galones con tres decimales, precio del galón y recibo');
+select public._como('admin');
+select public.corregir_reporte('tanqueos', (select id from public.tanqueos where client_id = '00000000-0000-0000-0000-0000000000d3'),
+                               '{"recibo": "141", "precio_galon": 10840}'::jsonb, 'Recibo mal copiado');
+select public._afirmar((select recibo = '141' from public.tanqueos where client_id = '00000000-0000-0000-0000-0000000000d3'),
+  'la administradora corrige recibo y precio con motivo');
+
 \echo 'TODAS LAS PRUEBAS PASARON'
 rollback;

@@ -62,7 +62,7 @@ Los archivos van al bucket privado `evidencias` de Supabase Storage (migración 
 | | `novedades` | Cada ítem en M. Una abierta por equipo e ítem (se reutiliza cada día). Se cierra con orden de trabajo |
 | | `alertas` | Bandeja del panel (Realtime): `no_apto`, `restringido`, `novedad_vencida` |
 | Campo | `reportes_diarios` | Control diario: solo lectura final; la inicial la pone el servidor |
-| | `tanqueos`, `solicitudes_combustible` | Un tanqueo cierra las solicitudes pendientes del equipo |
+| | `tanqueos`, `solicitudes_combustible` | Un tanqueo cierra las solicitudes pendientes del equipo. Galones con tres decimales (H&N despacha por pesos), precio del galón y número de recibo en papel (dic-2026) |
 | | `viajes_material` | Un registro por viaje (ADR-04) |
 | | `adjuntos` | Ruta del archivo en Storage (`ruta_storage`); nunca URLs de descarga |
 | | `envios_fallidos` | Aviso que manda el celular cuando el servidor **rechaza** un reporte (que entonces no existe en su tabla): tipo, error, intento N de 5, `detenido` y copia de lo que se llenó (`datos`). Una fila por `client_id` del reporte; cada rechazo la actualiza. Persona, equipo y obra los fija el servidor. La vista `envios_sin_resolver` muestra solo los que aún no llegaron a su tabla (se resuelven solos). S2, 3-nov-2026 |
