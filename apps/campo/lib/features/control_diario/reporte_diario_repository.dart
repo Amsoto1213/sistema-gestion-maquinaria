@@ -90,6 +90,8 @@ class ReporteDiarioRepository {
     required Set<NovedadDiaria> novedades,
     required String novedadOtro,
     required String observaciones,
+    int? actividadId,
+    String actividadOtra = '',
   }) async {
     final instante = _ahora();
     final clientId = _uuid.v4();
@@ -107,6 +109,8 @@ class ReporteDiarioRepository {
       'novedades': novedades.map((n) => n.valor).toList()..sort(),
       'novedad_otro': otro.isEmpty ? null : otro,
       'observaciones': obs.isEmpty ? null : obs,
+      'actividad_id': actividadId,
+      'actividad_otra': actividadOtra.trim().isEmpty ? null : actividadOtra.trim(),
     };
     await cola.encolar(
       clientId: clientId,

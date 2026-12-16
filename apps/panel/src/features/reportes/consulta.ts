@@ -11,9 +11,10 @@ export const MAX_EXPORTAR = 10_000;
 const COLUMNAS = `
   id, fecha, lectura_inicial, lectura_final, trabajado, hubo_standby,
   novedades, novedad_otro, observaciones, estado, motivo_revision,
-  firmado_en, capturado_en, recibido_en,
-  equipo:equipos(codigo, tipo, marca, linea, unidad),
-  obra:obras(nombre),
+  firmado_en, capturado_en, recibido_en, actividad_otra,
+  actividad:actividades(nombre),
+  equipo:equipos(codigo, tipo, marca, linea, unidad, tarifa:tarifas_equipo(tarifa_hora)),
+  obra:obras(nombre, responsable),
   operador:perfiles!reportes_diarios_operador_id_fkey(nombre, usuario)
 `;
 

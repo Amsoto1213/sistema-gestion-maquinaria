@@ -114,4 +114,44 @@ void main() {
       expect(validar({NovedadDiaria.varado, NovedadDiaria.mantenimiento}).esValido, isTrue);
     });
   });
+
+  group('actividad del día (MTO-PRC-003)', () {
+    ResultadoControl conActividad({
+      int? id,
+      bool otra = false,
+      String texto = '',
+      Set<NovedadDiaria> novedades = const {},
+    }) =>
+        validarControlDiario(
+          lecturaTexto: '1008',
+          lecturaAnterior: 1000,
+          unidad: 'h',
+          maxHoras: 24,
+          novedades: novedades,
+          otroTexto: '',
+          hayActividades: true,
+          actividadId: id,
+          actividadOtra: otra,
+          actividadOtraTexto: texto,
+        );
+
+    test('con lista de actividades pide escoger una', () {
+      expect(conActividad().error, 'Escoja la actividad del día.');
+      expect(conActividad(id: 3).esValido, isTrue);
+    });
+
+    test('"Otra" exige escribirla', () {
+      expect(conActividad(otra: true).error, 'Escriba cuál fue la actividad en "Otra".');
+      expect(conActividad(otra: true, texto: 'Riego de vía').esValido, isTrue);
+    });
+
+    test('un día de lluvia o sin acceso no pide actividad', () {
+      expect(conActividad(novedades: {NovedadDiaria.lluvia}).esValido, isTrue);
+      expect(conActividad(novedades: {NovedadDiaria.sinAcceso}).esValido, isTrue);
+    });
+
+    test('sin lista (caché viejo) no la pide', () {
+      expect(validar('1008').esValido, isTrue);
+    });
+  });
 }

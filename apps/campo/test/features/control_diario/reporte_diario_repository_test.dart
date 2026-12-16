@@ -108,6 +108,23 @@ void main() {
     expect(p['observaciones'], 'Todo normal');
   });
 
+  test('la actividad viaja en el reporte', () async {
+    final repo = crear();
+    final id = await repo.enviar(
+      asignacion: asignacion,
+      lecturaFinal: 1001,
+      huboStandby: false,
+      novedades: {},
+      novedadOtro: '',
+      observaciones: '',
+      actividadId: 4,
+      actividadOtra: '  Riego de vía ',
+    );
+    final p = jsonDecode((await cola.porClientId(id))!.payload) as Map<String, dynamic>;
+    expect(p['actividad_id'], 4);
+    expect(p['actividad_otra'], 'Riego de vía');
+  });
+
   test('reporteDeHoy sin nada local ni remoto: null', () async {
     expect(await crear().reporteDeHoy(), isNull);
   });

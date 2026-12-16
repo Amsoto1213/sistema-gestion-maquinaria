@@ -5,8 +5,26 @@ export const NOVEDADES: Record<string, string> = {
   varado_combustible: 'Varado por combustible',
   pinchado: 'Pinchado',
   mantenimiento: 'Mantenimiento',
+  lluvia: 'Lluvia',
+  sin_acceso: 'Sin acceso',
+  sin_frente: 'Sin frente de trabajo',
   otro: 'Otro',
 };
+
+/** Actividad de la lista o la escrita en "Otra". */
+export function textoActividad(actividad: { nombre: string } | null, otra: string | null): string {
+  if (actividad && otra) return `${actividad.nombre} (${otra})`;
+  return actividad?.nombre ?? (otra ? `Otra: ${otra}` : '');
+}
+
+/**
+ * Valor de las horas trabajadas con la tarifa de la lista de maquinaria.
+ * Solo para equipos por horas; sin tarifa o sin horas, null.
+ */
+export function valorHoras(trabajado: number | null, unidad: string | undefined, tarifa: number | null | undefined): number | null {
+  if (trabajado === null || unidad !== 'h' || tarifa === null || tarifa === undefined) return null;
+  return Math.round(trabajado * tarifa);
+}
 
 export const ESTADOS: Record<string, string> = {
   enviado: 'Enviado',

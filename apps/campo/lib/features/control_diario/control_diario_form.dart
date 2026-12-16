@@ -5,6 +5,10 @@ enum NovedadDiaria {
   varadoCombustible('varado_combustible', 'Varado por combustible'),
   pinchado('pinchado', 'Pinchado'),
   mantenimiento('mantenimiento', 'Mantenimiento'),
+  // Horas perdidas que el MTO-PRC-003 pide separar de las trabajadas.
+  lluvia('lluvia', 'Lluvia'),
+  sinAcceso('sin_acceso', 'Sin acceso'),
+  sinFrente('sin_frente', 'Sin frente de trabajo'),
   otro('otro', 'Otro');
 
   const NovedadDiaria(this.valor, this.etiqueta);
@@ -64,6 +68,10 @@ ResultadoControl validarControlDiario({
   required Set<NovedadDiaria> novedades,
   required String otroTexto,
   bool equipoNoApto = false,
+  bool hayActividades = false,
+  int? actividadId,
+  bool actividadOtra = false,
+  String actividadOtraTexto = '',
 }) {
   if (lecturaTexto.trim().isEmpty) {
     return const ResultadoControl.error('Escriba la lectura final.');
@@ -96,6 +104,14 @@ ResultadoControl validarControlDiario({
   }
   if (novedades.contains(NovedadDiaria.otro) && otroTexto.trim().isEmpty) {
     return const ResultadoControl.error('Cuéntenos qué pasó en "Otro".');
+  }
+  // Actividad (MTO-PRC-003): obligatoria si el equipo trabajó normal. Un día
+  // con novedad (lluvia, varado…) o NO APTO puede ir sin actividad.
+  if (actividadOtra && actividadOtraTexto.trim().isEmpty) {
+    return const ResultadoControl.error('Escriba cuál fue la actividad en "Otra".');
+  }
+  if (hayActividades && !equipoNoApto && novedades.isEmpty && actividadId == null && !actividadOtra) {
+    return const ResultadoControl.error('Escoja la actividad del día.');
   }
   return ResultadoControl.ok(lecturaFinal: lectura, trabajado: trabajado);
 }

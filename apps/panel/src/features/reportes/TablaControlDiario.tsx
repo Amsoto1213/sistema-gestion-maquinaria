@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { resultadoDeError, type Resultado } from '../firma/firma';
 import { MensajeResultado } from '../firma/Resultado';
 import { firmarReportes, type ReporteDiarioFila } from './consulta';
-import { ESTADOS, fechaCorta, horaColombia, textoNovedades } from './formato';
+import { ESTADOS, fechaCorta, horaColombia, textoActividad, textoNovedades } from './formato';
 
 const lectura = (v: number | null) => (v === null ? '—' : v.toLocaleString('es-CO', { maximumFractionDigits: 1 }));
 
@@ -65,7 +65,7 @@ export function TablaControlDiario({ filas, atenuada }: { filas: ReporteDiarioFi
                 onChange={() => setSeleccion(todosMarcados ? new Set() : new Set(pendientes.map((r) => r.id)))}
               />
             </th>
-            {['Fecha', 'Obra', 'Equipo', 'Operador', 'Inicial', 'Final', 'Trabajado', 'Standby', 'Novedades', 'Observaciones', 'Estado', 'Firma', 'Recibido'].map((t) => (
+            {['Fecha', 'Obra', 'Equipo', 'Operador', 'Inicial', 'Final', 'Trabajado', 'Standby', 'Actividad', 'Novedades', 'Observaciones', 'Estado', 'Firma', 'Recibido'].map((t) => (
               <th key={t} className="px-3 py-2 font-medium whitespace-nowrap">{t}</th>
             ))}
           </tr>
@@ -86,7 +86,9 @@ export function TablaControlDiario({ filas, atenuada }: { filas: ReporteDiarioFi
                   )}
                 </td>
                 <td className="px-3 py-2 whitespace-nowrap">{fechaCorta(r.fecha)}</td>
-                <td className="px-3 py-2">{r.obra?.nombre ?? '—'}</td>
+                <td className="px-3 py-2" title={r.obra?.responsable ? `Responsable: ${r.obra.responsable}` : undefined}>
+                  {r.obra?.nombre ?? '—'}
+                </td>
                 <td className="px-3 py-2 whitespace-nowrap" title={r.equipo?.tipo}>{r.equipo?.codigo}</td>
                 <td className="px-3 py-2">{r.operador?.nombre}</td>
                 <td className="px-3 py-2 text-right">{lectura(r.lectura_inicial)}</td>
@@ -95,6 +97,7 @@ export function TablaControlDiario({ filas, atenuada }: { filas: ReporteDiarioFi
                   {lectura(r.trabajado)} {r.trabajado !== null && r.equipo?.unidad}
                 </td>
                 <td className="px-3 py-2">{r.hubo_standby ? 'Sí' : 'No'}</td>
+                <td className="px-3 py-2">{textoActividad(r.actividad, r.actividad_otra) || '—'}</td>
                 <td className="px-3 py-2">{textoNovedades(r.novedades, r.novedad_otro) || '—'}</td>
                 {/* Una línea para no estirar la fila; el texto completo al pasar el mouse y en el Excel. */}
                 <td className="max-w-56 truncate px-3 py-2" title={r.observaciones ?? undefined}>
