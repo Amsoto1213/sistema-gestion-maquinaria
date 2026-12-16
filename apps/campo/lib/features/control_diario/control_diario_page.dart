@@ -14,6 +14,7 @@ import '../preoperacional/preoperacional_page.dart';
 import '../preoperacional/preoperacional_providers.dart';
 import '../preoperacional/preoperacional_repository.dart';
 import '../preoperacional/preoperacional_resumen_view.dart';
+import '../solicitud_combustible/boton_pedir_combustible.dart';
 import 'aviso_reportes_anteriores.dart';
 import 'control_diario_form.dart';
 import 'control_diario_providers.dart';
@@ -194,6 +195,7 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
       appBar: AppBar(
         title: const Text('Control diario'),
         actions: [
+          const BotonPedirCombustible(),
           IconButton(
             onPressed: () => cerrarSesionSegura(context, ref),
             icon: const Icon(Icons.logout),

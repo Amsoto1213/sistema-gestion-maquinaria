@@ -11,6 +11,7 @@ import '../../core/providers.dart';
 import '../control_diario/control_diario_form.dart';
 import '../control_diario/fecha_colombia.dart';
 import '../inicio/cerrar_sesion.dart';
+import '../solicitud_combustible/boton_pedir_combustible.dart';
 import 'concepto.dart';
 import 'encabezado_preop.dart';
 import 'plantilla_preop.dart';
@@ -268,6 +269,8 @@ class _PreoperacionalPageState extends ConsumerState<PreoperacionalPage> {
       appBar: AppBar(
         title: const Text('Preoperacional'),
         actions: [
+          // Abierto desde el control diario, el botón ya está allá.
+          if (widget.alTerminar == null) const BotonPedirCombustible(),
           if (widget.alTerminar == null)
             IconButton(
               onPressed: () => cerrarSesionSegura(context, ref),

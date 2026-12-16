@@ -144,6 +144,7 @@ class EnviadorCola {
   static const tablaPorTipo = {
     'reporte_diario': 'reportes_diarios',
     'preoperacional': '${prefijoRpc}enviar_preoperacional',
+    'solicitud_combustible': 'solicitudes_combustible',
   };
 
   static const prefijoRpc = 'rpc:';
