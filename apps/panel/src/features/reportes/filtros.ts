@@ -1,12 +1,13 @@
 import { z } from 'zod';
 
 /**
- * Tipos de reporte que el panel sabe consultar. Tanqueos y viajes (S4) se
- * suman con una entrada aquí y su tabla en la página.
+ * Tipos de reporte que el panel sabe consultar. Uno nuevo se suma con una
+ * entrada aquí y su consulta y tabla en la página.
  */
 export const TIPOS_REPORTE = {
   control_diario: { etiqueta: 'Control diario', tabla: 'reportes_diarios' },
   preoperacional: { etiqueta: 'Preoperacional', tabla: 'preoperacionales' },
+  viajes: { etiqueta: 'Viajes de volqueta', tabla: 'viajes_material' },
 } as const;
 
 export type TipoReporte = keyof typeof TIPOS_REPORTE;

@@ -16,8 +16,8 @@ void main() {
       expect(decidirDestino(haySesion: true, rol: 'admin'), Destino.panelAdmin);
     });
 
-    test('el conductor de volqueta va al preoperacional', () {
-      expect(decidirDestino(haySesion: true, rol: 'volquetero'), Destino.preoperacional);
+    test('el conductor de volqueta va a su inicio de viajes', () {
+      expect(decidirDestino(haySesion: true, rol: 'volquetero'), Destino.conductor);
     });
 
     test('los demás roles ven próximamente', () {

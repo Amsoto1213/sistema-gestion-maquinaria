@@ -9,6 +9,9 @@ import { TablaPreoperacional } from '../preoperacional/TablaPreoperacional';
 import { POR_PAGINA, traerCatalogos, traerPagina, traerTodo, type Opcion, type ReporteDiarioFila } from './consulta';
 import { descargarExcel } from './excel';
 import { TablaControlDiario } from './TablaControlDiario';
+import { traerPaginaViajes, traerTodoViajes, type ViajeFila } from '../viajes/consulta';
+import { descargarExcelViajes } from '../viajes/excel';
+import { TablaViajes } from '../viajes/TablaViajes';
 import { TIPOS_REPORTE, cambiaronFiltros, filtrosAUrl, filtrosDesdeUrl, urlDelFormulario, type Filtros } from './filtros';
 
 /** Espera tras el último cambio antes de filtrar (las fechas se escriben por partes). */
@@ -36,9 +39,10 @@ export function ReportesPage() {
 
   const catalogos = useQuery({ queryKey: ['catalogos'], queryFn: traerCatalogos, staleTime: 5 * 60_000 });
   const esPreop = filtros.tipo === 'preoperacional';
-  const pagina = useQuery<{ filas: ReporteDiarioFila[] | PreoperacionalFila[]; total: number }>({
+  const esViajes = filtros.tipo === 'viajes';
+  const pagina = useQuery<{ filas: ReporteDiarioFila[] | PreoperacionalFila[] | ViajeFila[]; total: number }>({
     queryKey: ['reportes', filtros],
-    queryFn: () => (esPreop ? traerPaginaPreop(filtros) : traerPagina(filtros)),
+    queryFn: () => (esPreop ? traerPaginaPreop(filtros) : esViajes ? traerPaginaViajes(filtros) : traerPagina(filtros)),
     placeholderData: keepPreviousData,
   });
 
@@ -85,6 +89,8 @@ export function ReportesPage() {
       const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
       if (esPreop) {
         await descargarExcelPreop(await traerTodoPreop(filtros), `preoperacional_${hoy}.xlsx`);
+      } else if (esViajes) {
+        await descargarExcelViajes(await traerTodoViajes(filtros), `viajes_${hoy}.xlsx`);
       } else {
         await descargarExcel(await traerTodo(filtros), `control-diario_${hoy}.xlsx`);
       }
@@ -171,6 +177,8 @@ export function ReportesPage() {
               filas={pagina.data.filas as PreoperacionalFila[]}
               atenuada={pagina.isPlaceholderData}
             />
+          ) : esViajes ? (
+            <TablaViajes filas={pagina.data.filas as ViajeFila[]} filtros={filtros} atenuada={pagina.isPlaceholderData} />
           ) : (
             <TablaControlDiario filas={pagina.data.filas as ReporteDiarioFila[]} atenuada={pagina.isPlaceholderData} />
           )}
@@ -178,7 +186,7 @@ export function ReportesPage() {
 
         {total > 0 && (
           <nav className="mt-3 flex items-center justify-between text-sm text-slate-600">
-            <span>{total} {esPreop ? 'preoperacionales' : 'reportes'}</span>
+            <span>{total} {esPreop ? 'preoperacionales' : esViajes ? 'viajes' : 'reportes'}</span>
             <div className="flex items-center gap-2">
               <button type="button" disabled={filtros.pagina <= 1} onClick={() => irAPagina(filtros.pagina - 1)} className={paso}>
                 Anterior
