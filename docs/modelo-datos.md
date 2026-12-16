@@ -51,10 +51,10 @@ Los archivos van al bucket privado `evidencias` de Supabase Storage (migración 
 | Catálogo | `perfiles` | Una fila por usuario de Auth: rol, cédula, licencia (va en el encabezado del preoperacional) |
 | | `obras` | Obras activas o cerradas |
 | | `tipos_equipo` | 14 tipos: familia del formato (elige la plantilla), unidad (h / km / ninguna), prefijo de código. Los menores (RAN, CAN, TRO) no tienen familia |
-| | `equipos` | Código, datos de placa, `estado_manual` (lo pone la administradora) y `estado` (calculado) |
+| | `equipos` | Código (dos dígitos: EXC-01, como la codificación de H&N), datos de placa (en maquinaria, el No. de registro MC…), `estado_manual` (lo pone la administradora) y `estado` (calculado) |
 | | `ubicaciones_equipo` | En qué obra está cada máquina, con vigencia (una a la vez). La obra es la de la máquina |
 | | `asignaciones` | Operador o conductor → máquina (la obra la toma de la máquina, trigger `t05_obra_del_equipo`); encargado de combustible → obra, sin máquina. Sin traslapes por persona ni por equipo (restricción de exclusión) |
-| | `materiales` | Lista del viaje de volqueta |
+| | `materiales` | Lista del viaje de volqueta: la del control de viajes de H&N (MTO-FTO-009: residuo de excavación, crudo, sub base, afirmado…). Las de la lista del proveedor quedan inactivas (dic-2026) |
 | | `firmas` | Firma guardada de la administradora; una vigente, las anteriores se conservan |
 | | `parametros` | Reglas que pueden cambiar sin código: plazo RESTR. (72 h), máximo de horas por día (24), exigir preoperacional, zona horaria |
 | Preoperacional | `plantillas_inspeccion`, `plantilla_items` | FT-SST-001 v2: 5 plantillas, 234 ítems, 92 críticos. `aplica_a` oculta los ítems de otro tipo de máquina. Una plantilla usada no se edita: se versiona |
