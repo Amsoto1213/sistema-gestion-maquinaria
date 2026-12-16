@@ -40,7 +40,7 @@ erDiagram
 
 `adjuntos` se enlaza por `(entidad, entidad_client_id)`: sirve a cualquier reporte, a cada ítem del preoperacional y a la firma guardada, y la foto puede llegar antes o después que su reporte.
 
-Mientras no haya acceso a SharePoint, los archivos van al bucket privado `evidencias` de Supabase Storage (migración `20261205120000_bucket_evidencias`, tope 3 MB, JPEG/PNG/WebP). Nadie lo toca directo: solo las dos Edge Functions con la service role.
+Los archivos van al bucket privado `evidencias` de Supabase Storage (migración `20261205120000_bucket_evidencias`, tope 3 MB, JPEG/PNG/WebP), con respaldo nocturno al NAS de la oficina (ADR-03, decidido el 16-dic-2026). Nadie lo toca directo: solo las dos Edge Functions con la service role. `drive_id`, `item_id` y `web_url` quedan sin uso.
 
 ## Tablas
 
@@ -61,7 +61,7 @@ Mientras no haya acceso a SharePoint, los archivos van al bucket privado `eviden
 | Campo | `reportes_diarios` | Control diario: solo lectura final; la inicial la pone el servidor |
 | | `tanqueos`, `solicitudes_combustible` | Un tanqueo cierra las solicitudes pendientes del equipo |
 | | `viajes_material` | Un registro por viaje (ADR-04) |
-| | `adjuntos` | Id del archivo en SharePoint (o Storage); nunca URLs de descarga |
+| | `adjuntos` | Ruta del archivo en Storage (`ruta_storage`); nunca URLs de descarga |
 | | `envios_fallidos` | Aviso que manda el celular cuando el servidor **rechaza** un reporte (que entonces no existe en su tabla): tipo, error, intento N de 5, `detenido` y copia de lo que se llenó (`datos`). Una fila por `client_id` del reporte; cada rechazo la actualiza. Persona, equipo y obra los fija el servidor. La vista `envios_sin_resolver` muestra solo los que aún no llegaron a su tabla (se resuelven solos). S2, 3-nov-2026 |
 | Panel | `resumenes`, `preferencias_tablero` | Catálogo configurable del tablero y corte semanal de la administradora |
 | | `auditoria` | Valor anterior, nuevo, quién y motivo de cada corrección |
@@ -91,7 +91,7 @@ Mientras no haya acceso a SharePoint, los archivos van al bucket privado `eviden
 | `rpc('cerrar_novedad')` | Admin | Con orden de trabajo y mecánico; libera el equipo si era la última |
 | `rpc('corregir_reporte')` | Admin | Corrección auditada |
 | `rpc('siguiente_codigo', {p_prefijo})` | Admin | Próximo código libre de un equipo menor (RAN-01…) |
-| Edge Function `subir-adjunto` (POST multipart: `archivo`, `entidad`, `entidad_client_id`, `categoria`, `orden`) | Todos | Guarda el archivo y hace upsert en `adjuntos` por `(entidad, entidad_client_id, categoria, orden)`: reenviar no duplica. Por ahora proveedor `supabase` (bucket privado `evidencias`, ruta `año/mes/equipo/entidad_clientid_categoriaN.ext`); SharePoint cuando haya acceso a Microsoft 365. `firma_perfil` solo la administradora |
+| Edge Function `subir-adjunto` (POST multipart: `archivo`, `entidad`, `entidad_client_id`, `categoria`, `orden`) | Todos | Guarda el archivo y hace upsert en `adjuntos` por `(entidad, entidad_client_id, categoria, orden)`: reenviar no duplica. Proveedor `supabase` (bucket privado `evidencias`, ruta `año/mes/equipo/entidad_clientid_categoriaN.ext`). `firma_perfil` solo la administradora |
 | Edge Function `adjunto-url` (GET `?id=`) | Quien puede ver el adjunto (RLS) | URL firmada de 10 minutos para mostrarlo; nunca se guarda |
 | `marcar_novedades_vencidas()` | pg_cron | Cada 15 min |
 

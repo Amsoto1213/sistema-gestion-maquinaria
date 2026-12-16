@@ -1,9 +1,8 @@
 // subir-adjunto (HU-27): recibe una foto o firma del celular o del panel, la
 // guarda en el almacenamiento de evidencias y la registra en `adjuntos`.
 //
-// Proveedor: hoy Supabase Storage (bucket privado `evidencias`). SharePoint
-// (Microsoft Graph, Sites.Selected) entra cuando H&N entregue el acceso; la
-// columna `proveedor` permite migrar sin rehacer el esquema (ADR-03).
+// Proveedor: Supabase Storage (bucket privado `evidencias`), con respaldo
+// nocturno al NAS de la oficina (ADR-03, decidido el 16-dic-2026).
 //
 // POST multipart/form-data: entidad, entidad_client_id, categoria, orden, archivo.
 // Authorization: Bearer <sesión de la persona>. La base guarda la ruta, nunca

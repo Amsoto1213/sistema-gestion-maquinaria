@@ -75,9 +75,9 @@ APK al cierre: **0.4.2+12** (dev). Migraciones en dev: **12**, local y remoto co
    - Generar e instalar el APK de **prod** (sale del CI solo en `main`, sabor `prod`, `arm64-v8a`).
    - Vercel: panel de prod con Root Directory `apps/panel`, variables `VITE_*` de prod y sin *Ignored Build Step*.
    - Probar en prod un preoperacional con foto y un control diario de punta a punta.
-   - Supabase Pro al arrancar el piloto (el plan gratis pausa tras 7 días sin uso y no hace respaldos) y respaldo nocturno al NAS.
+   - Supabase Pro al arrancar el piloto (el plan gratis pausa tras 7 días sin uso y no hace respaldos) y respaldo nocturno al NAS: base (`pg_dump`) y archivos del bucket `evidencias`.
    - Revocar los tokens de Supabase que pasaron por el chat (del S1).
-2. **Arquitectura de almacenamiento:** decidir SharePoint frente a Storage (y el NAS para respaldos). Requiere el acceso de Nando al Microsoft 365 si se va a SharePoint.
+2. ~~**Arquitectura de almacenamiento:** decidir SharePoint frente a Storage.~~ Decidido el 16-dic-2026: Supabase Storage + respaldo al NAS (ADR-03 en `fase1-backlog.md`). Queda armar el respaldo nocturno al NAS (punto 1).
 3. **Gama baja a pleno sol** cuando haya un celular de gama baja, incluida la plantilla de 60 ítems.
 
 ### Del producto y la deuda
