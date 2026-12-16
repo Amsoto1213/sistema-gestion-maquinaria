@@ -6,6 +6,8 @@ enum Destino {
   controlDiario,
   // Conductor de volqueta: inicio con preoperacional y viajes (HU-15).
   conductor,
+  // Encargado de combustible: tanqueos y pedidos pendientes (HU-13, HU-14).
+  combustible,
   proximamente,
   panelAdmin,
   // Hay sesión pero nunca se guardó datos_campo en caché y no hay red
@@ -21,6 +23,8 @@ Destino decidirDestino({required bool haySesion, required String? rol}) {
       return Destino.controlDiario;
     case 'volquetero':
       return Destino.conductor;
+    case 'combustible':
+      return Destino.combustible;
     case 'admin':
       return Destino.panelAdmin;
     default:

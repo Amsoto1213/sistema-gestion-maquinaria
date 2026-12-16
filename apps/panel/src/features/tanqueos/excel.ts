@@ -1,0 +1,45 @@
+import { descargarHoja, type Celda } from '../reportes/excel';
+import { ESTADOS, fechaCorta, horaColombia } from '../reportes/formato';
+import { textoReceptor, type TanqueoFila } from './consulta';
+
+export const COLUMNAS_EXCEL_TANQUEOS = [
+  { titulo: 'Fecha', ancho: 11 },
+  { titulo: 'Obra', ancho: 20 },
+  { titulo: 'Equipo', ancho: 10 },
+  { titulo: 'Tipo de equipo', ancho: 22 },
+  { titulo: 'Placa', ancho: 9 },
+  { titulo: 'Lectura', ancho: 10 },
+  { titulo: 'Unidad', ancho: 7 },
+  { titulo: 'Combustible', ancho: 11 },
+  { titulo: 'Galones', ancho: 9 },
+  { titulo: 'Valor (COP)', ancho: 12 },
+  { titulo: 'Despachó', ancho: 22 },
+  { titulo: 'Recibió', ancho: 22 },
+  { titulo: 'Estado', ancho: 10 },
+  { titulo: 'Motivo de revisión', ancho: 30 },
+  { titulo: 'Hora', ancho: 16 },
+] as const;
+
+export function filasTanqueosParaExcel(tanqueos: TanqueoFila[]): Celda[][] {
+  return tanqueos.map((t) => [
+    fechaCorta(t.fecha),
+    t.obra?.nombre ?? '',
+    t.equipo?.codigo ?? '',
+    t.equipo?.tipo ?? '',
+    t.equipo?.placa ?? '',
+    t.lectura === null ? null : Number(t.lectura),
+    t.equipo?.unidad ?? '',
+    t.combustible === 'gasolina' ? 'Gasolina' : 'ACPM',
+    Number(t.galones),
+    t.valor_cop === null ? null : Number(t.valor_cop),
+    t.despachador?.nombre ?? '',
+    textoReceptor(t),
+    ESTADOS[t.estado] ?? t.estado,
+    t.motivo_revision ?? '',
+    horaColombia(t.capturado_en),
+  ]);
+}
+
+export function descargarExcelTanqueos(tanqueos: TanqueoFila[], nombreArchivo: string) {
+  return descargarHoja('Tanqueos', COLUMNAS_EXCEL_TANQUEOS, filasTanqueosParaExcel(tanqueos), nombreArchivo);
+}

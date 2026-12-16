@@ -146,6 +146,7 @@ class EnviadorCola {
     'preoperacional': '${prefijoRpc}enviar_preoperacional',
     'solicitud_combustible': 'solicitudes_combustible',
     'viaje_material': 'viajes_material',
+    'tanqueo': 'tanqueos',
   };
 
   static const prefijoRpc = 'rpc:';

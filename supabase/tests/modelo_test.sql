@@ -228,8 +228,15 @@ values (gen_random_uuid(), auth.uid(), public._eq('VOL-01'), current_date, 1, 10
 select public._afirmar((select count(*) from public.viajes_material v join public.obras o on o.id = v.obra_id
                          where v.m3 = 10 and o.nombre = 'Segunda obra') = 1,
   'un viaje hecho antes del traslado conserva la obra de ese momento');
--- Tanqueo: obra de la máquina tanqueada, no la del encargado.
+-- El pedido de la volqueta (ya en la Segunda obra) no le llega al encargado de la obra piloto.
+insert into public.solicitudes_combustible (client_id, solicitante_id, equipo_id, capturado_en)
+values (gen_random_uuid(), auth.uid(), public._eq('VOL-01'), now());
 select public._como('comb');
+select public._afirmar((select count(*) from public.solicitudes_combustible where estado = 'pendiente') = 0,
+  'el encargado no ve pedidos de máquinas de otra obra');
+select public._afirmar(jsonb_array_length(public.datos_campo() -> 'solicitudes_pendientes') = 0,
+  'ni en datos_campo');
+-- Tanqueo: obra de la máquina tanqueada, no la del encargado.
 insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones, capturado_en)
 values (gen_random_uuid(), auth.uid(), public._eq('VOL-01'), current_date, 152400, 'ACPM', 10, now());
 select public._afirmar((select o.nombre from public.tanqueos t join public.obras o on o.id = t.obra_id

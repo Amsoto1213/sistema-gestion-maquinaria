@@ -12,6 +12,10 @@ import { TablaControlDiario } from './TablaControlDiario';
 import { traerPaginaViajes, traerTodoViajes, type ViajeFila } from '../viajes/consulta';
 import { descargarExcelViajes } from '../viajes/excel';
 import { TablaViajes } from '../viajes/TablaViajes';
+import { PedidosCombustible } from '../tanqueos/PedidosCombustible';
+import { traerPaginaTanqueos, traerTodoTanqueos, type TanqueoFila } from '../tanqueos/consulta';
+import { descargarExcelTanqueos } from '../tanqueos/excel';
+import { TablaTanqueos } from '../tanqueos/TablaTanqueos';
 import { TIPOS_REPORTE, cambiaronFiltros, filtrosAUrl, filtrosDesdeUrl, urlDelFormulario, type Filtros } from './filtros';
 
 /** Espera tras el último cambio antes de filtrar (las fechas se escriben por partes). */
@@ -40,9 +44,17 @@ export function ReportesPage() {
   const catalogos = useQuery({ queryKey: ['catalogos'], queryFn: traerCatalogos, staleTime: 5 * 60_000 });
   const esPreop = filtros.tipo === 'preoperacional';
   const esViajes = filtros.tipo === 'viajes';
-  const pagina = useQuery<{ filas: ReporteDiarioFila[] | PreoperacionalFila[] | ViajeFila[]; total: number }>({
+  const esTanqueos = filtros.tipo === 'tanqueos';
+  const pagina = useQuery<{ filas: ReporteDiarioFila[] | PreoperacionalFila[] | ViajeFila[] | TanqueoFila[]; total: number }>({
     queryKey: ['reportes', filtros],
-    queryFn: () => (esPreop ? traerPaginaPreop(filtros) : esViajes ? traerPaginaViajes(filtros) : traerPagina(filtros)),
+    queryFn: () =>
+      esPreop
+        ? traerPaginaPreop(filtros)
+        : esViajes
+          ? traerPaginaViajes(filtros)
+          : esTanqueos
+            ? traerPaginaTanqueos(filtros)
+            : traerPagina(filtros),
     placeholderData: keepPreviousData,
   });
 
@@ -89,6 +101,8 @@ export function ReportesPage() {
       const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
       if (esPreop) {
         await descargarExcelPreop(await traerTodoPreop(filtros), `preoperacional_${hoy}.xlsx`);
+      } else if (esTanqueos) {
+        await descargarExcelTanqueos(await traerTodoTanqueos(filtros), `tanqueos_${hoy}.xlsx`);
       } else if (esViajes) {
         await descargarExcelViajes(await traerTodoViajes(filtros), `viajes_${hoy}.xlsx`);
       } else {
@@ -108,6 +122,7 @@ export function ReportesPage() {
     <>
       <main className="p-6">
         <AvisosEnvio />
+        <PedidosCombustible />
         {/*
           Filtros a la izquierda (los que dependen del tipo van al final) y
           acciones en un bloque fijo a la derecha: los botones no se mueven
@@ -177,6 +192,8 @@ export function ReportesPage() {
               filas={pagina.data.filas as PreoperacionalFila[]}
               atenuada={pagina.isPlaceholderData}
             />
+          ) : esTanqueos ? (
+            <TablaTanqueos filas={pagina.data.filas as TanqueoFila[]} atenuada={pagina.isPlaceholderData} />
           ) : esViajes ? (
             <TablaViajes filas={pagina.data.filas as ViajeFila[]} filtros={filtros} atenuada={pagina.isPlaceholderData} />
           ) : (
@@ -186,7 +203,7 @@ export function ReportesPage() {
 
         {total > 0 && (
           <nav className="mt-3 flex items-center justify-between text-sm text-slate-600">
-            <span>{total} {esPreop ? 'preoperacionales' : esViajes ? 'viajes' : 'reportes'}</span>
+            <span>{total} {esPreop ? 'preoperacionales' : esViajes ? 'viajes' : esTanqueos ? 'tanqueos' : 'reportes'}</span>
             <div className="flex items-center gap-2">
               <button type="button" disabled={filtros.pagina <= 1} onClick={() => irAPagina(filtros.pagina - 1)} className={paso}>
                 Anterior

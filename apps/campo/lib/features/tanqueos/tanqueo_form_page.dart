@@ -1,0 +1,243 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/providers.dart';
+import '../viajes/viaje_repository.dart' show leerNumero;
+import 'datos_combustible.dart';
+import 'tanqueo_providers.dart';
+import 'tanqueo_repository.dart';
+
+/// Formulario del tanqueo (HU-13). Guardar va fijo abajo (docs/guia-ui.md).
+/// Vuelve con `true` si se guardó.
+class TanqueoFormPage extends ConsumerStatefulWidget {
+  const TanqueoFormPage({required this.equipo, required this.despachadoPor, super.key});
+
+  final EquipoTanqueo equipo;
+  final String despachadoPor;
+
+  @override
+  ConsumerState<TanqueoFormPage> createState() => _TanqueoFormPageState();
+}
+
+class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
+  final _lectura = TextEditingController();
+  final _galones = TextEditingController();
+  final _valor = TextEditingController();
+  late final TextEditingController _recibe;
+  Combustible _combustible = Combustible.acpm;
+  String? _firma;
+  bool _sinFirma = false;
+  final _fotos = <String>[];
+  String? _error;
+  bool _guardando = false;
+
+  EquipoTanqueo get _e => widget.equipo;
+
+  @override
+  void initState() {
+    super.initState();
+    _recibe = TextEditingController(text: _e.operadorNombre ?? '');
+  }
+
+  @override
+  void dispose() {
+    for (final c in [_lectura, _galones, _valor, _recibe]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  String get _etiquetaLectura => _e.unidad == 'km' ? 'Kilometraje actual' : 'Horómetro actual';
+
+  String? _validar() {
+    final lecturaTxt = _lectura.text.trim();
+    final lectura = leerNumero(lecturaTxt);
+    if (!_e.esMenor && _e.pideLectura && lectura == null) return 'Escriba el ${_etiquetaLectura.toLowerCase()}.';
+    if (lecturaTxt.isNotEmpty && lectura == null) return 'Revise el ${_etiquetaLectura.toLowerCase()}.';
+    final g = leerNumero(_galones.text);
+    if (g == null || g <= 0) return 'Escriba los galones.';
+    if (g > 500) return 'Revise los galones: $g es mucho.';
+    if (_valor.text.trim().isNotEmpty && int.tryParse(_valor.text.replaceAll(RegExp(r'[.\s$]'), '')) == null) {
+      return 'Revise el valor: solo números.';
+    }
+    if (_recibe.text.trim().isEmpty) return 'Escriba quién recibe.';
+    if (_firma == null && !_sinFirma) return 'Falta la firma de quien recibe.';
+    return null;
+  }
+
+  Future<void> _guardar() async {
+    final error = _validar();
+    if (error != null) {
+      setState(() => _error = error);
+      return;
+    }
+    setState(() {
+      _guardando = true;
+      _error = null;
+    });
+    final valor = _valor.text.replaceAll(RegExp(r'[.\s$]'), '');
+    await ref.read(tanqueoRepositoryProvider).enviar(
+          despachadoPor: widget.despachadoPor,
+          t: NuevoTanqueo(
+            equipo: _e,
+            lectura: leerNumero(_lectura.text),
+            combustible: _combustible,
+            galones: leerNumero(_galones.text)!,
+            valorCop: valor.isEmpty ? null : int.parse(valor),
+            entregadoA: _recibe.text,
+            firma: _sinFirma ? null : _firma,
+            fotos: List.of(_fotos),
+          ),
+        );
+    if (!mounted) return;
+    Navigator.of(context).pop(true);
+  }
+
+  Future<void> _firmar() async {
+    final ruta = await ref.read(capturaAdjuntosProvider).firma(context, titulo: 'Firma de quien recibe');
+    if (ruta == null) return;
+    final anterior = _firma;
+    setState(() {
+      _firma = ruta;
+      _sinFirma = false;
+      _error = null;
+    });
+    await ref.read(capturaAdjuntosProvider).descartar(anterior);
+  }
+
+  Future<void> _tomarFoto() async {
+    try {
+      final ruta = await ref.read(capturaAdjuntosProvider).foto();
+      if (ruta != null) setState(() => _fotos.add(ruta));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('La cámara no abrió. Puede guardar sin foto.')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final anterior = _e.ultimaLectura;
+    return Scaffold(
+      appBar: AppBar(title: Text('Tanqueo · ${_e.codigo}')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text([_e.tipo, if (_e.placa != null) 'Placa ${_e.placa}'].join(' · '),
+              style: const TextStyle(fontSize: 16, color: Colors.black54)),
+          const SizedBox(height: 12),
+          if (_e.pideLectura || !_e.esMenor) ...[
+            _campo(_lectura, _e.esMenor ? '$_etiquetaLectura (opcional)' : _etiquetaLectura,
+                key: 'lectura', numero: true, grande: true),
+            if (anterior != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text('Último: ${formatoGalones(anterior)}', style: const TextStyle(color: Colors.black54)),
+              ),
+            const SizedBox(height: 16),
+          ],
+          SegmentedButton<Combustible>(
+            key: const Key('combustible'),
+            segments: [
+              for (final c in Combustible.values) ButtonSegment(value: c, label: Text(c.etiqueta, style: const TextStyle(fontSize: 18))),
+            ],
+            selected: {_combustible},
+            onSelectionChanged: (s) => setState(() => _combustible = s.first),
+          ),
+          const SizedBox(height: 16),
+          _campo(_galones, 'Galones', key: 'galones', numero: true, grande: true),
+          const SizedBox(height: 12),
+          _campo(_valor, 'Valor en pesos (opcional)', key: 'valor', numero: true),
+          const SizedBox(height: 20),
+          _campo(_recibe, 'Entregado a', key: 'recibe'),
+          const SizedBox(height: 8),
+          (_firma == null ? OutlinedButton.icon : FilledButton.tonalIcon)(
+            key: const Key('firmar'),
+            onPressed: _firmar,
+            icon: Icon(_firma == null ? Icons.draw : Icons.check),
+            label: Text(_firma == null ? 'Firma de quien recibe' : 'Firmado (cambiar)'),
+          ),
+          if (_firma == null)
+            CheckboxListTile(
+              key: const Key('sin-firma'),
+              contentPadding: EdgeInsets.zero,
+              value: _sinFirma,
+              onChanged: (v) => setState(() {
+                _sinFirma = v ?? false;
+                _error = null;
+              }),
+              title: const Text('No pudo firmar'),
+            ),
+          const SizedBox(height: 12),
+          Text('Fotos (${_fotos.length} de ${TanqueoRepository.maxFotos})', style: const TextStyle(fontSize: 16)),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final f in _fotos)
+                GestureDetector(
+                  onLongPress: () async {
+                    setState(() => _fotos.remove(f));
+                    await ref.read(capturaAdjuntosProvider).descartar(f);
+                  },
+                  child: Image.file(File(f), width: 80, height: 80, fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => const SizedBox(width: 80, height: 80, child: Icon(Icons.photo))),
+                ),
+              if (_fotos.length < TanqueoRepository.maxFotos)
+                SizedBox(
+                  width: 80,
+                  height: 80,
+                  child: OutlinedButton(key: const Key('foto'), onPressed: _tomarFoto, child: const Icon(Icons.photo_camera)),
+                ),
+            ],
+          ),
+          if (_fotos.isNotEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 4),
+              child: Text('Mantenga presionada una foto para quitarla.', style: TextStyle(color: Colors.black54)),
+            ),
+        ],
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                height: 24,
+                child: Text(_error ?? '', key: const Key('error'), style: const TextStyle(color: Colors.red, fontSize: 16)),
+              ),
+              SizedBox(
+                height: 52,
+                child: FilledButton(
+                  key: const Key('guardar'),
+                  onPressed: _guardando ? null : _guardar,
+                  child: const Text('Guardar tanqueo', style: TextStyle(fontSize: 18)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _campo(TextEditingController c, String etiqueta, {String? key, bool numero = false, bool grande = false}) {
+    return TextField(
+      key: key == null ? null : Key(key),
+      controller: c,
+      keyboardType: numero ? const TextInputType.numberWithOptions(decimal: true) : null,
+      textCapitalization: numero ? TextCapitalization.none : TextCapitalization.words,
+      style: grande ? const TextStyle(fontSize: 24) : null,
+      decoration: InputDecoration(labelText: etiqueta, border: const OutlineInputBorder()),
+      onChanged: (_) => setState(() => _error = null),
+    );
+  }
+}

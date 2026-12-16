@@ -21,7 +21,8 @@ void main() {
     });
 
     test('los demás roles ven próximamente', () {
-      for (final rol in ['combustible', 'mecanico']) {
+      expect(decidirDestino(haySesion: true, rol: 'combustible'), Destino.combustible);
+      for (final rol in ['mecanico']) {
         expect(decidirDestino(haySesion: true, rol: rol), Destino.proximamente);
       }
     });

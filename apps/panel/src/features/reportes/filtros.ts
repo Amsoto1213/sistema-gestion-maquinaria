@@ -8,6 +8,7 @@ export const TIPOS_REPORTE = {
   control_diario: { etiqueta: 'Control diario', tabla: 'reportes_diarios' },
   preoperacional: { etiqueta: 'Preoperacional', tabla: 'preoperacionales' },
   viajes: { etiqueta: 'Viajes de volqueta', tabla: 'viajes_material' },
+  tanqueos: { etiqueta: 'Tanqueos', tabla: 'tanqueos' },
 } as const;
 
 export type TipoReporte = keyof typeof TIPOS_REPORTE;

@@ -7,6 +7,7 @@ import '../../core/supabase/usuario.dart';
 import '../inicio/destino.dart';
 import '../control_diario/control_diario_page.dart';
 import '../inicio/pantalla_simple.dart';
+import '../tanqueos/inicio_combustible_page.dart';
 import '../viajes/inicio_conductor_page.dart';
 
 /// Pantalla de usuario y clave. Sin correo (CLAUDE.md regla 6): la persona
@@ -78,6 +79,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     final Widget pantalla = switch (destino) {
       Destino.controlDiario => const ControlDiarioPage(),
       Destino.conductor => const InicioConductorPage(),
+      Destino.combustible => const InicioCombustiblePage(),
       Destino.panelAdmin => const PantallaSimple(
           titulo: 'Panel web',
           mensaje:
