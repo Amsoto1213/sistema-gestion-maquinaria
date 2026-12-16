@@ -190,20 +190,59 @@ select public._afirmar((select count(*) from public.solicitudes_combustible wher
 select public._afirmar((select estado = 'a_revisar' from public.tanqueos where equipo_id = public._eq('EXC-2')),
   'equipo mayor sin horómetro → a revisar');
 
--- 6b. Viajes de volqueta: el conductor elige la obra (1 o más obras)
+-- 6b. La obra es la de la máquina (migración obra_del_equipo) -------------------------------------
 reset role;
 insert into public.obras (nombre) values ('Segunda obra');
+select public._afirmar((select count(*) from public.ubicaciones_equipo where hasta is null) = 3,
+  'asignar operador a máquina ubica la máquina en la obra (EXC-1, EXC-2, VOL-01)');
+select public._afirmar(public.obra_del_equipo(public._eq('VOL-01')) = (select id from public.obras where nombre like 'Obra piloto%'),
+  'la volqueta está en la obra piloto');
 select public._como('volq');
 set local role authenticated;
-select public._afirmar(jsonb_array_length(public.datos_campo() -> 'obras') = 2, 'datos_campo del conductor: obras activas para elegir');
+select public._afirmar(public.datos_campo() -> 'obras' is null, 'datos_campo del conductor ya no trae obras para elegir');
 insert into public.viajes_material (client_id, conductor_id, equipo_id, obra_id, fecha, material_id, m3, capturado_en)
 values (gen_random_uuid(), auth.uid(), public._eq('VOL-01'), (select id from public.obras where nombre = 'Segunda obra'),
         current_date, 1, 12, now()),
        (gen_random_uuid(), auth.uid(), public._eq('VOL-01'), null, current_date, 1, 12, now());
 select public._afirmar((select count(*) from public.viajes_material v join public.obras o on o.id = v.obra_id
-                        where o.nombre = 'Segunda obra') = 1, 'el viaje conserva la obra elegida por el conductor');
+                        where o.nombre like 'Obra piloto%') = 2, 'el viaje toma la obra de la volqueta aunque el celular mande otra');
+do $$ begin
+  perform public.ubicar_equipo(public._eq('VOL-01'), (select id from public.obras where nombre = 'Segunda obra'));
+  raise exception 'FALLÓ: el conductor movió la máquina';
+exception when insufficient_privilege then raise notice 'ok  solo la administradora mueve máquinas de obra';
+end $$;
+-- La administradora mueve la volqueta: su conductor sigue con ella, en la obra nueva.
+select public._como('admin');
+select public.ubicar_equipo(public._eq('VOL-01'), (select id from public.obras where nombre = 'Segunda obra'),
+                            now() - interval '30 minutes');
+select public._afirmar((select o.nombre from public.asignaciones a join public.obras o on o.id = a.obra_id
+                         where a.perfil_id = '00000000-0000-0000-0000-0000000000b0' and a.hasta is null) = 'Segunda obra',
+  'al mover la máquina, la asignación vigente de su conductor pasa a la obra nueva');
+select public._afirmar((select count(*) from public.asignaciones
+                         where perfil_id = '00000000-0000-0000-0000-0000000000b0') = 2,
+  'y la asignación anterior queda cerrada (historia)');
+select public._como('volq');
+insert into public.viajes_material (client_id, conductor_id, equipo_id, fecha, material_id, m3, capturado_en)
+values (gen_random_uuid(), auth.uid(), public._eq('VOL-01'), current_date, 1, 10, now() - interval '2 hours'),
+       (gen_random_uuid(), auth.uid(), public._eq('VOL-01'), current_date, 1, 10, now());
 select public._afirmar((select count(*) from public.viajes_material v join public.obras o on o.id = v.obra_id
-                        where o.nombre like 'Obra piloto%') = 1, 'sin obra elegida, toma la de su asignación');
+                         where v.m3 = 10 and o.nombre = 'Segunda obra') = 1,
+  'un viaje hecho antes del traslado conserva la obra de ese momento');
+-- Tanqueo: obra de la máquina tanqueada, no la del encargado.
+select public._como('comb');
+insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones, capturado_en)
+values (gen_random_uuid(), auth.uid(), public._eq('VOL-01'), current_date, 152400, 'ACPM', 10, now());
+select public._afirmar((select o.nombre from public.tanqueos t join public.obras o on o.id = t.obra_id
+                         where t.galones = 10) = 'Segunda obra', 'el tanqueo toma la obra de la máquina');
+-- Asignar operador a máquina sin decir obra.
+select public._como('admin');
+do $$ begin
+  perform public.asignar_operador('00000000-0000-0000-0000-000000000002', public._eq('EXC-3'));
+  raise exception 'FALLÓ: asignó a una máquina sin obra';
+exception when raise_exception then
+  if sqlerrm like 'FALLÓ%' then raise; end if;
+  raise notice 'ok  no se asigna a una máquina que no está en ninguna obra';
+end $$;
 
 -- 7. Preoperacional RESTR., incompleto y duplicado ----------------------------------------------------
 select public._como('op2');

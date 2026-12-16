@@ -9,6 +9,8 @@ erDiagram
   perfiles ||--o{ asignaciones : "tiene"
   obras ||--o{ asignaciones : ""
   equipos ||--o{ asignaciones : ""
+  equipos ||--o{ ubicaciones_equipo : "está en"
+  obras ||--o{ ubicaciones_equipo : ""
   tipos_equipo ||--o{ equipos : "clasifica"
   perfiles ||--o{ firmas : "guarda"
 
@@ -50,7 +52,8 @@ Los archivos van al bucket privado `evidencias` de Supabase Storage (migración 
 | | `obras` | Obras activas o cerradas |
 | | `tipos_equipo` | 14 tipos: familia del formato (elige la plantilla), unidad (h / km / ninguna), prefijo de código. Los menores (RAN, CAN, TRO) no tienen familia |
 | | `equipos` | Código, datos de placa, `estado_manual` (lo pone la administradora) y `estado` (calculado) |
-| | `asignaciones` | Persona → obra (+ equipo). Sin traslapes por persona ni por equipo (restricción de exclusión) |
+| | `ubicaciones_equipo` | En qué obra está cada máquina, con vigencia (una a la vez). La obra es la de la máquina |
+| | `asignaciones` | Operador o conductor → máquina (la obra la toma de la máquina, trigger `t05_obra_del_equipo`); encargado de combustible → obra, sin máquina. Sin traslapes por persona ni por equipo (restricción de exclusión) |
 | | `materiales` | Lista del viaje de volqueta |
 | | `firmas` | Firma guardada de la administradora; una vigente, las anteriores se conservan |
 | | `parametros` | Reglas que pueden cambiar sin código: plazo RESTR. (72 h), máximo de horas por día (24), exigir preoperacional, zona horaria |
@@ -69,7 +72,7 @@ Los archivos van al bucket privado `evidencias` de Supabase Storage (migración 
 ## Reglas que viven en la base
 
 1. **Reenviar no duplica.** Cada reporte trae `client_id` (UUID del celular), que es único. Inserte con `on conflict (client_id) do nothing`.
-2. **El servidor fija el contexto.** Persona (`auth.uid()`), obra, equipo y fecha (en hora de Colombia) salen de la asignación vigente en `capturado_en` (trigger `t10_contexto`). Si no hay asignación, se guarda lo que mandó el celular y el reporte queda a revisar. Excepción: el conductor de volqueta atiende una o más obras, así que en `viajes_material` se respeta la obra que elige (si está activa); sin obra elegida, toma la de su asignación.
+2. **El servidor fija el contexto.** Persona (`auth.uid()`), obra, equipo y fecha (en hora de Colombia) salen de la asignación vigente en `capturado_en` (trigger `t10_contexto`). Si no hay asignación, se guarda lo que mandó el celular y el reporte queda a revisar. La obra es la de la máquina (`ubicaciones_equipo`), también en los viajes de volqueta; en `tanqueos` es la de la máquina tanqueada (la del encargado si la máquina no está ubicada).
 3. **Nunca se rechaza un reporte de campo por una regla de negocio.** Queda `estado = 'a_revisar'` con `motivo_revision`. Los CHECK solo cubren lo que un cliente correcto nunca manda (galones > 0, m3 ≥ 0).
 4. **Concepto del preoperacional:** NO APTO si hay un crítico en M; RESTR. si hay otro M; si no, APTO. El celular lo calcula para bloquear sin señal y el servidor lo recalcula. Un preoperacional incompleto queda a revisar.
 5. **Estado del equipo** = el de mayor prioridad entre `estado_manual` y las novedades abiertas: fuera de servicio > no apto > mantenimiento > varado > restringido > operativo.
@@ -86,7 +89,9 @@ Los archivos van al bucket privado `evidencias` de Supabase Storage (migración 
 | `insert` + `on conflict (client_id)` | Campo | `reportes_diarios`, `tanqueos`, `viajes_material`, `solicitudes_combustible` |
 | `upsert` en `envios_fallidos` (`on conflict (client_id)` actualiza) | Campo | Aviso de un reporte rechazado por el servidor. Cada persona escribe y lee solo los suyos |
 | `select` en la vista `envios_sin_resolver` | Admin | Avisos cuyo reporte todavía no llegó, con nombre del operador, equipo y obra (aviso arriba de Reportes en el panel) |
-| `rpc('asignar')` | Admin | Cierra la asignación vigente de la persona y del equipo y abre la nueva |
+| `rpc('asignar_operador')` | Admin | Operador o conductor → máquina, desde una fecha; la obra sale de la máquina. Cierra la asignación vigente de la persona y de la máquina |
+| `rpc('asignar')` | Admin | Igual, con obra: para el encargado de combustible (obra sin máquina) |
+| `rpc('ubicar_equipo')` | Admin | Mueve una máquina a otra obra desde una fecha; la asignación de su operador pasa con ella (la anterior queda cerrada) |
 | `rpc('dar_vobo_preoperacionales')`, `rpc('firmar_reportes_diarios')` | Admin | En lote, con la firma vigente |
 | `rpc('cerrar_novedad')` | Admin | Con orden de trabajo y mecánico; libera el equipo si era la última |
 | `rpc('corregir_reporte')` | Admin | Corrección auditada |

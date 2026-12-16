@@ -577,6 +577,38 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"ubicaciones_equipo": {
+                  Row: {
+                    "creado_en": string,"creado_por": string | null,"desde": string,"equipo_id": string,"hasta": string | null,"id": string,"obra_id": string,"vigencia": unknown
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "creado_en"?: string,"creado_por"?: string | null,"desde"?: string,"equipo_id": string,"hasta"?: string | null,"id"?: string,"obra_id": string,"vigencia"?: never
+                  }
+                  Update: {
+                    "creado_en"?: string,"creado_por"?: string | null,"desde"?: string,"equipo_id"?: string,"hasta"?: string | null,"id"?: string,"obra_id"?: string,"vigencia"?: never
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ubicaciones_equipo_creado_por_fkey"
+      columns: ["creado_por"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ubicaciones_equipo_equipo_id_fkey"
+      columns: ["equipo_id"]
+isOneToOne: false
+      referencedRelation: "equipos"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ubicaciones_equipo_obra_id_fkey"
+      columns: ["obra_id"]
+isOneToOne: false
+      referencedRelation: "obras"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"viajes_material": {
                   Row: {
                     "cantera": string | null,"capturado_en": string,"client_id": string,"conductor_id": string,"equipo_id": string,"estado": Database["public"]['Enums']["estado_reporte"],"fecha": string,"hora_cargue": string | null,"hora_descargue": string | null,"id": string,"m3": number,"material_id": number | null,"material_otro": string | null,"motivo_revision": string | null,"obra_id": string | null,"observaciones": string | null,"punto_cargue": string | null,"punto_descargue": string | null,"receptor_nombre": string | null,"recibido_en": string
@@ -650,6 +682,9 @@ isOneToOne: false
             "asignar":
 { Args: { "p_desde"?: string,"p_equipo"?: string,"p_obra": string,"p_perfil": string }; Returns: string
                            },
+"asignar_operador":
+{ Args: { "p_desde"?: string,"p_equipo": string,"p_perfil": string }; Returns: string
+                           },
 "cerrar_novedad":
 { Args: { "p_corregida_en"?: string,"p_id": string,"p_mecanico_id"?: string,"p_mecanico_nombre": string,"p_orden_trabajo": string }; Returns: undefined
                            },
@@ -709,6 +744,9 @@ isOneToOne: false
 "mi_rol":
 { Args: Record<PropertyKey, never>; Returns: Database["public"]['Enums']["rol_usuario"]
                            },
+"obra_del_equipo":
+{ Args: { "p_en"?: string,"p_equipo": string }; Returns: string
+                           },
 "param":
 { Args: { "p_clave": string }; Returns: Json
                            },
@@ -723,6 +761,9 @@ isOneToOne: false
                            },
 "sumar_motivo":
 { Args: { "p_actual": string,"p_nuevo": string }; Returns: string
+                           },
+"ubicar_equipo":
+{ Args: { "p_desde"?: string,"p_equipo": string,"p_obra": string }; Returns: string
                            }
           }
           Enums: {
