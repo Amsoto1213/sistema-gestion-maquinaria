@@ -69,6 +69,7 @@ void main() {
                   builder: (_) => const ViajeFormPage(
                     asignacion: asignacion,
                     materiales: [Opcion(3, 'Zahorra')],
+                    canteras: ['Obra', 'Arroyo Hondo'],
                   ),
                 ));
               },
@@ -120,6 +121,10 @@ void main() {
     await tester.tap(find.text('Zahorra').last);
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('m3')), '7,5');
+    await tester.ensureVisible(find.text('Arroyo Hondo'));
+    await tester.tap(find.text('Arroyo Hondo'));
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('recibo-viaje')), '2040');
     await tester.enterText(find.byKey(const Key('receptor')), 'Pedro');
     await tester.ensureVisible(find.byKey(const Key('firmar')));
     await tester.tap(find.byKey(const Key('firmar')));
@@ -132,6 +137,8 @@ void main() {
     final p = jsonDecode(fila.payload) as Map<String, dynamic>;
     expect(p['m3'], 7.5);
     expect(p['material_id'], 3);
+    expect(p['cantera'], 'Arroyo Hondo');
+    expect(p['recibo'], '2040');
     expect(p['obra_id'], 'o1');
     final adj = await db.select(db.adjuntosPendientes).get();
     expect(adj.single.categoria, 'firma');

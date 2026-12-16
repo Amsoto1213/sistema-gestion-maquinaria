@@ -24,7 +24,7 @@ const base: ReporteDiarioFila = {
   actividad_otra: null,
   actividad: { nombre: 'Excavación' },
   equipo: { codigo: 'EXC-1', tipo: 'Excavadora', marca: 'HITACHI', linea: 'ZX210', unidad: 'h', tarifa: { tarifa_hora: 140000 } },
-  obra: { nombre: 'Obra Prueba', responsable: 'Ing. Pérez' },
+  obra: { nombre: 'Obra Prueba', responsable: 'Ing. Pérez', contratista: 'UT SLG 23' },
   operador: { nombre: 'Fredy', usuario: 'fredy' },
 };
 
@@ -47,6 +47,7 @@ describe('filasParaExcel', () => {
     expect(celda('Novedades')).toBe('Pinchado, Otro: Manguera suelta');
     expect(celda('Actividad')).toBe('Excavación');
     expect(celda('Ingeniero / responsable')).toBe('Ing. Pérez');
+    expect(celda('Contratista')).toBe('UT SLG 23');
     expect(celda('Tarifa hora')).toBe(140000);
     expect(celda('Valor horas')).toBe(1190000);
     expect(celda('Estado')).toBe('A revisar');

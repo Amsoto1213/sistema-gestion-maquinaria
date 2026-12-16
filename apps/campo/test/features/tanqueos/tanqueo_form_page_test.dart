@@ -80,6 +80,21 @@ void main() {
     expect(p['entregado_a_id'], 'op-1');
   });
 
+  testWidgets('horómetro dañado: guarda sin lectura (el servidor lo deja a revisar)', (tester) async {
+    await abrir(tester, mayor);
+    await tester.tap(find.byKey(const Key('lectura-danada')));
+    await tester.pump();
+    expect(find.byKey(const Key('lectura')), findsNothing);
+    await tester.enterText(find.byKey(const Key('galones')), '20');
+    await tester.tap(find.byKey(const Key('firmar')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('guardar')));
+    await tester.pumpAndSettle();
+    final p = jsonDecode((await cola.pendientes()).single.payload) as Map<String, dynamic>;
+    expect(p['lectura'], isNull);
+    expect(p['galones'], 20);
+  });
+
   testWidgets('equipo menor sin horómetro: no pide lectura', (tester) async {
     await abrir(tester, rana);
     expect(find.byKey(const Key('lectura')), findsNothing);

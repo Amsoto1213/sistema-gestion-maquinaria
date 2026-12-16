@@ -105,6 +105,7 @@ class _InicioConductorPageState extends ConsumerState<InicioConductorPage> {
       builder: (_) => ViajeFormPage(
         asignacion: a,
         materiales: _materiales,
+        canteras: canterasDe(_datos),
         borrador: _borrador,
       ),
     ));

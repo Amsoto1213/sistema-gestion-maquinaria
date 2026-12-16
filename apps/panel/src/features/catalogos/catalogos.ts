@@ -3,7 +3,7 @@ import { supabase } from '../../lib/supabase';
 export async function traerObras() {
   const { data, error } = await supabase
     .from('obras')
-    .select('id, nombre, responsable, activa')
+    .select('id, nombre, responsable, contratista, activa')
     .order('activa', { ascending: false })
     .order('nombre');
   if (error) throw error;
@@ -17,6 +17,14 @@ export async function guardarResponsable(obraId: string, responsable: string) {
   const texto = responsable.trim();
   if (texto.length > 120) throw new Error('El nombre es muy largo (máximo 120 letras).');
   const { error } = await supabase.from('obras').update({ responsable: texto || null }).eq('id', obraId);
+  if (error) throw error;
+}
+
+/** Contratista o cliente de la obra (UT SLG 23, Construarquing…). Vacío lo borra. */
+export async function guardarContratista(obraId: string, contratista: string) {
+  const texto = contratista.trim();
+  if (texto.length > 120) throw new Error('El nombre es muy largo (máximo 120 letras).');
+  const { error } = await supabase.from('obras').update({ contratista: texto || null }).eq('id', obraId);
   if (error) throw error;
 }
 

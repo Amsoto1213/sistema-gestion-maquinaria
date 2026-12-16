@@ -21,6 +21,7 @@ export const COLUMNAS_EXCEL_VIAJES = [
   { titulo: 'Estado', ancho: 10 },
   { titulo: 'Motivo de revisión', ancho: 30 },
   { titulo: 'Recibido', ancho: 16 },
+  { titulo: 'Remisión N.º', ancho: 12 },
 ] as const;
 
 export function filasViajesParaExcel(viajes: ViajeFila[]): Celda[][] {
@@ -42,6 +43,7 @@ export function filasViajesParaExcel(viajes: ViajeFila[]): Celda[][] {
     ESTADOS[v.estado] ?? v.estado,
     v.motivo_revision ?? '',
     horaColombia(v.recibido_en),
+    v.recibo ?? '',
   ]);
 }
 

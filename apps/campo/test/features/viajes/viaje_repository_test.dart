@@ -72,7 +72,7 @@ void main() {
     expect(p.keys.toSet(), {
       'client_id', 'conductor_id', 'equipo_id', 'obra_id', 'fecha', 'capturado_en', 'material_id',
       'material_otro', 'cantera', 'm3', 'hora_cargue', 'hora_descargue', 'punto_cargue',
-      'punto_descargue', 'receptor_nombre', 'observaciones',
+      'punto_descargue', 'receptor_nombre', 'recibo', 'observaciones',
     });
     expect(p['obra_id'], 'obra-1');
     expect(p['fecha'], '2026-12-16');
@@ -82,6 +82,20 @@ void main() {
     expect(p['punto_descargue'], isNull);
     expect(p['receptor_nombre'], 'Pedro');
     expect(p['observaciones'], isNull);
+    expect(p['recibo'], isNull);
+  });
+
+  test('el número de remisión viaja limpio y sobrevive al borrador', () async {
+    final v = NuevoViaje.desdeJson({...viaje().aJson(), 'recibo': ' R-2040 '});
+    expect(v.recibo, ' R-2040 ');
+    await crear().enviar(asignacion: asignacion, viaje: v);
+    expect(enviados.single.$2['recibo'], 'R-2040');
+  });
+
+  test('canterasDe lee la lista y descarta lo que no es texto', () {
+    expect(canterasDe({'canteras': ['Obra', ' Cimaco ', 3, '']}), ['Obra', 'Cimaco']);
+    expect(canterasDe({}), isEmpty);
+    expect(canterasDe(null), isEmpty);
   });
 
   test('material Otro va en texto y sin firma queda anotado', () async {

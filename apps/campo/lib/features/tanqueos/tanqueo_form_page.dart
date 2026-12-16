@@ -31,6 +31,10 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
   Combustible _combustible = Combustible.acpm;
   String? _firma;
   bool _sinFirma = false;
+
+  /// El horómetro u odómetro está dañado: guarda sin lectura y el servidor
+  /// lo deja "a revisar" (nunca se pierde el tanqueo, regla 3).
+  bool _lecturaDanada = false;
   final _fotos = <String>[];
   String? _error;
   bool _guardando = false;
@@ -68,8 +72,10 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
   String? _validar() {
     final lecturaTxt = _lectura.text.trim();
     final lectura = leerNumero(lecturaTxt);
-    if (!_e.esMenor && _e.pideLectura && lectura == null) return 'Escriba el ${_etiquetaLectura.toLowerCase()}.';
-    if (lecturaTxt.isNotEmpty && lectura == null) return 'Revise el ${_etiquetaLectura.toLowerCase()}.';
+    if (!_e.esMenor && _e.pideLectura && !_lecturaDanada && lectura == null) {
+      return 'Escriba el ${_etiquetaLectura.toLowerCase()}.';
+    }
+    if (!_lecturaDanada && lecturaTxt.isNotEmpty && lectura == null) return 'Revise el ${_etiquetaLectura.toLowerCase()}.';
     final g = leerNumero(_galones.text);
     if (g == null || g <= 0) return 'Escriba los galones.';
     if (g > 500) return 'Revise los galones: $g es mucho.';
@@ -98,7 +104,7 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
           despachadoPor: widget.despachadoPor,
           t: NuevoTanqueo(
             equipo: _e,
-            lectura: leerNumero(_lectura.text),
+            lectura: _lecturaDanada ? null : leerNumero(_lectura.text),
             combustible: _combustible,
             galones: leerNumero(_galones.text)!,
             valorCop: valor.isEmpty ? null : int.parse(valor),
@@ -149,8 +155,22 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
               style: const TextStyle(fontSize: 16, color: Colors.black54)),
           const SizedBox(height: 12),
           if (_e.pideLectura || !_e.esMenor) ...[
-            _campo(_lectura, _e.esMenor ? '$_etiquetaLectura (opcional)' : _etiquetaLectura,
-                key: 'lectura', numero: true, grande: true),
+            if (!_lecturaDanada)
+              _campo(_lectura, _e.esMenor ? '$_etiquetaLectura (opcional)' : _etiquetaLectura,
+                  key: 'lectura', numero: true, grande: true),
+            if (!_e.esMenor && _e.pideLectura)
+              CheckboxListTile(
+                key: const Key('lectura-danada'),
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: _lecturaDanada,
+                title: Text(_e.unidad == 'km' ? 'El odómetro no sirve' : 'El horómetro no sirve'),
+                subtitle: _lecturaDanada ? const Text('Se guarda y la oficina lo revisa.') : null,
+                onChanged: (v) => setState(() {
+                  _lecturaDanada = v ?? false;
+                  _error = null;
+                }),
+              ),
             if (anterior != null)
               Padding(
                 padding: const EdgeInsets.only(top: 4),

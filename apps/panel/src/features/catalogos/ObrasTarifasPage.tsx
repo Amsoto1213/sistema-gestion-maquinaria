@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { guardarResponsable, guardarTarifa, traerObras, traerTarifas } from './catalogos';
+import { guardarContratista, guardarResponsable, guardarTarifa, traerObras, traerTarifas } from './catalogos';
 
 const entrada = 'w-full rounded-md border border-slate-300 px-2 py-1 text-sm';
 const boton = 'w-24 shrink-0 rounded-md bg-indigo-600 px-3 py-1 text-sm text-white disabled:opacity-40';
@@ -61,8 +61,8 @@ export function ObrasTarifasPage() {
   return (
     <main className="mx-auto max-w-4xl space-y-6 p-6">
       <section className="rounded-lg bg-white p-5 shadow-sm">
-        <h2 className="text-base font-semibold">Ingeniero o responsable por obra</h2>
-        <p className="mt-1 text-sm text-slate-500">Sale en el control diario y en el Excel de cada reporte de la obra.</p>
+        <h2 className="text-base font-semibold">Obras: ingeniero y contratista</h2>
+        <p className="mt-1 text-sm text-slate-500">Salen en el control diario y en el Excel de cada reporte de la obra.</p>
         {obras.isPending ? (
           <p className="mt-3 text-sm text-slate-500">Cargando…</p>
         ) : obras.isError ? (
@@ -76,13 +76,22 @@ export function ObrasTarifasPage() {
                     {o.nombre}
                     {!o.activa && <span className="ml-2 text-xs text-slate-400">(cerrada)</span>}
                   </td>
-                  <td className="py-2">
+                  <td className="space-y-2 py-2">
                     <CampoGuardable
                       inicial={o.responsable ?? ''}
                       etiqueta={`Responsable de ${o.nombre}`}
-                      placeholder="Nombre del ingeniero o residente"
+                      placeholder="Ingeniero o residente"
                       guardar={async (v) => {
                         await guardarResponsable(o.id, v);
+                        void cliente.invalidateQueries({ queryKey: ['catalogo-obras'] });
+                      }}
+                    />
+                    <CampoGuardable
+                      inicial={o.contratista ?? ''}
+                      etiqueta={`Contratista de ${o.nombre}`}
+                      placeholder="Contratista o cliente"
+                      guardar={async (v) => {
+                        await guardarContratista(o.id, v);
                         void cliente.invalidateQueries({ queryKey: ['catalogo-obras'] });
                       }}
                     />

@@ -14,7 +14,7 @@ const COLUMNAS = `
   firmado_en, capturado_en, recibido_en, actividad_otra,
   actividad:actividades(nombre),
   equipo:equipos(codigo, tipo, marca, linea, unidad, tarifa:tarifas_equipo(tarifa_hora)),
-  obra:obras(nombre, responsable),
+  obra:obras(nombre, responsable, contratista),
   operador:perfiles!reportes_diarios_operador_id_fkey(nombre, usuario)
 `;
 

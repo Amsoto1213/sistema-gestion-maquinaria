@@ -51,6 +51,7 @@ describe('filasViajesParaExcel', () => {
         punto_cargue: 'K0+100',
         punto_descargue: null,
         receptor_nombre: 'Pedro',
+        recibo: 'R-2040',
         observaciones: null,
         estado: 'enviado',
         motivo_revision: null,
@@ -65,5 +66,6 @@ describe('filasViajesParaExcel', () => {
     expect(fila.slice(0, 8)).toEqual(['16/12/2026', 'Vía Turbaco', 'VOL-01', 'ABC123', 'Orlando', 'Zahorra', 'Turbaco', 7.5]);
     expect(fila[12]).toBe('Pedro');
     expect(fila[14]).toBe('Enviado');
+    expect(fila[17]).toBe('R-2040');
   });
 });
