@@ -56,7 +56,7 @@ Diez épicas entran al MVP y release 1.0; tres quedan para después, con el mode
 | E7 | Modo sin conexión | Funciona en obra sin señal (requisito de Nando) | R0.1 – R0.2 |
 | E8 | Panel de la administradora | Ver el día de toda la flota sin cruzar papeles | R0.1 básico, R1.0 completo |
 | E9 | Rendimiento de máquina | Consumo gal/h o km/gal, costo/h, utilización | R1.0 |
-| E10 | Evidencias (fotos y firmas) | Fotos, firmas y adjuntos en el SharePoint de H&N, visibles en el panel | R0.2 |
+| E10 | Evidencias (fotos y firmas) | Fotos, firmas y adjuntos en Supabase Storage con respaldo en el NAS de H&N, visibles en el panel | R0.2 |
 | E11 | Reporte del mecánico | Historial de mantenimiento | Posterior |
 | E12 | Hoja de vida y mantenimiento preventivo | Alertas por horómetro | Posterior |
 | E13 | Telemetría (Localizamos) | Cruce horómetro reportado vs. GPS | Posterior (spike temprano) |
@@ -118,7 +118,7 @@ El backlog tiene 34 ítems y 143 puntos: 132 entran en los 6 sprints del plan y 
 | --- | --- | --- | --- | --- | --- |
 | HU-17 | Como usuario de campo quiero instalar la app y abrirla sin internet | Se instala desde Play Store (prueba interna) o APK. Abre en modo avión con su asignación y catálogos en la base local | M | 5 | S2 |
 | HU-18 | Como usuario de campo quiero guardar el reporte sin señal y que se envíe solo después | Cola local con UUID por reporte. Reintenta al abrir la app, al volver la red y en segundo plano aunque la app esté cerrada. Un reenvío no duplica. Estado visible: pendiente o enviado. Nada se pierde al cerrar la app | M | 8 | S2 |
-| HU-19 | Como usuario de campo quiero tomar fotos y firmas sin señal | Se comprimen a menos de 500 KB y quedan en el almacenamiento de la app; suben a SharePoint (HU-27) después del reporte y se borran del celular solo cuando el servidor confirma | M | 5 | S3 |
+| HU-19 | Como usuario de campo quiero tomar fotos y firmas sin señal | Se comprimen a menos de 500 KB y quedan en el almacenamiento de la app; suben al almacenamiento de evidencias (HU-27) después del reporte y se borran del celular solo cuando el servidor confirma | M | 5 | S3 |
 | HU-20 | Como usuario de campo quiero ver mis últimos reportes y su estado de envío | Últimos 7 días, con indicador pendiente / enviado / error | S | 2 | Después |
 
 ### E8. Panel de la administradora
@@ -157,7 +157,7 @@ El catálogo es configurable: la administradora activa, oculta y ordena resúmen
 
 | ID | Historia | Criterios de aceptación | Prio | Pts | Sprint |
 | --- | --- | --- | --- | --- | --- |
-| HU-27 | Como administradora quiero que fotos, firmas y adjuntos queden en el SharePoint de H&N para usar el almacenamiento que la empresa ya paga | Sitio de SharePoint dedicado, carpeta año / mes / código de equipo. Sube una Edge Function con Microsoft Graph; la app no tiene credenciales de Microsoft. La base guarda drive\_id e item\_id, no URLs. Nombre con el client\_id: un reintento reemplaza, no duplica. El panel muestra miniaturas y foto completa con URL temporal. DoR: acceso de administrador al Microsoft 365, que da Nando | M | 5 | S3 |
+| HU-27 | Como administradora quiero que fotos, firmas y adjuntos queden guardados y respaldados para consultarlos desde el panel | Bucket privado `evidencias` de Supabase Storage, ruta año / mes / código de equipo. Sube una Edge Function; la app no toca el bucket. La base guarda la ruta, no URLs. Nombre con el client\_id: un reintento reemplaza, no duplica. El panel muestra miniaturas y foto completa con URL temporal. Copia de respaldo en el NAS de H&N (ADR-03) | M | 5 | S3 |
 
 ### Habilitadores técnicos y spikes
 
@@ -199,7 +199,7 @@ La app de campo se construye en Flutter con base local SQLite: el celular guarda
 
 &#91;embedded content: arquitectura offline-first · celular, Supabase, panel y telemetría futura\]
 
-El celular escribe primero en su cola local; con señal, Postgres fija obra y equipo y descarta duplicados. Las fotos pasan por una Edge Function al SharePoint de H&N y en la base queda solo su id. El panel lee de la misma base, y Localizamos se conectará después sin cambiar el flujo.
+El celular escribe primero en su cola local; con señal, Postgres fija obra y equipo y descarta duplicados. Las fotos pasan por una Edge Function al bucket `evidencias` de Supabase Storage y en la base queda solo su ruta; una copia nocturna va al NAS de la oficina. El panel lee de la misma base, y Localizamos se conectará después sin cambiar el flujo.
 
 ### Stack
 
@@ -207,8 +207,8 @@ El celular escribe primero en su cola local; con señal, Postgres fija obra y eq
 | --- | --- | --- |
 | Panel de la administradora | React, Vite, TypeScript, Tailwind 4, react-hook-form + Zod, TanStack Query | Nuevo: el proyecto arranca de cero (ADR-07); el código anterior queda en el tag legacy-formularios-v0 como referencia |
 | App de campo | Flutter (Android primero): supabase\_flutter, drift (SQLite), workmanager, cámara con compresión, panel de firma | Nuevo; reemplaza los formularios hechos en React |
-| Backend | Supabase: Postgres, Auth, RLS, Storage, Edge Functions | Igual; Storage solo como respaldo temporal si el acceso a Microsoft 365 se demora |
-| Archivos | Microsoft 365: SharePoint de H&N (sitio Maquinaria) vía Microsoft Graph | Nuevo; usa el almacenamiento que H&N ya paga |
+| Backend | Supabase: Postgres, Auth, RLS, Storage, Edge Functions | Igual |
+| Archivos | Supabase Storage (bucket privado `evidencias`) con respaldo nocturno al NAS UGREEN de la oficina | Decidido el 16-dic-2026 (ADR-03); reemplaza la idea de SharePoint |
 | Calidad | Vitest y flutter\_test, pruebas de RLS (pgTAP o SQL), GitHub Actions | Nuevo |
 | Despliegue | GitHub privado; Vercel Pro (panel); Play Store prueba interna o APK (app); Supabase dev y prod | Separar entornos |
 
@@ -221,26 +221,19 @@ El celular escribe primero en su cola local; con señal, Postgres fija obra y eq
 5. Sin red, la app usa la sesión, el perfil, la asignación y los catálogos guardados en la base local. Si al reconectar el token no se puede renovar, pide login y conserva la cola.
 6. Fotos y firmas se comprimen y quedan en el almacenamiento de la app hasta que su reporte se envía; el sistema no las borra como la caché de un navegador.
 
-### Fotos y adjuntos en Microsoft 365
+### Fotos y adjuntos en Supabase Storage
 
-Fotos, firmas y adjuntos se guardan en un sitio de SharePoint de H&N y Supabase solo guarda el identificador de cada archivo. La app nunca habla con Microsoft: lo hace una Edge Function con credenciales de aplicación.
+Fotos, firmas y adjuntos se guardan en el bucket privado `evidencias` de Supabase Storage y la tabla `adjuntos` guarda su ruta. Nadie toca el bucket directo: lo hacen dos Edge Functions con la service role.
 
 1. La foto se comprime y queda en el celular junto al reporte.
 2. Con señal, la cola envía primero el reporte y luego cada archivo a la Edge Function `subir-adjunto`.
-3. La función valida la sesión y que el reporte sea del usuario, y sube el archivo con Graph a `Maquinaria/año/mes/código/tipo_clientid_n.jpg`. Si ya existe, lo reemplaza: un reintento no duplica.
-4. Registra en `adjuntos` el `drive_id`, el `item_id` y el `web_url`. El celular borra su copia solo cuando recibe esa confirmación.
-5. El panel pide miniaturas y fotos a la función `adjunto-url`, que devuelve una URL temporal de Graph. Esa URL vence pronto y Microsoft indica no guardarla; por eso la base guarda el id. Con su cuenta de Microsoft 365, la administradora también abre la carpeta en SharePoint con el `web_url`.
+3. La función valida la sesión y que el reporte sea del usuario, y guarda el archivo en `año/mes/código/entidad_clientid_categoriaN.ext`. Si ya existe, lo reemplaza: un reintento no duplica.
+4. Registra en `adjuntos` la ruta (`ruta_storage`). El celular borra su copia solo cuando recibe esa confirmación.
+5. El panel pide miniaturas y fotos a la función `adjunto-url`, que devuelve una URL firmada que vence pronto; por eso la base guarda la ruta y no la URL.
 
-**Lo que hay que configurar con Nando (dueño de H&N y administrador del Microsoft 365) antes del 13 de noviembre** (inicio de S3):
+**Respaldo en el NAS UGREEN de la oficina.** Supabase Pro respalda la base a diario, pero no los archivos del bucket. Cada noche un contenedor del NAS copia lo nuevo del bucket (API S3 de Storage) y un `pg_dump` de la base de prod. Las claves viven solo en el NAS, nunca en Git ni en la app. Es la copia fuera de la nube si se pierde el proyecto o se borra algo por error.
 
-| Elemento | Para qué |
-| --- | --- |
-| Sitio de SharePoint dedicado ("Maquinaria"), no un OneDrive personal | Si un empleado se va, su OneDrive se borra con los archivos |
-| App Registration en Microsoft Entra ID con permiso de aplicación Sites.Selected y consentimiento de administrador | La app accede sin usuario y sin ver el resto de la empresa |
-| Rol write de la app sobre ese sitio, otorgado por un administrador | Sites.Selected no da acceso a nada hasta este paso |
-| Tenant ID, Client ID y certificado o secreto | Van como secretos de las Edge Functions; nunca en la app ni en Git |
-| Cuota disponible y política de retención del sitio | Una foto comprimida pesa menos de 500 KB: mil fotos ocupan menos de 0,5 GB |
-| Responsable de renovar el secreto | Los secretos de Entra vencen; si vence, las fotos dejan de subir hasta renovarlo |
+Por qué no SharePoint (16-dic-2026, con el visto bueno de Nando): una sola plataforma que ya funciona en prod desde S3, sin App Registration ni secretos de Entra que venzan, y sin depender de la administración del Microsoft 365. El costo de Storage para el volumen esperado (fotos < 500 KB, mil fotos < 0,5 GB) cabe en el plan Pro. Las columnas `drive_id`, `item_id` y `web_url` de `adjuntos` quedan sin uso; si algún día se migra, la columna `proveedor` lo permite sin rehacer el esquema.
 
 ### Modelo de datos (T-02)
 
@@ -263,7 +256,7 @@ Desde el 11 de octubre de 2026 el proyecto arranca de cero (ADR-07). El modelo c
 | solicitudes\_combustible (nueva) | Equipo, solicitante, nota, estado, tanqueo que la cierra |
 | auditoria (nueva) | Quién, cuándo, tabla, valor anterior, valor nuevo, motivo |
 | Todas las de reportes | `client_id` único, `capturado_en`, `recibido_en`, estado (enviado, a revisar, anulado) |
-| adjuntos | Reporte (tipo y client\_id), categoría (foto, firma, adjunto), orden, proveedor (sharepoint o supabase), drive\_id, item\_id, web\_url, tamaño. Único por reporte, categoría y orden. No guarda URLs de descarga |
+| adjuntos | Reporte (tipo y client\_id), categoría (foto, firma, adjunto), orden, proveedor (hoy siempre supabase), ruta\_storage, tamaño. Único por reporte, categoría y orden. No guarda URLs de descarga |
 | v\_rendimiento\_equipo (vista) | Cálculos de HU-24 en SQL, no en el front |
 
 Obra, equipo y fecha los fija un trigger desde la asignación vigente en `capturado_en`; lo que mande el cliente en esos campos se ignora.
@@ -276,7 +269,7 @@ Obra, equipo y fecha los fija un trigger desde la asignación vigente en `captur
 | --- | --- | --- | --- |
 | 01 | App Flutter offline-first con cola de salida en SQLite (drift) | PWA con IndexedDB (versión anterior); motor de sincronización (PowerSync, ElectricSQL) | Aparece un operador con iPhone (poco probable): Flutter compila para iOS, pero distribuir requiere cuenta Apple Developer |
 | 02 | Obra, equipo y fecha los asigna el servidor | El operador los elige (versión anterior) | — |
-| 03 | Fotos, firmas y adjuntos en el SharePoint de H&N vía Microsoft Graph (Sites.Selected), desde el MVP | Supabase Storage (costo aparte y otra cuota que vigilar, cuando H&N ya paga Microsoft 365) | IT no entrega credenciales a tiempo: Storage temporal y migración por la columna proveedor |
+| 03 | Fotos, firmas y adjuntos en Supabase Storage (bucket privado `evidencias`), con respaldo nocturno al NAS UGREEN de la oficina. Decidido el 16-dic-2026 con el visto bueno de Nando; antes decía SharePoint | SharePoint de H&N vía Microsoft Graph (otra plataforma, App Registration y secretos que vencen, depende del administrador del Microsoft 365) | El volumen de fotos supera la cuota del plan Pro o H&N exige tener los archivos en Microsoft 365: la columna `proveedor` permite migrar |
 | 04 | Un registro por viaje de volqueta | Un registro por día con totales | — (confirmado por H&N) |
 | 05 | Panel web en React, separado de la app de campo; ambos sobre la misma base | Flutter web para todo | Mantener dos frontends pesa más que hacer tablas y exportes en Flutter web |
 | 06 | Telemetría en tablas aditivas; nada del MVP depende de ella | Esperar la API antes de construir | Localizamos entrega API o exportación |
@@ -292,7 +285,7 @@ Seis sprints de 2 semanas llevan a la release 1.0 el 22 de enero de 2027, con un
 | --- | --- | --- | --- | --- |
 | S1 | Base sólida y control diario nuevo | T-01, T-02, T-04, HU-01, HU-07, HU-11 | 21 | Operador envía el control diario con obra y equipo automáticos |
 | S2 | Sin conexión + primera vista de la administradora | HU-17, HU-18, HU-21, T-03 | 21 | Reporte en modo avión que llega solo; admin filtra y exporta |
-| S3 | Preoperacional y evidencias en SharePoint | HU-08, HU-09, HU-19, HU-27 | 21 | Preoperacional sin señal con foto de un ítem en M; la foto llega a SharePoint y se ve en el panel; un freno en M deja la máquina No apta y la alerta aparece en el panel |
+| S3 | Preoperacional y evidencias | HU-08, HU-09, HU-19, HU-27 | 21 | Preoperacional sin señal con foto de un ítem en M; la foto llega al almacenamiento de evidencias y se ve en el panel; un freno en M deja la máquina No apta y la alerta aparece en el panel |
 | S4 | Combustible y volquetas | HU-13, HU-15, HU-16, HU-14 | 19 | Tanqueo de equipo menor con firma; viaje con solicitud de combustible atendida |
 | S5 | Tablero y rendimiento | HU-22, HU-24, HU-29, HU-04, HU-05 | 26 | Tablero del día y tabla gal/h con datos del piloto; la administradora oculta un resumen y cambia el corte semanal |
 | S6 | Cierre y salida a toda la flota | HU-23, HU-03, HU-12, HU-06, HU-02, HU-28, HU-30 | 24 | Admin crea un usuario, restablece una clave y reasigna un equipo; corrección auditada; novedad cerrada con orden de trabajo; capacitación del resto de la flota |
@@ -304,8 +297,6 @@ S5 y S6 quedan en 26 y 24 puntos, por encima de los 21 del resto. Si la velocida
 - **R0.1 Piloto (fin de S2):** control diario sin conexión para 2 operadores de una obra; la administradora consulta y exporta.
 - **R0.2 Campo completo (fin de S4):** los 4 formularios en uso por los 4 roles de la obra piloto.
 - **R1.0 Flota completa (fin de S6):** panel y rendimiento; se capacita y se suma el resto de la flota.
-
-Si las credenciales de Microsoft 365 no llegan antes del cierre de S2, HU-27 arranca sobre Supabase Storage y la migración a SharePoint pasa a S5; la columna proveedor de adjuntos lo permite sin rehacer el esquema.
 
 **Ajustes al roadmap original**
 
@@ -326,7 +317,7 @@ No quedan preguntas abiertas para H&N. Falta definir la obra piloto (Q4): no blo
 | 2 | Celulares propios, Android de gama baja o media; un iPhone es muy improbable | Android primero; app liviana, fotos comprimidas y borradas del celular al subir |
 | 7 | Materiales: un registro por viaje | ADR-04 confirmado; HU-15 sin cambios |
 | 9 | Siempre primero el preoperacional | HU-11 se habilita solo con el preoperacional del día enviado |
-| 12 | Nando, dueño de H&N, administra el Microsoft 365 y da el acceso | HU-27 sin bloqueo externo; la configuración se hace con él |
+| 12 | Nando, dueño de H&N, administra el Microsoft 365 y da el acceso | Ya no aplica: el 16-dic-2026 se eligió Supabase Storage + NAS (ADR-03) |
 | 3 | Hay un encargado de combustible por obra | HU-13: la obra se toma de la asignación del encargado, sin selector |
 | 6 | Materiales: firma cualquier persona en obra. Control diario: firma la administradora, destinataria del formulario, cuando lo recibe | HU-15 desbloqueada: nombre en texto libre + firma. HU-11 desbloqueada: la app no pide receptor; la administradora firma en el panel y el reporte pasa de Pendiente de firma a Firmado |
 | 1 | Formato vigente: FT-SST-001 v2 (oct-2026), uno por familia de equipo (VC, VL, EX, ML, CP); reemplaza al v1 y cubre los vehículos que usaban FT-CM-013. Firma el operador y da Vo.Bo. la administradora, que es la supervisora. No manejan turnos (a futuro, sin definir) | HU-08 y HU-09 desbloqueadas: la plantilla sale de la familia del equipo. Un preoperacional por equipo y día; campo turno opcional en el modelo. HU-28 nueva por el ciclo de novedades del v2 |
@@ -347,7 +338,7 @@ No quedan preguntas abiertas para H&N. Falta definir la obra piloto (Q4): no blo
 | Reportes que llegan tarde chocan entre sí | Alta | Se guardan como "a revisar", nunca se rechazan |
 | Los operadores no adoptan la app | Media | Pantallas de un solo paso, piloto pequeño, capacitación en obra |
 | Los Vo.Bo. diarios se acumulan en el panel sin darse | Media | Vo.Bo. en lote con la firma guardada; el tablero muestra los pendientes y pone primero los RESTR.; el campo no espera ninguna firma |
-| El acceso a Microsoft 365 se demora | Baja | Nando es el dueño y da el acceso; configurarlo con él en la semana de validación. Si hace falta, Supabase Storage temporal y migración por la columna proveedor |
+| Se pierden fotos por un borrado o por perder el proyecto de Supabase | Baja | Respaldo nocturno del bucket y de la base al NAS de la oficina (ADR-03) |
 | Vence el secreto de la app y las fotos dejan de subir | Baja | Certificado en vez de secreto o recordatorio de renovación; el celular conserva las fotos hasta que suban |
 | Cambios frecuentes de requisitos | Alta | Proceso de cambio (abajo) |
 | Capacidad de un solo desarrollador | Alta | Recalibrar la velocidad tras S1 y recortar por MoSCoW, no por calidad |

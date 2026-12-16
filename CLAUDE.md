@@ -38,7 +38,7 @@ cd apps/panel && npm run typecheck && npm run lint && npm test && npm run build 
 2. **El servidor manda.** Persona, obra, equipo y fecha los fija el trigger `t10_contexto` desde la asignación vigente. El cliente los manda solo como respaldo. Excepción: el conductor de volqueta elige la obra de cada viaje (atiende una o más obras).
 3. **Nunca rechazar un reporte de campo por regla de negocio.** Se guarda con `estado = 'a_revisar'` y `motivo_revision`. Un reporte hecho sin señal que se rechaza es un dato perdido.
 4. **Offline first.** La app escribe primero en SQLite (drift) y una cola envía. Sin red usa lo que trajo `rpc('datos_campo')`. Fotos < 500 KB; se borran del celular solo cuando el servidor confirma.
-5. **Fotos en SharePoint** por la Edge Function `subir-adjunto` (Microsoft Graph, Sites.Selected). La base guarda `drive_id` e `item_id`, nunca URLs de descarga.
+5. **Fotos en Supabase Storage** (bucket privado `evidencias`) por la Edge Function `subir-adjunto`; el panel las ve con URL temporal de `adjunto-url`. La base guarda `ruta_storage`, nunca URLs de descarga. Respaldo al NAS de la oficina (ADR-03, decidido el 16-dic-2026: Supabase por encima de SharePoint).
 6. **Login sin correo.** Auth usa un correo sintético `<usuario>@hyn.local` (parámetro `dominio_usuarios`). La persona solo ve su usuario.
 7. **Concepto del preoperacional:** NO APTO si hay un crítico en M, RESTR. si hay otro M, APTO si no. Se calcula en el celular (bloqueo sin señal) y en el servidor (verdad).
 
