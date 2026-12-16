@@ -4,6 +4,8 @@
 //   SUPABASE_URL=https://<ref>.supabase.co SUPABASE_SERVICE_ROLE_KEY=... \
 //   node --experimental-strip-types importar_maestro.ts \
 //     --xlsx ../../Formato_Preoperacional.xlsx --obra "Obra Prueba" [--dry-run]
+//   Con la codificación de H&N (25 equipos, dic-2026):
+//     --xlsx "MTO-CODIFICACION DE QUIPOS Y VEHICULOS.xlsx" --hoja "COD EQUIPOS -VEHICULOS " --obra ...
 //
 // La service role key solo vive en el entorno de esta ejecución (CLAUDE.md:
 // nunca en apps/ ni en Git). Se puede correr varias veces: no duplica nada
@@ -67,17 +69,25 @@ async function leerMaestro(ruta: string, hoja: string): Promise<FilaMaestro[]> {
       }
       return;
     }
-    const col = (nombre: string) => valores[encabezado!.get(nombre) ?? -1] ?? '';
+    // Acepta la hoja EQUIPOS del FT-SST-001 v2 y la codificación de H&N
+    // (MTO-CODIFICACION, hoja "COD EQUIPOS -VEHICULOS"), que nombra distinto las columnas.
+    const col = (...nombres: string[]) => {
+      for (const n of nombres) {
+        const i = encabezado!.get(n);
+        if (i !== undefined) return valores[i] ?? '';
+      }
+      return '';
+    };
     filas.push({
       codigo: col('CODIGO INTERNO'),
-      equipo: col('EQUIPO / VEHICULO'),
+      equipo: col('EQUIPO / VEHICULO', 'EQUIPO- VEHICULO', 'EQUIPO - VEHICULO'),
       marca: col('MARCA'),
       linea: col('LINEA'),
       placa: col('PLACA'),
-      modelo: col('MODELO (ANO)'),
+      modelo: col('MODELO (ANO)', 'MODELO -ANO', 'MODELO - ANO'),
       motor: col('NO. MOTOR'),
-      serie: col('NO. SERIE / VIN'),
-      operador: col('OPERADOR ASIGNADO'),
+      serie: col('NO. SERIE / VIN', 'NO. SERIE'),
+      operador: col('OPERADOR ASIGNADO', 'OPERADOR'),
       notas: col('NOTAS DE DEPURACION DE DATOS'),
     });
   });
