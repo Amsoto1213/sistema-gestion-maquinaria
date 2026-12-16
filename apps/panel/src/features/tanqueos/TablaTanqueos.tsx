@@ -4,7 +4,7 @@ import { ESTADOS, fechaCorta, horaColombia } from '../reportes/formato';
 import { textoReceptor, type TanqueoFila } from './consulta';
 
 const num = (v: number | null, dec = 1) => (v === null ? '—' : Number(v).toLocaleString('es-CO', { maximumFractionDigits: dec }));
-const COLUMNAS = ['Fecha', 'Obra', 'Equipo', 'Lectura', 'Combustible', 'Galones', 'Valor', 'Despachó', 'Recibió', 'Estado', 'Hora'];
+const COLUMNAS = ['Fecha', 'Recibo', 'Obra', 'Equipo', 'Lectura', 'Combustible', 'Galones', 'Precio galón', 'Valor', 'Despachó', 'Recibió', 'Estado', 'Hora'];
 
 /** Tanqueos (HU-13) con firma de quien recibe y fotos en el detalle. */
 export function TablaTanqueos({ filas, atenuada }: { filas: TanqueoFila[]; atenuada: boolean }) {
@@ -13,7 +13,7 @@ export function TablaTanqueos({ filas, atenuada }: { filas: TanqueoFila[]; atenu
   return (
     <>
       <p className="border-b px-3 py-2 text-sm text-slate-600">
-        {num(galones)} galones en esta página (sin anulados).
+        {num(galones, 3)} galones en esta página (sin anulados).
       </p>
       <table className="w-full text-left text-sm">
         <thead className="border-b bg-slate-50 text-slate-600">
@@ -39,13 +39,15 @@ export function TablaTanqueos({ filas, atenuada }: { filas: TanqueoFila[]; atenu
                   </button>
                 </td>
                 <td className="px-3 py-2 whitespace-nowrap">{fechaCorta(t.fecha)}</td>
+                <td className="px-3 py-2 whitespace-nowrap text-slate-600">{t.recibo ?? '—'}</td>
                 <td className="px-3 py-2">{t.obra?.nombre ?? '—'}</td>
                 <td className="px-3 py-2 whitespace-nowrap" title={t.equipo?.tipo}>{t.equipo?.codigo}</td>
                 <td className="px-3 py-2 text-right">
                   {num(t.lectura)} {t.lectura !== null && t.equipo?.unidad !== 'ninguna' && t.equipo?.unidad}
                 </td>
                 <td className="px-3 py-2">{t.combustible === 'gasolina' ? 'Gasolina' : 'ACPM'}</td>
-                <td className="px-3 py-2 text-right">{num(t.galones)}</td>
+                <td className="px-3 py-2 text-right">{num(t.galones, 3)}</td>
+                <td className="px-3 py-2 text-right">{t.precio_galon === null ? '—' : `$${num(t.precio_galon, 0)}`}</td>
                 <td className="px-3 py-2 text-right">{t.valor_cop === null ? '—' : `$${num(t.valor_cop, 0)}`}</td>
                 <td className="px-3 py-2">{t.despachador?.nombre}</td>
                 <td className="px-3 py-2">{textoReceptor(t)}</td>

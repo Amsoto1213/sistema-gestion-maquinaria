@@ -28,6 +28,8 @@ class NuevoTanqueo {
     required this.galones,
     required this.valorCop,
     required this.entregadoA,
+    this.precioGalon,
+    this.recibo,
     this.firma,
     this.fotos = const [],
   });
@@ -35,8 +37,15 @@ class NuevoTanqueo {
   final EquipoTanqueo equipo;
   final double? lectura;
   final Combustible combustible;
+  /// Hasta tres decimales: H&N despacha por pesos (600.000 / 10.880 = 55,147).
   final double galones;
   final int? valorCop;
+
+  /// Precio del galón en este despacho (cambia de un tanqueo a otro).
+  final double? precioGalon;
+
+  /// Número del recibo en papel, si lo hay.
+  final String? recibo;
 
   /// Nombre de quien recibe. Si es el operador asignado, va su id.
   final String entregadoA;
@@ -110,8 +119,10 @@ class TanqueoRepository {
       'capturado_en': instante.toUtc().toIso8601String(),
       'lectura': t.lectura,
       'combustible': t.combustible.valor,
-      'galones': (t.galones * 10).round() / 10,
-      'valor_cop': t.valorCop,
+      'galones': (t.galones * 1000).round() / 1000,
+      'precio_galon': t.precioGalon,
+      'valor_cop': t.valorCop ?? valorCalculado(t.galones, t.precioGalon),
+      'recibo': (t.recibo ?? '').trim().isEmpty ? null : t.recibo!.trim(),
       'entregado_a_id': esOperador ? t.equipo.operadorId : null,
       'entregado_a_nombre': t.firma == null ? '${recibe ?? nombre} $notaSinFirma'.trim() : recibe,
     };
@@ -169,6 +180,17 @@ class TanqueoRepository {
     ];
   }
 
+  /// Precio del galón del último tanqueo de este celular que lo tenga: el
+  /// formulario lo prellena (casi nunca cambia en el día).
+  Future<double?> ultimoPrecio() async {
+    for (final f in await cola.deTipo(tipo)) {
+      final p = jsonDecode(f.payload) as Map<String, dynamic>;
+      final precio = p['precio_galon'];
+      if (precio is num) return precio.toDouble();
+    }
+    return null;
+  }
+
   /// Los de hoy (fecha de Colombia).
   Future<List<TanqueoDeHoy>> deHoy() async {
     final hoy = fechaColombia(_ahora());
@@ -186,6 +208,23 @@ List<SolicitudPendiente> pendientesSinAtender(List<SolicitudPendiente> pendiente
   ];
 }
 
-/// "12,5": un decimal, con coma.
-String formatoGalones(double g) =>
-    (g == g.roundToDouble() ? g.toStringAsFixed(0) : g.toStringAsFixed(1)).replaceAll('.', ',');
+/// Valor en pesos = galones × precio, redondeado; null si falta el precio.
+int? valorCalculado(double galones, double? precio) => precio == null ? null : (galones * precio).round();
+
+/// "55,147", "12,5", "20": hasta tres decimales, sin ceros de sobra, con coma.
+String formatoGalones(double g) {
+  var t = g.toStringAsFixed(3);
+  if (t.contains('.')) t = t.replaceFirst(RegExp(r'\.?0+$'), '');
+  return t.replaceAll('.', ',');
+}
+
+/// "600.000": pesos con punto de miles.
+String formatoPesos(int v) {
+  final s = v.abs().toString();
+  final b = StringBuffer(v < 0 ? '-' : '');
+  for (var i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) b.write('.');
+    b.write(s[i]);
+  }
+  return b.toString();
+}
