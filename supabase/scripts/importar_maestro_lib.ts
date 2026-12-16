@@ -54,8 +54,10 @@ export function sinTildes(texto: string): string {
 }
 
 /** Texto de la hoja ("CAMIONETA NAVARA", "RODILLO TÁNDEM (BENITÍN)") → tipos_equipo.codigo */
-export function tipoDeEquipo(texto: string): string | null {
+export function tipoDeEquipo(texto: string, linea = ''): string | null {
   const u = sinTildes(texto).toUpperCase();
+  // La codificación dice solo "VIBRO": el Ammann ARX es rodillo tándem (benitín).
+  if (u.includes('VIBRO') && /^ARX/i.test(linea.trim())) return 'RODILLO_TANDEM';
   const reglas: [string, string][] = [
     ['MINIEXCAVADORA', 'MINIEXCAVADORA'],
     ['RETROEXCAVADORA', 'RETROEXCAVADORA'],
@@ -69,9 +71,34 @@ export function tipoDeEquipo(texto: string): string | null {
     ['RODILLO', 'RODILLO_TANDEM'],
     ['BENITIN', 'RODILLO_TANDEM'],
     ['VIBROCOMPACTADOR', 'VIBROCOMPACTADOR'],
+    ['VIBRO', 'VIBROCOMPACTADOR'], // "VIBRO BOMAG", "VIBRO ANMANN" en la codificación
   ];
   return reglas.find(([patron]) => u.includes(patron))?.[1] ?? null;
 }
+
+/** "EXC-1" → "EXC-01", "cp-2" → "CP-02": H&N escribe el número con dos dígitos. */
+export function normalizarCodigo(codigo: string): string {
+  const c = codigo.trim().toUpperCase().replace(/\s+/g, '');
+  const m = /^([A-Z]{2,4})-?(\d{1,3})$/.exec(c);
+  return m ? `${m[1]}-${m[2].padStart(2, '0')}` : c;
+}
+
+/**
+ * Datos que la codificación trae distintos de la tarjeta de propiedad, la licencia
+ * de tránsito o la póliza (revisión del 16-dic-2026). Manda el documento: se aplica
+ * solo si la fila trae el dato viejo, y queda en el reporte.
+ */
+export const CORRECCIONES_DOCUMENTO: Record<string, { de: Partial<FilaMaestro>; a: Partial<FilaMaestro>; fuente: string }> = {
+  'VOL-02': { de: { serie: '1FVG3DV7RHD7646' }, a: { motor: '471952S1089938', serie: '1FVHG3DV2RHVD7649' }, fuente: 'póliza de QJZ862' },
+  'VOL-03': { de: { serie: '1FVHG3DV2RHVD7649' }, a: { motor: '471952S1084337', serie: '1FVHG3DV7RHVD7646' }, fuente: 'póliza de QJZ870' },
+  'VH-01': { de: { serie: 'YQ09U4958' }, a: { linea: 'NHR', motor: '1P7694', serie: '9GDNLR55XFB037573' }, fuente: 'licencia de tránsito de WGU838' },
+  'VH-02': { de: { serie: 'CAT0140KVSZL02249' }, a: { motor: 'YD25335930T', serie: 'MNTVCUD40Z0037803' }, fuente: 'licencia de tránsito de BPR848' },
+  'RC-03': { de: { serie: 'CAT00416LH9P01288' }, a: { serie: 'CAT00416CH9P01280' }, fuente: 'tarjeta de registro MC764767' },
+  'MN-01': { de: { motor: '8FJ2441' }, a: { motor: '02E0101' }, fuente: 'tarjeta de registro MC702614' },
+  'MN-02': { de: { motor: 'BFJ2441' }, a: { motor: '8FJ2441' }, fuente: 'tarjeta de registro MI025827' },
+  'RC-02': { de: { linea: '8760' }, a: { linea: 'B760' }, fuente: 'hoja de vida del maestro de equipos' },
+  'MN-05': { de: { motor: '' }, a: { motor: 'IR85246U114486M' }, fuente: 'tarjeta de registro MC774274' },
+};
 
 export function claveOperador(nombre: string): string {
   return sinTildes(nombre).toUpperCase().replace(/\s+/g, ' ').trim();
@@ -113,6 +140,14 @@ export function validarClave(clave: string): string | null {
   return null;
 }
 
+const MARCAS: Record<string, string> = { HITACHY: 'HITACHI', ANMANN: 'AMMANN', HIUNDAY: 'HYUNDAI', CHEVOLET: 'CHEVROLET' };
+
+/** Corrige la ortografía de marcas que la codificación escribe distinto. */
+export function normalizarMarca(marca: string): string {
+  const m = marca.trim().toUpperCase();
+  return MARCAS[m] ?? marca.trim();
+}
+
 function vacioANulo(valor: string): string | null {
   const v = valor.trim();
   return v === '' ? null : v;
@@ -123,10 +158,24 @@ export function planificar(filas: FilaMaestro[]): Plan {
   const equipos: EquipoPlan[] = [];
   const usados = new Set<string>();
 
-  for (const f of filas) {
-    const codigo = f.codigo.trim().toUpperCase();
+  for (const original of filas) {
+    const codigo = normalizarCodigo(original.codigo);
     if (!codigo) continue;
-    const tipo = tipoDeEquipo(f.equipo);
+    let f = original;
+    const crudo = original.codigo.trim().toUpperCase();
+    if (crudo !== codigo) {
+      avisos.push({ codigo, nivel: 'info', mensaje: `Código "${crudo}" cargado como ${codigo}.` });
+    }
+    const corr = CORRECCIONES_DOCUMENTO[codigo];
+    if (corr && Object.entries(corr.de).every(([k, v]) => (f[k as keyof FilaMaestro] ?? '').trim().toUpperCase() === v)) {
+      f = { ...f, ...corr.a };
+      avisos.push({
+        codigo,
+        nivel: 'aviso',
+        mensaje: `La hoja no coincide con la ${corr.fuente}: se cargó ${Object.entries(corr.a).map(([k, v]) => `${k} ${v}`).join(', ')}. Corregir la codificación.`,
+      });
+    }
+    const tipo = tipoDeEquipo(f.equipo, f.linea);
     if (!tipo) {
       avisos.push({
         codigo,
@@ -140,7 +189,7 @@ export function planificar(filas: FilaMaestro[]): Plan {
     equipos.push({
       codigo,
       tipo,
-      marca: vacioANulo(f.marca),
+      marca: vacioANulo(normalizarMarca(f.marca)),
       linea: vacioANulo(f.linea),
       placa: vacioANulo(f.placa),
       modelo_anio: Number.isFinite(anio) ? anio : null,

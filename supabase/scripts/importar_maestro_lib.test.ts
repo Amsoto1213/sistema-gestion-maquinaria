@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   generarClave,
+  normalizarCodigo,
+  normalizarMarca,
   planificar,
   tipoDeEquipo,
   usuarioBase,
@@ -50,32 +52,32 @@ test('serie duplicada: ambos equipos quedan sin serie y se reporta', () => {
 test('placa pendiente solo en vehículos con placa; motor faltante en todos', () => {
   const plan = planificar([
     fila({ codigo: 'VOL-02', equipo: 'VOLQUETA', operador: 'LUIS JIMENEZ' }),
-    fila({ codigo: 'EXC-1', equipo: 'EXCAVADORA', operador: 'ANA PEREZ' }),
+    fila({ codigo: 'EXC-01', equipo: 'EXCAVADORA', operador: 'ANA PEREZ' }),
     fila({ codigo: 'MN-01', equipo: 'MINICARGADOR', motor: '', operador: 'SEBASTIAN PALACIN' }),
   ]);
   const msgs = plan.avisos.map((a) => `${a.codigo}:${a.mensaje}`);
   assert.ok(msgs.includes('VOL-02:Placa pendiente por registrar.'));
-  assert.ok(!msgs.some((m) => m.startsWith('EXC-1:Placa')));
+  assert.ok(!msgs.some((m) => m.startsWith('EXC-01:Placa')));
   assert.ok(msgs.includes('MN-01:Falta el número de motor.'));
 });
 
 test('operadores: rol por tipo, sin operador, sin apellido y usuario único', () => {
   const plan = planificar([
     fila({ codigo: 'VOL-01', equipo: 'VOLQUETA', operador: 'BALDOMERO TORRES' }),
-    fila({ codigo: 'EXC-1', equipo: 'EXCAVADORA', operador: 'FREDY' }),
+    fila({ codigo: 'EXC-01', equipo: 'EXCAVADORA', operador: 'FREDY' }),
     fila({ codigo: 'RC-01', equipo: 'RETROEXCAVADORA', operador: 'SIN ASIGNAR' }),
     fila({ codigo: 'MEX-01', equipo: 'MINIEXCAVADORA', operador: 'LUIS PEREZ' }),
     fila({ codigo: 'MEX-02', equipo: 'MINIEXCAVADORA', operador: 'Luis  Perez' }),
   ]);
   const por = Object.fromEntries(plan.operadores.map((o) => [o.equipo, o]));
   assert.equal(por['VOL-01'].rol, 'volquetero');
-  assert.equal(por['EXC-1'].rol, 'operador');
-  assert.equal(por['EXC-1'].usuario, 'fredy');
+  assert.equal(por['EXC-01'].rol, 'operador');
+  assert.equal(por['EXC-01'].usuario, 'fredy');
   assert.equal(por['RC-01'], undefined);
   // la misma persona en dos equipos: gana el primero y se avisa
   assert.equal(plan.operadores.filter((o) => o.nombre === 'Luis Perez').length, 1);
   assert.ok(plan.avisos.some((a) => a.codigo === 'MEX-02' && /ya está asignado a MEX-01/.test(a.mensaje)));
-  assert.ok(plan.avisos.some((a) => a.codigo === 'EXC-1' && /sin apellido/.test(a.mensaje)));
+  assert.ok(plan.avisos.some((a) => a.codigo === 'EXC-01' && /sin apellido/.test(a.mensaje)));
 });
 
 test('tipo desconocido no se carga y es bloqueante', () => {
@@ -89,4 +91,31 @@ test('validarClave: mínimo 6 y sin espacios', () => {
   assert.match(validarClave('abc12')!, /al menos 6/);
   assert.match(validarClave('abc 123')!, /espacios/);
   assert.equal(validarClave(generarClave()), null);
+});
+
+test('codificación de H&N: códigos con dos dígitos, marcas y vibros', () => {
+  assert.equal(normalizarCodigo('EXC-1'), 'EXC-01');
+  assert.equal(normalizarCodigo(' cp-2 '), 'CP-02');
+  assert.equal(normalizarCodigo('MN-05'), 'MN-05');
+  assert.equal(normalizarCodigo('VOL-001'), 'VOL-001');
+  assert.equal(normalizarMarca('HITACHY'), 'HITACHI');
+  assert.equal(tipoDeEquipo('VIBRO', 'ARX26-2'), 'RODILLO_TANDEM');
+  assert.equal(tipoDeEquipo('VIBRO', 'BW219'), 'VIBROCOMPACTADOR');
+  const plan = planificar([fila({ codigo: 'EXC-1', equipo: 'EXCAVADORA', marca: 'HITACHY', operador: 'FREDY GOMEZ' })]);
+  assert.equal(plan.equipos[0].codigo, 'EXC-01');
+  assert.equal(plan.equipos[0].marca, 'HITACHI');
+  assert.ok(plan.avisos.some((a) => a.codigo === 'EXC-01' && /cargado como EXC-01/.test(a.mensaje)));
+});
+
+test('codificación de H&N: manda la tarjeta o la póliza cuando la hoja trae el dato viejo', () => {
+  const plan = planificar([
+    fila({ codigo: 'VOL-02', equipo: 'VOLQUETA', placa: 'QJZ862', motor: '471952S1084337', serie: '1FVG3DV7RHD7646', operador: 'LUIS JIMENEZ' }),
+    fila({ codigo: 'VOL-03', equipo: 'VOLQUETA', placa: 'QJZ870', motor: '471952S1089938', serie: '1FVHG3DV2RHVD7649', operador: 'KEVIN MARRUGO' }),
+  ]);
+  const por = Object.fromEntries(plan.equipos.map((e) => [e.codigo, e]));
+  assert.equal(por['VOL-02'].serie, '1FVHG3DV2RHVD7649');
+  assert.equal(por['VOL-02'].motor, '471952S1089938');
+  assert.equal(por['VOL-03'].serie, '1FVHG3DV7RHVD7646');
+  assert.ok(!plan.avisos.some((a) => /Serie duplicada/.test(a.mensaje)));
+  assert.ok(plan.avisos.some((a) => a.codigo === 'VOL-02' && /póliza de QJZ862/.test(a.mensaje)));
 });
