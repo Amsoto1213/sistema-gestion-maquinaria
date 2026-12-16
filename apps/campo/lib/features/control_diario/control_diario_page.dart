@@ -23,7 +23,8 @@ import 'reporte_diario_repository.dart';
 import 'reporte_enviado_view.dart';
 
 /// Control diario del operador (HU-11): obra, equipo y fecha bloqueados;
-/// solo la lectura final, standby, novedades y observaciones.
+/// la lectura final, la actividad (MTO-PRC-003), standby, novedades y
+/// observaciones.
 class ControlDiarioPage extends ConsumerStatefulWidget {
   const ControlDiarioPage({super.key});
 
@@ -35,7 +36,10 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
   final _lecturaCtrl = TextEditingController();
   final _otroCtrl = TextEditingController();
   final _observacionesCtrl = TextEditingController();
+  final _actividadOtraCtrl = TextEditingController();
   final _novedades = <NovedadDiaria>{};
+  int? _actividadId;
+  bool _actividadOtra = false;
   StreamSubscription<List<ConnectivityResult>>? _red;
 
   bool _cargando = true;
@@ -68,6 +72,7 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
     _lecturaCtrl.dispose();
     _otroCtrl.dispose();
     _observacionesCtrl.dispose();
+    _actividadOtraCtrl.dispose();
     super.dispose();
   }
 
@@ -161,6 +166,10 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
       novedades: _novedades,
       otroTexto: _otroCtrl.text,
       equipoNoApto: _equipoNoApto,
+      hayActividades: asignacion.actividades.isNotEmpty,
+      actividadId: _actividadId,
+      actividadOtra: _actividadOtra,
+      actividadOtraTexto: _actividadOtraCtrl.text,
     );
     if (!resultado.esValido) {
       setState(() => _error = resultado.error);
@@ -178,6 +187,8 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
       novedades: _novedades,
       novedadOtro: _otroCtrl.text,
       observaciones: _observacionesCtrl.text,
+      actividadId: _actividadOtra ? null : _actividadId,
+      actividadOtra: _actividadOtra ? _actividadOtraCtrl.text : '',
     );
     final reporte = await repo.reporteDeHoy();
     final anteriores = await repo.fallidosDeOtrosDias();
@@ -293,6 +304,44 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
                   : 'Anterior: ${formatoLectura(a.lecturaAnterior!)}'),
           style: const TextStyle(fontSize: 13, color: Colors.black54),
         ),
+        if (a.actividades.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          const Text('Actividad', style: TextStyle(fontSize: 18)),
+          Wrap(
+            key: const Key('actividades'),
+            spacing: 8,
+            children: [
+              for (final act in a.actividades)
+                ChoiceChip(
+                  label: Text(act.nombre),
+                  selected: !_actividadOtra && _actividadId == act.id,
+                  onSelected: (sel) => setState(() {
+                    _actividadId = sel ? act.id : null;
+                    _actividadOtra = false;
+                    _error = null;
+                  }),
+                ),
+              ChoiceChip(
+                key: const Key('actividad-otra'),
+                label: const Text('Otra'),
+                selected: _actividadOtra,
+                onSelected: (sel) => setState(() {
+                  _actividadOtra = sel;
+                  if (sel) _actividadId = null;
+                  _error = null;
+                }),
+              ),
+            ],
+          ),
+          if (_actividadOtra)
+            TextField(
+              key: const Key('actividad-otra-texto'),
+              controller: _actividadOtraCtrl,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(labelText: '¿Cuál actividad?'),
+              onChanged: (_) => setState(() => _error = null),
+            ),
+        ],
         const SizedBox(height: 16),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,

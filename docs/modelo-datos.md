@@ -49,19 +49,21 @@ Los archivos van al bucket privado `evidencias` de Supabase Storage (migración 
 | Grupo | Tabla | Para qué |
 |---|---|---|
 | Catálogo | `perfiles` | Una fila por usuario de Auth: rol, cédula, licencia (va en el encabezado del preoperacional) |
-| | `obras` | Obras activas o cerradas |
+| | `obras` | Obras activas o cerradas. `responsable`: ingeniero o residente que pide MTO-PRC-003 en el control diario (dic-2026) |
 | | `tipos_equipo` | 14 tipos: familia del formato (elige la plantilla), unidad (h / km / ninguna), prefijo de código. Los menores (RAN, CAN, TRO) no tienen familia |
 | | `equipos` | Código (dos dígitos: EXC-01, como la codificación de H&N), datos de placa (en maquinaria, el No. de registro MC…), `estado_manual` (lo pone la administradora) y `estado` (calculado) |
 | | `ubicaciones_equipo` | En qué obra está cada máquina, con vigencia (una a la vez). La obra es la de la máquina |
 | | `asignaciones` | Operador o conductor → máquina (la obra la toma de la máquina, trigger `t05_obra_del_equipo`); encargado de combustible → obra, sin máquina. Sin traslapes por persona ni por equipo (restricción de exclusión) |
 | | `materiales` | Lista del viaje de volqueta: la del control de viajes de H&N (MTO-FTO-009: residuo de excavación, crudo, sub base, afirmado…). Las de la lista del proveedor quedan inactivas (dic-2026) |
+| | `actividades` | Lista corta de actividades del control diario (excavación, cargue de volqueta, compactación…), sacada del control de horas de H&N. Solo la administradora la cambia |
+| | `tarifas_equipo` | Valor hora máquina (lista de maquinaria de H&N). Tabla aparte porque `equipos` la lee cualquier usuario: solo la administradora la ve |
 | | `firmas` | Firma guardada de la administradora; una vigente, las anteriores se conservan |
 | | `parametros` | Reglas que pueden cambiar sin código: plazo RESTR. (72 h), máximo de horas por día (24), exigir preoperacional, zona horaria |
 | Preoperacional | `plantillas_inspeccion`, `plantilla_items` | FT-SST-001 v2: 5 plantillas, 234 ítems, 92 críticos. `aplica_a` oculta los ítems de otro tipo de máquina. Una plantilla usada no se edita: se versiona |
 | | `preoperacionales`, `preoperacional_items` | Uno por equipo y día. Concepto calculado en el servidor. Vo.Bo. con firma guardada |
 | | `novedades` | Cada ítem en M. Una abierta por equipo e ítem (se reutiliza cada día). Se cierra con orden de trabajo |
 | | `alertas` | Bandeja del panel (Realtime): `no_apto`, `restringido`, `novedad_vencida` |
-| Campo | `reportes_diarios` | Control diario: solo lectura final; la inicial la pone el servidor |
+| Campo | `reportes_diarios` | Control diario: solo lectura final; la inicial la pone el servidor. Actividad (`actividad_id` o `actividad_otra`) y novedades `lluvia`, `sin_acceso`, `sin_frente` según MTO-PRC-003 (dic-2026). Sin actividad llega igual |
 | | `tanqueos`, `solicitudes_combustible` | Un tanqueo cierra las solicitudes pendientes del equipo. Galones con tres decimales (H&N despacha por pesos), precio del galón y número de recibo en papel (dic-2026) |
 | | `viajes_material` | Un registro por viaje (ADR-04) |
 | | `adjuntos` | Ruta del archivo en Storage (`ruta_storage`); nunca URLs de descarga |

@@ -32,3 +32,11 @@ insert into public.equipos (codigo, tipo, marca, linea, placa, modelo_anio, moto
   ('MT-01',  'MOTONIVELADORA',  'SEM',          'SEM915',     'MC892605', 2023, 'H9237017687',      'SEM00915HS9600262', null),
   ('CP-01',  'RODILLO_TANDEM',  'AMMANN',       'ARX26-2',    'MC664192', 2024, '7PC6115',          '3063322',           null),
   ('CP-02',  'VIBROCOMPACTADOR','BOMAG',        'BW219',      'MC766996', 2006, '10127163',         '101582771011',      null);
+
+-- Valor hora máquina (lista de maquinaria de H&N); la migración control_diario_prc003 hace lo mismo en dev y prod.
+insert into public.tarifas_equipo (equipo_id, tarifa_hora)
+select e.id, t.valor
+  from public.equipos e
+  join (values ('MINICARGADOR', 90000), ('MINIEXCAVADORA', 125000), ('RETROEXCAVADORA', 140000),
+               ('RODILLO_TANDEM', 100000)) t (tipo, valor) on t.tipo = e.tipo
+on conflict (equipo_id) do nothing;

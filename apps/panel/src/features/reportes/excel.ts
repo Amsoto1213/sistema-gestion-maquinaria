@@ -1,9 +1,10 @@
 import type { ReporteDiarioFila } from './consulta';
-import { ESTADOS, fechaCorta, horaColombia, textoNovedades } from './formato';
+import { ESTADOS, fechaCorta, horaColombia, textoActividad, textoNovedades, valorHoras } from './formato';
 
 export const COLUMNAS_EXCEL = [
   { titulo: 'Fecha', ancho: 11 },
   { titulo: 'Obra', ancho: 20 },
+  { titulo: 'Ingeniero / responsable', ancho: 22 },
   { titulo: 'Equipo', ancho: 10 },
   { titulo: 'Tipo de equipo', ancho: 22 },
   { titulo: 'Operador', ancho: 24 },
@@ -12,12 +13,15 @@ export const COLUMNAS_EXCEL = [
   { titulo: 'Lectura final', ancho: 13 },
   { titulo: 'Trabajado', ancho: 10 },
   { titulo: 'Standby', ancho: 8 },
+  { titulo: 'Actividad', ancho: 26 },
   { titulo: 'Novedades', ancho: 30 },
   { titulo: 'Observaciones', ancho: 30 },
   { titulo: 'Estado', ancho: 10 },
   { titulo: 'Motivo de revisión', ancho: 30 },
   { titulo: 'Firmado', ancho: 16 },
   { titulo: 'Recibido', ancho: 16 },
+  { titulo: 'Tarifa hora', ancho: 12 },
+  { titulo: 'Valor horas', ancho: 13 },
 ] as const;
 
 export type Celda = string | number | null;
@@ -27,6 +31,7 @@ export function filasParaExcel(reportes: ReporteDiarioFila[]): Celda[][] {
   return reportes.map((r) => [
     fechaCorta(r.fecha),
     r.obra?.nombre ?? '',
+    r.obra?.responsable ?? '',
     r.equipo?.codigo ?? '',
     r.equipo?.tipo ?? '',
     r.operador?.nombre ?? '',
@@ -35,12 +40,15 @@ export function filasParaExcel(reportes: ReporteDiarioFila[]): Celda[][] {
     r.lectura_final,
     r.trabajado,
     r.hubo_standby ? 'Sí' : 'No',
+    textoActividad(r.actividad, r.actividad_otra),
     textoNovedades(r.novedades, r.novedad_otro),
     r.observaciones ?? '',
     ESTADOS[r.estado] ?? r.estado,
     r.motivo_revision ?? '',
     r.firmado_en ? horaColombia(r.firmado_en) : 'Pendiente',
     horaColombia(r.recibido_en),
+    r.equipo?.tarifa?.tarifa_hora ?? null,
+    valorHoras(r.trabajado, r.equipo?.unidad, r.equipo?.tarifa?.tarifa_hora),
   ]);
 }
 

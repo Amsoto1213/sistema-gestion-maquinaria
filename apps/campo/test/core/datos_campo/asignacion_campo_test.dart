@@ -52,4 +52,16 @@ void main() {
   test('sin parámetro max_horas_dia usa 24', () {
     expect(AsignacionCampo.desde(datos(parametros: {}))!.maxHoras, 24);
   });
+
+  test('lee la lista de actividades y descarta filas malas', () {
+    final d = datos()
+      ..['actividades'] = [
+        {'id': 1, 'nombre': 'Excavación'},
+        {'id': 2, 'nombre': 'Compactación'},
+        {'id': 'x', 'nombre': 'mala'},
+      ];
+    final a = AsignacionCampo.desde(d)!;
+    expect(a.actividades.map((x) => x.nombre), ['Excavación', 'Compactación']);
+    expect(AsignacionCampo.desde(datos())!.actividades, isEmpty);
+  });
 }

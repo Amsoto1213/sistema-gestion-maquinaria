@@ -460,5 +460,37 @@ select public.corregir_reporte('tanqueos', (select id from public.tanqueos where
 select public._afirmar((select recibo = '141' from public.tanqueos where client_id = '00000000-0000-0000-0000-0000000000d3'),
   'la administradora corrige recibo y precio con motivo');
 
+-- 14. Control diario según MTO-PRC-003: actividad, lluvia y sin acceso, ingeniero, tarifa ------
+select public._como('op1');
+set local role authenticated;
+select public._afirmar(public.datos_campo() -> 'actividades' @> '[{"nombre": "Cargue de volqueta"}]'::jsonb,
+  'el operador baja la lista de actividades');
+select public._afirmar(not exists (select 1 from public.tarifas_equipo),
+  'el operador no ve las tarifas por hora');
+insert into public.reportes_diarios (client_id, operador_id, equipo_id, fecha, lectura_final, novedades,
+                                     actividad_id, capturado_en)
+values ('00000000-0000-0000-0000-0000000000e4', auth.uid(), public._eq('EXC-01'), current_date, 1046,
+        array['lluvia', 'sin_acceso']::public.novedad_diaria[],
+        (select id from public.actividades where nombre = 'Excavación'), now())
+on conflict (client_id) do nothing;
+do $$ begin
+  insert into public.actividades (nombre) values ('Inventada');
+  raise exception 'FALLÓ: el operador creó una actividad';
+exception when insufficient_privilege then raise notice 'ok  el operador no crea actividades';
+end $$;
+reset role;
+select public._afirmar((select novedades = array['lluvia', 'sin_acceso']::public.novedad_diaria[] and actividad_id is not null
+                          from public.reportes_diarios where client_id = '00000000-0000-0000-0000-0000000000e4'),
+  'el control diario guarda la actividad y las novedades lluvia y sin acceso');
+select public._afirmar((select tarifa_hora from public.tarifas_equipo where equipo_id = public._eq('MN-01')) = 90000,
+  'tarifa por hora de la lista de maquinaria');
+set local role anon;
+do $$ begin
+  perform 1 from public.actividades;
+  raise exception 'FALLÓ: anónimo leyó actividades';
+exception when insufficient_privilege then raise notice 'ok  sin sesión no se leen actividades';
+end $$;
+reset role;
+
 \echo 'TODAS LAS PRUEBAS PASARON'
 rollback;

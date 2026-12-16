@@ -5,7 +5,21 @@ export type Database = {
   
   "public": {
           Tables: {
-            "adjuntos": {
+            "actividades": {
+                  Row: {
+                    "activo": boolean,"id": number,"nombre": string,"orden": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activo"?: boolean,"id"?: never,"nombre": string,"orden"?: number
+                  }
+                  Update: {
+                    "activo"?: boolean,"id"?: never,"nombre"?: string,"orden"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"adjuntos": {
                   Row: {
                     "categoria": Database["public"]['Enums']["categoria_adjunto"],"creado_en": string,"drive_id": string | null,"entidad": Database["public"]['Enums']["entidad_adjunto"],"entidad_client_id": string,"id": string,"item_id": string | null,"mime": string | null,"nombre_archivo": string | null,"orden": number,"proveedor": Database["public"]['Enums']["proveedor_archivo"],"ruta_storage": string | null,"subido_por": string | null,"tamano_bytes": number | null,"web_url": string | null
                   }
@@ -253,14 +267,14 @@ isOneToOne: false
                   ]
                 },"obras": {
                   Row: {
-                    "activa": boolean,"actualizado_en": string,"cierre": string | null,"creado_en": string,"direccion": string | null,"id": string,"inicio": string | null,"nombre": string
+                    "activa": boolean,"actualizado_en": string,"cierre": string | null,"creado_en": string,"direccion": string | null,"id": string,"inicio": string | null,"nombre": string,"responsable": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "activa"?: boolean,"actualizado_en"?: string,"cierre"?: string | null,"creado_en"?: string,"direccion"?: string | null,"id"?: string,"inicio"?: string | null,"nombre": string
+                    "activa"?: boolean,"actualizado_en"?: string,"cierre"?: string | null,"creado_en"?: string,"direccion"?: string | null,"id"?: string,"inicio"?: string | null,"nombre": string,"responsable"?: string | null
                   }
                   Update: {
-                    "activa"?: boolean,"actualizado_en"?: string,"cierre"?: string | null,"creado_en"?: string,"direccion"?: string | null,"id"?: string,"inicio"?: string | null,"nombre"?: string
+                    "activa"?: boolean,"actualizado_en"?: string,"cierre"?: string | null,"creado_en"?: string,"direccion"?: string | null,"id"?: string,"inicio"?: string | null,"nombre"?: string,"responsable"?: string | null
                   }
                   Relationships: [
                     
@@ -425,17 +439,23 @@ isOneToOne: false
                   ]
                 },"reportes_diarios": {
                   Row: {
-                    "capturado_en": string,"client_id": string,"equipo_id": string,"estado": Database["public"]['Enums']["estado_reporte"],"fecha": string,"firma_id": string | null,"firmado_en": string | null,"firmado_por": string | null,"hubo_standby": boolean,"id": string,"lectura_final": number,"lectura_inicial": number | null,"motivo_revision": string | null,"novedad_otro": string | null,"novedades": (Database["public"]['Enums']["novedad_diaria"])[],"obra_id": string | null,"observaciones": string | null,"operador_id": string,"preoperacional_id": string | null,"recibido_en": string,"trabajado": number | null
+                    "actividad_id": number | null,"actividad_otra": string | null,"capturado_en": string,"client_id": string,"equipo_id": string,"estado": Database["public"]['Enums']["estado_reporte"],"fecha": string,"firma_id": string | null,"firmado_en": string | null,"firmado_por": string | null,"hubo_standby": boolean,"id": string,"lectura_final": number,"lectura_inicial": number | null,"motivo_revision": string | null,"novedad_otro": string | null,"novedades": (Database["public"]['Enums']["novedad_diaria"])[],"obra_id": string | null,"observaciones": string | null,"operador_id": string,"preoperacional_id": string | null,"recibido_en": string,"trabajado": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "capturado_en": string,"client_id": string,"equipo_id": string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha": string,"firma_id"?: string | null,"firmado_en"?: string | null,"firmado_por"?: string | null,"hubo_standby"?: boolean,"id"?: string,"lectura_final": number,"lectura_inicial"?: number | null,"motivo_revision"?: string | null,"novedad_otro"?: string | null,"novedades"?: (Database["public"]['Enums']["novedad_diaria"])[],"obra_id"?: string | null,"observaciones"?: string | null,"operador_id": string,"preoperacional_id"?: string | null,"recibido_en"?: string,"trabajado"?: never
+                    "actividad_id"?: number | null,"actividad_otra"?: string | null,"capturado_en": string,"client_id": string,"equipo_id": string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha": string,"firma_id"?: string | null,"firmado_en"?: string | null,"firmado_por"?: string | null,"hubo_standby"?: boolean,"id"?: string,"lectura_final": number,"lectura_inicial"?: number | null,"motivo_revision"?: string | null,"novedad_otro"?: string | null,"novedades"?: (Database["public"]['Enums']["novedad_diaria"])[],"obra_id"?: string | null,"observaciones"?: string | null,"operador_id": string,"preoperacional_id"?: string | null,"recibido_en"?: string,"trabajado"?: never
                   }
                   Update: {
-                    "capturado_en"?: string,"client_id"?: string,"equipo_id"?: string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha"?: string,"firma_id"?: string | null,"firmado_en"?: string | null,"firmado_por"?: string | null,"hubo_standby"?: boolean,"id"?: string,"lectura_final"?: number,"lectura_inicial"?: number | null,"motivo_revision"?: string | null,"novedad_otro"?: string | null,"novedades"?: (Database["public"]['Enums']["novedad_diaria"])[],"obra_id"?: string | null,"observaciones"?: string | null,"operador_id"?: string,"preoperacional_id"?: string | null,"recibido_en"?: string,"trabajado"?: never
+                    "actividad_id"?: number | null,"actividad_otra"?: string | null,"capturado_en"?: string,"client_id"?: string,"equipo_id"?: string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha"?: string,"firma_id"?: string | null,"firmado_en"?: string | null,"firmado_por"?: string | null,"hubo_standby"?: boolean,"id"?: string,"lectura_final"?: number,"lectura_inicial"?: number | null,"motivo_revision"?: string | null,"novedad_otro"?: string | null,"novedades"?: (Database["public"]['Enums']["novedad_diaria"])[],"obra_id"?: string | null,"observaciones"?: string | null,"operador_id"?: string,"preoperacional_id"?: string | null,"recibido_en"?: string,"trabajado"?: never
                   }
                   Relationships: [
                     {
+      foreignKeyName: "reportes_diarios_actividad_id_fkey"
+      columns: ["actividad_id"]
+isOneToOne: false
+      referencedRelation: "actividades"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "reportes_diarios_equipo_id_fkey"
       columns: ["equipo_id"]
 isOneToOne: false
@@ -560,6 +580,26 @@ isOneToOne: false
       columns: ["obra_id"]
 isOneToOne: false
       referencedRelation: "obras"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"tarifas_equipo": {
+                  Row: {
+                    "actualizado_en": string,"equipo_id": string,"tarifa_hora": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"equipo_id": string,"tarifa_hora": number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"equipo_id"?: string,"tarifa_hora"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "tarifas_equipo_equipo_id_fkey"
+      columns: ["equipo_id"]
+isOneToOne: true
+      referencedRelation: "equipos"
       referencedColumns: ["id"]
     }
                   ]
@@ -767,7 +807,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "calificacion": "B"|"M"|"NA","categoria_adjunto": "foto"|"firma"|"adjunto","clase_equipo": "mayor"|"menor","concepto_preop": "APTO"|"RESTR"|"NO_APTO","entidad_adjunto": "preoperacional"|"preoperacional_item"|"reporte_diario"|"tanqueo"|"viaje_material"|"firma_perfil"|"novedad","estado_equipo": "operativo"|"restringido"|"varado"|"mantenimiento"|"no_apto"|"fuera_servicio","estado_novedad": "abierta"|"cerrada","estado_reporte": "enviado"|"a_revisar"|"anulado","estado_solicitud": "pendiente"|"atendida"|"cancelada","familia_formato": "VC"|"VL"|"EX"|"ML"|"CP","modo_semana": "calendario"|"dia_inicio"|"rango","novedad_diaria": "varado"|"varado_combustible"|"pinchado"|"mantenimiento"|"otro","proveedor_archivo": "sharepoint"|"supabase","rol_usuario": "admin"|"operador"|"combustible"|"volquetero"|"mecanico","tipo_alerta": "no_apto"|"restringido"|"novedad_vencida","tipo_combustible": "ACPM"|"gasolina","unidad_lectura": "h"|"km"|"ninguna"
+            "calificacion": "B"|"M"|"NA","categoria_adjunto": "foto"|"firma"|"adjunto","clase_equipo": "mayor"|"menor","concepto_preop": "APTO"|"RESTR"|"NO_APTO","entidad_adjunto": "preoperacional"|"preoperacional_item"|"reporte_diario"|"tanqueo"|"viaje_material"|"firma_perfil"|"novedad","estado_equipo": "operativo"|"restringido"|"varado"|"mantenimiento"|"no_apto"|"fuera_servicio","estado_novedad": "abierta"|"cerrada","estado_reporte": "enviado"|"a_revisar"|"anulado","estado_solicitud": "pendiente"|"atendida"|"cancelada","familia_formato": "VC"|"VL"|"EX"|"ML"|"CP","modo_semana": "calendario"|"dia_inicio"|"rango","novedad_diaria": "varado"|"varado_combustible"|"pinchado"|"mantenimiento"|"otro"|"lluvia"|"sin_acceso"|"sin_frente","proveedor_archivo": "sharepoint"|"supabase","rol_usuario": "admin"|"operador"|"combustible"|"volquetero"|"mecanico","tipo_alerta": "no_apto"|"restringido"|"novedad_vencida","tipo_combustible": "ACPM"|"gasolina","unidad_lectura": "h"|"km"|"ninguna"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -883,7 +923,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "calificacion": ["B", "M", "NA"],"categoria_adjunto": ["foto", "firma", "adjunto"],"clase_equipo": ["mayor", "menor"],"concepto_preop": ["APTO", "RESTR", "NO_APTO"],"entidad_adjunto": ["preoperacional", "preoperacional_item", "reporte_diario", "tanqueo", "viaje_material", "firma_perfil", "novedad"],"estado_equipo": ["operativo", "restringido", "varado", "mantenimiento", "no_apto", "fuera_servicio"],"estado_novedad": ["abierta", "cerrada"],"estado_reporte": ["enviado", "a_revisar", "anulado"],"estado_solicitud": ["pendiente", "atendida", "cancelada"],"familia_formato": ["VC", "VL", "EX", "ML", "CP"],"modo_semana": ["calendario", "dia_inicio", "rango"],"novedad_diaria": ["varado", "varado_combustible", "pinchado", "mantenimiento", "otro"],"proveedor_archivo": ["sharepoint", "supabase"],"rol_usuario": ["admin", "operador", "combustible", "volquetero", "mecanico"],"tipo_alerta": ["no_apto", "restringido", "novedad_vencida"],"tipo_combustible": ["ACPM", "gasolina"],"unidad_lectura": ["h", "km", "ninguna"]
+            "calificacion": ["B", "M", "NA"],"categoria_adjunto": ["foto", "firma", "adjunto"],"clase_equipo": ["mayor", "menor"],"concepto_preop": ["APTO", "RESTR", "NO_APTO"],"entidad_adjunto": ["preoperacional", "preoperacional_item", "reporte_diario", "tanqueo", "viaje_material", "firma_perfil", "novedad"],"estado_equipo": ["operativo", "restringido", "varado", "mantenimiento", "no_apto", "fuera_servicio"],"estado_novedad": ["abierta", "cerrada"],"estado_reporte": ["enviado", "a_revisar", "anulado"],"estado_solicitud": ["pendiente", "atendida", "cancelada"],"familia_formato": ["VC", "VL", "EX", "ML", "CP"],"modo_semana": ["calendario", "dia_inicio", "rango"],"novedad_diaria": ["varado", "varado_combustible", "pinchado", "mantenimiento", "otro", "lluvia", "sin_acceso", "sin_frente"],"proveedor_archivo": ["sharepoint", "supabase"],"rol_usuario": ["admin", "operador", "combustible", "volquetero", "mecanico"],"tipo_alerta": ["no_apto", "restringido", "novedad_vencida"],"tipo_combustible": ["ACPM", "gasolina"],"unidad_lectura": ["h", "km", "ninguna"]
           }
         }
 } as const

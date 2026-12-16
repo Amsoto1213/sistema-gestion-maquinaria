@@ -1,3 +1,10 @@
+/// Actividad del control diario (tabla `actividades`).
+class Actividad {
+  const Actividad(this.id, this.nombre);
+  final int id;
+  final String nombre;
+}
+
 /// Lo que el control diario necesita de `datos_campo`: obra, equipo y la
 /// lectura anterior. Se arma desde el JSON cacheado, así funciona sin señal.
 class AsignacionCampo {
@@ -11,6 +18,7 @@ class AsignacionCampo {
     required this.unidad,
     required this.lecturaAnterior,
     required this.maxHoras,
+    this.actividades = const [],
   });
 
   final String operadorId;
@@ -27,6 +35,9 @@ class AsignacionCampo {
   /// primer reporte de un equipo sin lectura base.
   final double? lecturaAnterior;
   final double maxHoras;
+
+  /// Lista corta de actividades (vacía en un caché viejo: entonces no se pide).
+  final List<Actividad> actividades;
 
   bool get esHoras => unidad == 'h';
 
@@ -62,6 +73,11 @@ class AsignacionCampo {
       maxHoras: parametros is Map<String, dynamic>
           ? numero(parametros['max_horas_dia']) ?? 24
           : 24,
+      actividades: [
+        for (final a in (datos['actividades'] as List?) ?? const [])
+          if (a is Map<String, dynamic> && a['id'] is num && a['nombre'] is String)
+            Actividad((a['id'] as num).toInt(), a['nombre'] as String),
+      ],
     );
   }
 }
