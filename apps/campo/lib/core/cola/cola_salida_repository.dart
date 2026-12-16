@@ -24,7 +24,44 @@ class ColaSalidaRepository {
           tipo: tipo,
           payload: payloadJson,
           capturadoEn: capturadoEn,
+          // Explícito: al encolar un borrador, pasa a la cola.
+          estado: const Value('pendiente'),
         ));
+  }
+
+  /// Un borrador queda en el celular sin enviarse (estado 'borrador'): la
+  /// cola no lo toma hasta que se vuelva a [encolar] con el mismo client_id.
+  /// Lo usa el viaje de volqueta, que se empieza al cargar y se envía al
+  /// descargar (HU-15).
+  Future<void> guardarBorrador({
+    required String clientId,
+    required String tipo,
+    required String payloadJson,
+    required DateTime capturadoEn,
+  }) {
+    return _db.into(_db.colaSalida).insertOnConflictUpdate(ColaSalidaCompanion.insert(
+          clientId: clientId,
+          tipo: tipo,
+          payload: payloadJson,
+          capturadoEn: capturadoEn,
+          estado: const Value('borrador'),
+        ));
+  }
+
+  /// El borrador más reciente de un tipo, si hay.
+  Future<ColaSalidaData?> borradorDe(String tipo) {
+    return (_db.select(_db.colaSalida)
+          ..where((t) => t.tipo.equals(tipo) & t.estado.equals('borrador'))
+          ..orderBy([(t) => OrderingTerm.desc(t.capturadoEn)])
+          ..limit(1))
+        .getSingleOrNull();
+  }
+
+  /// Descarta un borrador (nunca algo ya encolado).
+  Future<void> borrarBorrador(String clientId) {
+    return (_db.delete(_db.colaSalida)
+          ..where((t) => t.clientId.equals(clientId) & t.estado.equals('borrador')))
+        .go();
   }
 
   /// Lo que falta por enviar: nuevos y los que fallaron (sin señal, p. ej.).
@@ -85,11 +122,12 @@ class ColaSalidaRepository {
         const ColaSalidaCompanion(estado: Value('enviado'), enviandoDesde: Value(null)));
   }
 
-  /// Todo lo que el servidor aún no tiene, incluidos los `fallido`: un
-  /// reporte que no se pudo enviar sigue siendo del celular y no se borra.
+  /// Todo lo que el servidor aún no tiene, incluidos los `fallido` y los
+  /// borradores: un reporte que no se pudo enviar (o un viaje a medias)
+  /// sigue siendo del celular y no se borra al cerrar sesión.
   Future<List<ColaSalidaData>> sinEnviar() {
     return (_db.select(_db.colaSalida)
-          ..where((t) => t.estado.isIn(const ['pendiente', 'error', 'fallido']))
+          ..where((t) => t.estado.isIn(const ['pendiente', 'error', 'fallido', 'borrador']))
           ..orderBy([(t) => OrderingTerm.asc(t.capturadoEn)]))
         .get();
   }

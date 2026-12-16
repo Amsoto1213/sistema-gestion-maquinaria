@@ -145,6 +145,7 @@ class EnviadorCola {
     'reporte_diario': 'reportes_diarios',
     'preoperacional': '${prefijoRpc}enviar_preoperacional',
     'solicitud_combustible': 'solicitudes_combustible',
+    'viaje_material': 'viajes_material',
   };
 
   static const prefijoRpc = 'rpc:';
