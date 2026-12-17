@@ -615,6 +615,78 @@ set local role authenticated;
 select public._afirmar((select count(*) from public.permisos_tanqueo) = 0, 'el conductor no ve permisos ajenos');
 reset role;
 
+-- 12. HU-04 y HU-05: obras y equipos desde el panel --------------------------------------------
+select public._como('op1');
+set local role authenticated;
+do $$ begin
+  perform public.guardar_equipo('{"codigo": "RAN-09", "tipo": "RANA"}');
+  raise exception 'FALLÓ: un operador creó un equipo';
+exception when insufficient_privilege then raise notice 'ok  un operador no crea equipos';
+end $$;
+reset role;
+
+select public._como('admin');
+set local role authenticated;
+select public._afirmar(public.siguiente_codigo('RAN') ~ '^RAN-[0-9]{2}$', 'el sistema propone el código del menor');
+select public.guardar_equipo(jsonb_build_object('codigo', ' exc-77 ', 'tipo', 'EXCAVADORA', 'placa', 'mc123',
+  'obra_id', (select id from public.obras where nombre = 'Segunda obra'), 'tarifa_hora', '180000'));
+select public._afirmar((select e.codigo = 'EXC-77' and e.unidad = 'h' and e.placa = 'MC123' and t.tarifa_hora = 180000
+                               and u.obra_id = (select id from public.obras where nombre = 'Segunda obra')
+                          from public.equipos e join public.tarifas_equipo t on t.equipo_id = e.id
+                          join public.ubicaciones_equipo u on u.equipo_id = e.id and u.hasta is null
+                         where e.codigo = 'EXC-77'),
+  'la administradora crea una máquina con su obra y su valor hora');
+do $$ begin
+  perform public.guardar_equipo('{"codigo": "EXC-77", "tipo": "EXCAVADORA"}');
+  raise exception 'FALLÓ: se repitió un código';
+exception when raise_exception then
+  if sqlerrm like 'FALLÓ%' then raise; end if;
+  raise notice 'ok  no se repite el código de un equipo';
+end $$;
+select public.guardar_equipo(jsonb_build_object('id', public._eq('EXC-77'), 'codigo', 'EXC-77', 'tipo', 'EXCAVADORA',
+  'marca', 'CAT', 'tarifa_hora', ''));
+select public._afirmar((select marca = 'CAT' and placa is null from public.equipos where codigo = 'EXC-77')
+                   and not exists (select 1 from public.tarifas_equipo where equipo_id = public._eq('EXC-77')),
+  'editar un equipo cambia sus datos y puede borrar su valor hora');
+
+select public.guardar_obra('{"nombre": "Tercera obra", "contratista": "UT SLG 23"}');
+do $$ begin
+  perform public.guardar_obra(jsonb_build_object('id', (select id from public.obras where nombre = 'Segunda obra'),
+                                                 'nombre', 'Segunda obra', 'activa', false));
+  raise exception 'FALLÓ: se cerró una obra con máquinas';
+exception when raise_exception then
+  if sqlerrm like 'FALLÓ%' then raise; end if;
+  raise notice 'ok  no se cierra una obra con máquinas (%)', sqlerrm;
+end $$;
+select public.guardar_obra(jsonb_build_object('id', (select id from public.obras where nombre = 'Tercera obra'),
+                                              'nombre', 'Tercera obra', 'contratista', 'UT SLG 23', 'activa', false));
+select public._afirmar((select not activa and cierre is not null from public.obras where nombre = 'Tercera obra'),
+  'una obra vacía se cierra con fecha');
+do $$ begin
+  perform public.guardar_equipo(jsonb_build_object('id', public._eq('EXC-77'), 'codigo', 'EXC-77', 'tipo', 'EXCAVADORA',
+    'obra_id', (select id from public.obras where nombre = 'Tercera obra')));
+  raise exception 'FALLÓ: se ubicó una máquina en una obra cerrada';
+exception when raise_exception then
+  if sqlerrm like 'FALLÓ%' then raise; end if;
+  raise notice 'ok  una obra cerrada no recibe máquinas';
+end $$;
+select public.guardar_obra(jsonb_build_object('id', (select id from public.obras where nombre = 'Tercera obra'),
+                                              'nombre', 'Tercera obra', 'activa', true));
+select public.guardar_equipo(jsonb_build_object('id', public._eq('EXC-77'), 'codigo', 'EXC-77', 'tipo', 'EXCAVADORA',
+  'obra_id', (select id from public.obras where nombre = 'Tercera obra')));
+select public._afirmar((select o.activa and o.cierre is null and u.obra_id = o.id
+                          from public.obras o join public.ubicaciones_equipo u on u.equipo_id = public._eq('EXC-77') and u.hasta is null
+                         where o.nombre = 'Tercera obra'),
+  'reabrir la obra le quita el cierre y recibe la máquina');
+select public.guardar_equipo(jsonb_build_object('id', public._eq('EXC-77'), 'codigo', 'EXC-77', 'tipo', 'EXCAVADORA',
+  'activo', false));
+select public._afirmar((select not activo from public.equipos where codigo = 'EXC-77')
+                   and not exists (select 1 from public.ubicaciones_equipo where equipo_id = public._eq('EXC-77') and hasta is null),
+  'desactivar una máquina la saca de su obra');
+reset role;
+select public._afirmar(exists (select 1 from public.auditoria where tabla = 'obras' and despues ? 'activa'),
+  'cerrar o reabrir una obra queda en la auditoría');
+
 -- 13. HU-24: rendimiento por equipo ------------------------------------------------------------
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000009', 'op9@hyn.local');
 insert into public.perfiles (id, usuario, nombre, rol) values ('00000000-0000-0000-0000-000000000009', 'op9', 'Operador Nueve', 'operador');

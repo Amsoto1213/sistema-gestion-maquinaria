@@ -3,7 +3,7 @@ import { supabase } from '../../lib/supabase';
 export async function traerObras() {
   const { data, error } = await supabase
     .from('obras')
-    .select('id, nombre, responsable, contratista, activa')
+    .select('id, nombre, direccion, responsable, contratista, inicio, cierre, activa')
     .order('activa', { ascending: false })
     .order('nombre');
   if (error) throw error;
@@ -12,20 +12,38 @@ export async function traerObras() {
 
 export type ObraFila = Awaited<ReturnType<typeof traerObras>>[number];
 
-/** Ingeniero o residente de la obra (MTO-PRC-003). Vacío lo borra. */
-export async function guardarResponsable(obraId: string, responsable: string) {
-  const texto = responsable.trim();
-  if (texto.length > 120) throw new Error('El nombre es muy largo (máximo 120 letras).');
-  const { error } = await supabase.from('obras').update({ responsable: texto || null }).eq('id', obraId);
-  if (error) throw error;
+export type DatosObra = { nombre: string; direccion: string; contratista: string; responsable: string; inicio: string };
+
+export function datosDe(o: ObraFila): DatosObra {
+  return {
+    nombre: o.nombre,
+    direccion: o.direccion ?? '',
+    contratista: o.contratista ?? '',
+    responsable: o.responsable ?? '',
+    inicio: o.inicio ?? '',
+  };
 }
 
-/** Contratista o cliente de la obra (UT SLG 23, Construarquing…). Vacío lo borra. */
-export async function guardarContratista(obraId: string, contratista: string) {
-  const texto = contratista.trim();
-  if (texto.length > 120) throw new Error('El nombre es muy largo (máximo 120 letras).');
-  const { error } = await supabase.from('obras').update({ contratista: texto || null }).eq('id', obraId);
-  if (error) throw error;
+/** Revisa lo que escribió la administradora; null si está bien. */
+export function errorObra(d: DatosObra): string | null {
+  if (!d.nombre.trim()) return 'Escriba el nombre de la obra.';
+  if (d.nombre.trim().length > 120) return 'El nombre es muy largo (máximo 120 letras).';
+  for (const [campo, texto] of [['contratista', d.contratista], ['responsable', d.responsable], ['dirección', d.direccion]] as const) {
+    if (texto.trim().length > 120) return `El ${campo} es muy largo (máximo 120 letras).`;
+  }
+  if (d.inicio && !/^\d{4}-\d{2}-\d{2}$/.test(d.inicio)) return 'Revise la fecha de inicio.';
+  return null;
+}
+
+/** HU-04: crea (sin id) o edita una obra. activa=false la cierra (el servidor exige que esté vacía). */
+export async function guardarObra(d: DatosObra & { id?: string; activa?: boolean }) {
+  const error = errorObra(d);
+  if (error) throw new Error(error);
+  const { data, error: e } = await supabase.rpc('guardar_obra', {
+    p: { ...d, inicio: d.inicio || null },
+  });
+  if (e) throw new Error(e.message || 'No se pudo guardar la obra.');
+  return data;
 }
 
 export async function traerTarifas() {

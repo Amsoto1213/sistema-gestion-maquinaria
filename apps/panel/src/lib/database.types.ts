@@ -801,6 +801,12 @@ isOneToOne: false
 "firmar_reportes_diarios":
 { Args: { "p_ids": (string)[] }; Returns: number
                            },
+"guardar_equipo":
+{ Args: { "p": Json }; Returns: string
+                           },
+"guardar_obra":
+{ Args: { "p": Json }; Returns: string
+                           },
 "inicio_semana":
 { Args: { "p_dia_inicio"?: number,"p_fecha": string }; Returns: string
                            },

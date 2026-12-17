@@ -2,6 +2,7 @@ import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
 import { LoginPage } from './features/auth/LoginPage';
 import { RutaProtegida } from './features/auth/RutaProtegida';
 import { ObrasTarifasPage } from './features/catalogos/ObrasTarifasPage';
+import { EquiposPage } from './features/equipos/EquiposPage';
 import { FirmaPage } from './features/firma/FirmaPage';
 import { Marco } from './features/marco/Marco';
 import { NovedadesPage } from './features/novedades/NovedadesPage';
@@ -20,6 +21,7 @@ const rutas = createBrowserRouter([
           { path: '/', element: <ReportesPage /> },
           { path: '/novedades', element: <NovedadesPage /> },
           { path: '/rendimiento', element: <RendimientoPage /> },
+          { path: '/equipos', element: <EquiposPage /> },
           { path: '/obras', element: <ObrasTarifasPage /> },
           { path: '/personas', element: <UsuariosPage /> },
           { path: '/firma', element: <FirmaPage /> },
