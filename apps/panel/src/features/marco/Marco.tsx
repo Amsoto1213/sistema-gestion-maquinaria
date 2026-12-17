@@ -18,6 +18,7 @@ export function Marco() {
           <NavLink to="/" end className={enlace}>Reportes</NavLink>
           <NavLink to="/novedades" className={enlace}>Novedades</NavLink>
           <NavLink to="/obras" className={enlace}>Obras y tarifas</NavLink>
+          <NavLink to="/personas" className={enlace}>Personas</NavLink>
           <NavLink to="/firma" className={enlace}>Mi firma</NavLink>
         </nav>
         <div className="ml-auto flex items-center gap-4 text-sm">

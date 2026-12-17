@@ -82,7 +82,7 @@ jobs:
       - name: Pruebas de las Edge Functions
         run: deno test supabase/functions/
       - name: Tipos de las Edge Functions
-        run: deno check supabase/functions/subir-adjunto/index.ts supabase/functions/adjunto-url/index.ts
+        run: deno check supabase/functions/subir-adjunto/index.ts supabase/functions/adjunto-url/index.ts supabase/functions/usuarios/index.ts
 
   base-de-datos:
     needs: cambios
