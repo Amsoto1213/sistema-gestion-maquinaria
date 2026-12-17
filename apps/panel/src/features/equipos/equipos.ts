@@ -38,6 +38,7 @@ export type Equipo = {
   obraId: string | null;
   obra: string | null;
   operador: string | null;
+  operadorId: string | null;
   tarifa: number | null;
 };
 
@@ -62,13 +63,13 @@ export async function traerEquipos(): Promise<Equipo[]> {
       )
       .order('codigo'),
     supabase.from('ubicaciones_equipo').select('equipo_id, obra_id, obra:obras(nombre)').is('hasta', null),
-    supabase.from('asignaciones').select('equipo_id, perfil:perfiles!asignaciones_perfil_id_fkey(nombre)').is('hasta', null).not('equipo_id', 'is', null),
+    supabase.from('asignaciones').select('equipo_id, perfil_id, perfil:perfiles!asignaciones_perfil_id_fkey(nombre)').is('hasta', null).not('equipo_id', 'is', null),
   ]);
   if (equipos.error) throw equipos.error;
   if (ubicaciones.error) throw ubicaciones.error;
   if (asignaciones.error) throw asignaciones.error;
   const ubicacion = new Map(ubicaciones.data.map((u) => [u.equipo_id, u]));
-  const operador = new Map(asignaciones.data.map((a) => [a.equipo_id, a.perfil?.nombre ?? null]));
+  const operador = new Map(asignaciones.data.map((a) => [a.equipo_id, { id: a.perfil_id, nombre: a.perfil?.nombre ?? null }]));
   type Fila = {
     id: string; codigo: string; tipo: string; unidad: Unidad; marca: string | null; linea: string | null;
     placa: string | null; modelo_anio: number | null; motor: string | null; serie: string | null;
@@ -98,7 +99,8 @@ export async function traerEquipos(): Promise<Equipo[]> {
       activo: e.activo,
       obraId: u?.obra_id ?? null,
       obra: u?.obra?.nombre ?? null,
-      operador: operador.get(e.id) ?? null,
+      operador: operador.get(e.id)?.nombre ?? null,
+      operadorId: operador.get(e.id)?.id ?? null,
       tarifa: e.tarifa?.tarifa_hora ?? null,
     };
   });
@@ -236,4 +238,58 @@ export async function cambiarActivo(e: Equipo, activo: boolean) {
          estado_manual: e.estadoManual, notas: e.notas, activo },
   });
   if (error) throw mensajeServidor(error);
+}
+
+// HU-06: operadores y conductores de las máquinas ----------------------------------------
+
+export type PersonaCampo = { id: string; nombre: string; rol: 'operador' | 'volquetero'; maquina: string | null };
+
+/** Operadores y conductores activos, con la máquina que manejan hoy (si manejan una). */
+export async function traerPersonasCampo(equipos: Equipo[]): Promise<PersonaCampo[]> {
+  const { data, error } = await supabase
+    .from('perfiles')
+    .select('id, nombre, rol')
+    .eq('activo', true)
+    .in('rol', ['operador', 'volquetero'])
+    .order('nombre');
+  if (error) throw error;
+  const maquina = new Map(equipos.filter((e) => e.operadorId).map((e) => [e.operadorId as string, e.codigo]));
+  return data.map((p) => ({ id: p.id, nombre: p.nombre, rol: p.rol as PersonaCampo['rol'], maquina: maquina.get(p.id) ?? null }));
+}
+
+/** Fecha del cambio: hoy = ahora mismo; otro día = desde las 00:00 de ese día en Colombia. */
+export function desdeCambio(fecha: string, hoy: string): string | null {
+  return fecha === hoy ? null : `${fecha}T00:00:00-05:00`;
+}
+
+/** Lo que pasa al guardar, en palabras, para que la administradora lo vea antes. */
+export function avisoCambio(e: Equipo, persona: PersonaCampo | null): string {
+  if (!persona) return e.operador ? `${e.codigo} queda sin operador y ${e.operador} queda sin máquina.` : `${e.codigo} sigue sin operador.`;
+  const partes = [`${persona.nombre} pasa a manejar ${e.codigo}.`];
+  if (persona.maquina && persona.maquina !== e.codigo) partes.push(`${persona.maquina} queda sin operador.`);
+  if (e.operador && e.operadorId !== persona.id) partes.push(`${e.operador} queda sin máquina.`);
+  return partes.join(' ');
+}
+
+export async function cambiarOperador(equipoId: string, perfilId: string | null, desde: string | null) {
+  const { error } = await supabase.rpc('cambiar_operador', {
+    p_equipo: equipoId,
+    p_perfil: perfilId as string,
+    ...(desde ? { p_desde: desde } : {}),
+  });
+  if (error) throw mensajeServidor(error);
+}
+
+export type EventoHistorial = { tipo: 'obra' | 'operador'; detalle: string; desde: string; hasta: string | null; hechoPor: string | null };
+
+export async function traerHistorial(equipoId: string): Promise<EventoHistorial[]> {
+  const { data, error } = await supabase.rpc('historial_equipo', { p_equipo: equipoId });
+  if (error) throw new Error(error.message || 'No se pudo cargar el historial.');
+  return (data ?? []).map((h) => ({
+    tipo: h.tipo as EventoHistorial['tipo'],
+    detalle: h.detalle,
+    desde: h.desde,
+    hasta: h.hasta ?? null,
+    hechoPor: h.hecho_por ?? null,
+  }));
 }

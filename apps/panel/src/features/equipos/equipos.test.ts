@@ -2,14 +2,14 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../lib/supabase', () => ({ supabase: {} }));
 
-import { armarEquipo, filtrarEquipos, formVacio, proponerCodigo, type Equipo } from './equipos';
+import { armarEquipo, avisoCambio, desdeCambio, filtrarEquipos, formVacio, proponerCodigo, type Equipo } from './equipos';
 import { errorObra } from '../catalogos/catalogos';
 
 const base: Equipo = {
   id: 'e1', codigo: 'EXC-01', tipo: 'EXCAVADORA', tipoNombre: 'Excavadora', clase: 'mayor', unidad: 'h',
   marca: 'Caterpillar', linea: '320', placa: 'MC0123', modeloAnio: 2019, motor: null, serie: 'CAT0320X',
   estado: 'operativo', estadoManual: 'operativo', lecturaBase: 1000, notas: null, activo: true,
-  obraId: 'o1', obra: 'Mahates', operador: 'Fredy Pérez', tarifa: 140000,
+  obraId: 'o1', obra: 'Mahates', operador: 'Fredy Pérez', operadorId: 'p1', tarifa: 140000,
 };
 
 describe('proponerCodigo', () => {
@@ -66,5 +66,20 @@ describe('errorObra', () => {
   it('revisa la fecha', () => {
     expect(errorObra({ ...ok, inicio: '2026-12-17' })).toBeNull();
     expect(errorObra({ ...ok, inicio: '17/12/2026' })).toBe('Revise la fecha de inicio.');
+  });
+});
+
+describe('HU-06: cambiar el operador', () => {
+  const wilson = { id: 'p2', nombre: 'Wilson', rol: 'operador' as const, maquina: 'MT-01' };
+  it('avisa quién deja su máquina y quién queda sin máquina', () => {
+    expect(avisoCambio(base, wilson)).toBe('Wilson pasa a manejar EXC-01. MT-01 queda sin operador. Fredy Pérez queda sin máquina.');
+    expect(avisoCambio({ ...base, operador: null, operadorId: null }, { ...wilson, maquina: null })).toBe('Wilson pasa a manejar EXC-01.');
+  });
+  it('sin operador', () => {
+    expect(avisoCambio(base, null)).toBe('EXC-01 queda sin operador y Fredy Pérez queda sin máquina.');
+  });
+  it('hoy es ahora mismo; otro día, desde las 00:00 en Colombia', () => {
+    expect(desdeCambio('2026-12-17', '2026-12-17')).toBeNull();
+    expect(desdeCambio('2026-12-15', '2026-12-17')).toBe('2026-12-15T00:00:00-05:00');
   });
 });

@@ -2,9 +2,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { traerObras } from '../catalogos/catalogos';
 import { ESTADOS_EQUIPO } from '../novedades/novedades';
+import { hoyColombia } from '../rendimiento/rendimiento';
 import {
   armarEquipo,
+  avisoCambio,
   cambiarActivo,
+  cambiarOperador,
+  desdeCambio,
   ESTADOS_MANUALES,
   ETIQUETA_UNIDAD,
   filtrarEquipos,
@@ -13,8 +17,11 @@ import {
   guardarEquipo,
   proponerCodigo,
   traerEquipos,
+  traerHistorial,
+  traerPersonasCampo,
   traerTipos,
   type Equipo,
+  type PersonaCampo,
   type FormEquipo,
   type Unidad,
 } from './equipos';
@@ -165,16 +172,100 @@ function FichaEquipo({ equipo, codigos, cerrar }: { equipo: Equipo | null; codig
   );
 }
 
-function FilaEquipo({ e, editar }: { e: Equipo; editar: () => void }) {
+const fechaHora = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' });
+
+/** HU-06: elegir el operador o conductor de la máquina, desde una fecha. */
+function CambiarOperador({ e, personas, cerrar }: { e: Equipo; personas: PersonaCampo[]; cerrar: () => void }) {
   const cliente = useQueryClient();
-  const [confirmar, setConfirmar] = useState(false);
+  const hoy = hoyColombia();
+  const [perfil, setPerfil] = useState(e.operadorId ?? '');
+  const [fecha, setFecha] = useState(hoy);
+  const [error, setError] = useState<string | null>(null);
+  const persona = personas.find((p) => p.id === perfil) ?? null;
+  const sinCambio = (perfil || null) === e.operadorId;
+  const m = useMutation({
+    mutationFn: () => cambiarOperador(e.id, perfil || null, desdeCambio(fecha, hoy)),
+    onSuccess: () => (void cliente.invalidateQueries({ queryKey: ['equipos'] }), void cliente.invalidateQueries({ queryKey: ['historial', e.id] }), cerrar()),
+    onError: (x) => setError(x instanceof Error ? x.message : 'No se pudo hacer el cambio.'),
+  });
+  return (
+    <div>
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="text-sm">
+          Operador o conductor
+          <select className={`${entrada} w-72`} value={perfil} onChange={(x) => (setError(null), setPerfil(x.target.value))}>
+            <option value="">Sin operador</option>
+            {personas.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.nombre}
+                {p.rol === 'volquetero' ? ' (conductor)' : ''}
+                {p.maquina && p.maquina !== e.codigo ? ` · maneja ${p.maquina}` : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm">
+          Desde
+          <input type="date" className={`${entrada} w-40`} max={hoy} value={fecha} onChange={(x) => x.target.value && (setError(null), setFecha(x.target.value))} />
+        </label>
+        <p className="flex-1 pb-1 text-sm text-slate-600">{sinCambio ? 'Elija otra persona o Sin operador.' : avisoCambio(e, persona)}</p>
+        <button type="button" className={botonSecundario} onClick={cerrar}>
+          Cancelar
+        </button>
+        <button type="button" className={botonPrincipal} disabled={sinCambio || m.isPending} onClick={() => m.mutate()}>
+          {m.isPending ? 'Guardando' : 'Guardar'}
+        </button>
+      </div>
+      {error && <p className="mt-2 text-right text-sm text-red-600">{error}</p>}
+    </div>
+  );
+}
+
+/** HU-06: obras en que estuvo la máquina y quién la manejó. */
+function Historial({ e }: { e: Equipo }) {
+  const h = useQuery({ queryKey: ['historial', e.id], queryFn: () => traerHistorial(e.id) });
+  if (h.isPending) return <p className="text-sm text-slate-500">Cargando…</p>;
+  if (h.isError) return <p className="text-sm text-red-600">{h.error.message}</p>;
+  if (h.data.length === 0) return <p className="text-sm text-slate-500">{e.codigo} todavía no ha estado en ninguna obra.</p>;
+  return (
+    <table className="w-full text-sm">
+      <thead className="text-left text-xs text-slate-500">
+        <tr>
+          <th className="py-1 pr-3 font-medium">Cambio</th>
+          <th className="py-1 pr-3 font-medium">Obra u operador</th>
+          <th className="py-1 pr-3 font-medium">Desde</th>
+          <th className="py-1 pr-3 font-medium">Hasta</th>
+          <th className="py-1 pr-3 font-medium">Lo hizo</th>
+        </tr>
+      </thead>
+      <tbody>
+        {h.data.map((x, i) => (
+          <tr key={i}>
+            <td className="py-1 pr-3">{x.tipo === 'obra' ? 'Obra' : 'Operador'}</td>
+            <td className="py-1 pr-3">{x.detalle}</td>
+            <td className="py-1 pr-3">{fechaHora.format(new Date(x.desde))}</td>
+            <td className="py-1 pr-3">{x.hasta ? fechaHora.format(new Date(x.hasta)) : 'Hoy'}</td>
+            <td className="py-1 pr-3">{x.hechoPor ?? '—'}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+type Panel = 'operador' | 'historial' | 'activo' | null;
+
+function FilaEquipo({ e, personas, editar }: { e: Equipo; personas: PersonaCampo[]; editar: () => void }) {
+  const cliente = useQueryClient();
+  const [abierto, setAbierto] = useState<Panel>(null);
   const [error, setError] = useState<string | null>(null);
   const acceso = useMutation({
     mutationFn: () => cambiarActivo(e, !e.activo),
-    onSuccess: () => (setConfirmar(false), void cliente.invalidateQueries({ queryKey: ['equipos'] })),
+    onSuccess: () => (setAbierto(null), void cliente.invalidateQueries({ queryKey: ['equipos'] })),
     onError: (x) => setError(x instanceof Error ? x.message : 'No se pudo hacer el cambio.'),
   });
   const estado = ESTADOS_EQUIPO[e.estado];
+  const alternar = (p: Panel) => (setError(null), setAbierto(abierto === p ? null : p));
 
   return (
     <>
@@ -187,7 +278,7 @@ function FilaEquipo({ e, editar }: { e: Equipo; editar: () => void }) {
         <td className="py-2 pr-3 font-mono">{e.placa ?? '—'}</td>
         <td className="py-2 pr-3">
           {e.obra ?? '—'}
-          {e.operador && <span className="block text-xs text-slate-500">{e.operador}</span>}
+          <span className="block text-xs text-slate-500">{e.obra ? (e.operador ?? 'Sin operador') : ''}</span>
         </td>
         <td className="py-2 pr-3">
           {e.activo ? (
@@ -202,13 +293,39 @@ function FilaEquipo({ e, editar }: { e: Equipo; editar: () => void }) {
             <button type="button" className={`${botonSecundario} w-20`} disabled={!e.activo} onClick={editar}>
               Editar
             </button>
-            <button type="button" className={`${botonSecundario} w-28`} onClick={() => (setError(null), setConfirmar(!confirmar))}>
+            <button
+              type="button"
+              className={`${botonSecundario} w-24`}
+              disabled={!e.activo || !e.obraId}
+              title={e.obraId ? undefined : 'Ubique la máquina en una obra primero'}
+              onClick={() => alternar('operador')}
+            >
+              Operador
+            </button>
+            <button type="button" className={`${botonSecundario} w-24`} onClick={() => alternar('historial')}>
+              Historial
+            </button>
+            <button type="button" className={`${botonSecundario} w-28`} onClick={() => alternar('activo')}>
               {e.activo ? 'Desactivar' : 'Activar'}
             </button>
           </div>
         </td>
       </tr>
-      {confirmar && (
+      {abierto === 'operador' && (
+        <tr className="border-b bg-slate-50">
+          <td colSpan={7} className="p-3">
+            <CambiarOperador e={e} personas={personas} cerrar={() => setAbierto(null)} />
+          </td>
+        </tr>
+      )}
+      {abierto === 'historial' && (
+        <tr className="border-b bg-slate-50">
+          <td colSpan={7} className="p-3">
+            <Historial e={e} />
+          </td>
+        </tr>
+      )}
+      {abierto === 'activo' && (
         <tr className="border-b bg-slate-50">
           <td colSpan={7} className="p-3">
             <div className="flex items-center gap-2">
@@ -229,7 +346,7 @@ function FilaEquipo({ e, editar }: { e: Equipo; editar: () => void }) {
   );
 }
 
-/** HU-05: la administradora crea y edita equipos mayores y menores, con su obra y su valor hora. */
+/** HU-05 y HU-06: la administradora crea y edita equipos, los ubica en obras y les asigna operador. */
 export function EquiposPage() {
   const equipos = useQuery({ queryKey: ['equipos'], queryFn: traerEquipos });
   const tipos = useQuery({ queryKey: ['tipos-equipo'], queryFn: traerTipos });
@@ -239,6 +356,11 @@ export function EquiposPage() {
   const [obra, setObra] = useState('');
   const [verInactivos, setVerInactivos] = useState(false);
   const [ficha, setFicha] = useState<{ equipo: Equipo | null } | null>(null);
+  const personas = useQuery({
+    queryKey: ['personas-campo', equipos.dataUpdatedAt],
+    queryFn: () => traerPersonasCampo(equipos.data ?? []),
+    enabled: equipos.isSuccess,
+  });
 
   const lista = equipos.data ? filtrarEquipos(equipos.data, { texto, tipo, obra, verInactivos }) : [];
   const codigos = (equipos.data ?? []).map((e) => e.codigo);
@@ -307,7 +429,7 @@ export function EquiposPage() {
             </thead>
             <tbody>
               {lista.map((e) => (
-                <FilaEquipo key={e.id} e={e} editar={() => setFicha({ equipo: e })} />
+                <FilaEquipo key={e.id} e={e} personas={personas.data ?? []} editar={() => setFicha({ equipo: e })} />
               ))}
             </tbody>
           </table>
@@ -315,7 +437,7 @@ export function EquiposPage() {
         {equipos.data && lista.length === 0 && <p className="mt-4 text-sm text-slate-500">Ningún equipo coincide con la búsqueda.</p>}
         <p className="mt-4 text-xs text-slate-500">
           {lista.length} de {equipos.data?.filter((e) => e.activo).length ?? 0} equipos activos. Al mover una máquina de obra,
-          su operador se va con ella.
+          su operador se va con ella. Cada persona maneja una sola máquina: al darle otra, la anterior queda sin operador.
         </p>
       </section>
     </main>
