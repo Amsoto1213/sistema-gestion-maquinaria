@@ -18,12 +18,16 @@ class ViajeFormPage extends ConsumerStatefulWidget {
   const ViajeFormPage({
     required this.asignacion,
     required this.materiales,
+    this.canteras = const [],
     this.borrador,
     super.key,
   });
 
   final AsignacionCampo asignacion;
   final List<Opcion> materiales;
+
+  /// Canteras de H&N para tocar en vez de escribir (puede escribir otra).
+  final List<String> canteras;
 
   /// El viaje en curso que se retoma, si hay.
   final BorradorViaje? borrador;
@@ -43,6 +47,7 @@ class _ViajeFormPageState extends ConsumerState<ViajeFormPage> {
   final _puntoDescargueCtrl = TextEditingController();
   final _receptorCtrl = TextEditingController();
   final _obsCtrl = TextEditingController();
+  final _reciboCtrl = TextEditingController();
 
   int? _material;
   DateTime? _cargue;
@@ -68,6 +73,7 @@ class _ViajeFormPageState extends ConsumerState<ViajeFormPage> {
       _puntoDescargueCtrl.text = b.puntoDescargue;
       _receptorCtrl.text = b.receptorNombre;
       _obsCtrl.text = b.observaciones;
+      _reciboCtrl.text = b.recibo;
       _firma = b.firma;
       _fotos.addAll(b.fotos);
     }
@@ -84,13 +90,14 @@ class _ViajeFormPageState extends ConsumerState<ViajeFormPage> {
         puntoDescargue: _puntoDescargueCtrl.text,
         receptorNombre: _receptorCtrl.text,
         observaciones: _obsCtrl.text,
+        recibo: _reciboCtrl.text,
         firma: _sinFirma ? null : _firma,
         fotos: List.of(_fotos),
       );
 
   @override
   void dispose() {
-    for (final c in [_otroCtrl, _canteraCtrl, _m3Ctrl, _puntoCargueCtrl, _puntoDescargueCtrl, _receptorCtrl, _obsCtrl]) {
+    for (final c in [_otroCtrl, _canteraCtrl, _m3Ctrl, _puntoCargueCtrl, _puntoDescargueCtrl, _receptorCtrl, _obsCtrl, _reciboCtrl]) {
       c.dispose();
     }
     super.dispose();
@@ -254,7 +261,28 @@ class _ViajeFormPageState extends ConsumerState<ViajeFormPage> {
             _campo(_otroCtrl, '¿Qué material?', key: 'material-otro'),
           ],
           const SizedBox(height: 12),
-          _campo(_canteraCtrl, 'Cantera (opcional)'),
+          _campo(_canteraCtrl, 'Cantera (opcional)', key: 'cantera'),
+          if (widget.canteras.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              key: const Key('canteras'),
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final c in widget.canteras)
+                  ChoiceChip(
+                    label: Text(c),
+                    selected: _canteraCtrl.text.trim() == c,
+                    onSelected: (_) => setState(() {
+                      _canteraCtrl.text = c;
+                      _error = null;
+                    }),
+                  ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 12),
+          _campo(_reciboCtrl, 'Remisión o recibo N.º (opcional)', key: 'recibo-viaje'),
           const SizedBox(height: 12),
           _campo(_m3Ctrl, 'm³ del viaje', key: 'm3', numero: true, grande: true),
           const SizedBox(height: 16),

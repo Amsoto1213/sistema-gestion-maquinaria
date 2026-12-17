@@ -10,6 +10,13 @@ import '../control_diario/fecha_colombia.dart';
 typedef VaciarCola = Future<void> Function();
 typedef ProgramarEnvio = Future<void> Function();
 
+/// Canteras que manda `datos_campo` al conductor (lista de textos).
+List<String> canterasDe(Map<String, dynamic>? datos) {
+  final l = datos?['canteras'];
+  if (l is! List) return const [];
+  return [for (final c in l) if (c is String && c.trim().isNotEmpty) c.trim()];
+}
+
 /// Opción de una lista de `datos_campo` (obras, materiales).
 class Opcion {
   const Opcion(this.id, this.nombre);
@@ -39,6 +46,7 @@ class NuevoViaje {
     required this.puntoDescargue,
     required this.receptorNombre,
     required this.observaciones,
+    this.recibo = '',
     this.firma,
     this.fotos = const [],
   });
@@ -54,6 +62,9 @@ class NuevoViaje {
   final String puntoDescargue;
   final String receptorNombre;
   final String observaciones;
+
+  /// Número de la remisión o recibo en papel (opcional, para cruzar).
+  final String recibo;
 
   /// Ruta de la firma de quien recibe; null = "Sin firma".
   final String? firma;
@@ -73,6 +84,7 @@ class NuevoViaje {
         'punto_descargue': puntoDescargue,
         'receptor_nombre': receptorNombre,
         'observaciones': observaciones,
+        'recibo': recibo,
         'firma': firma,
         'fotos': fotos,
       };
@@ -90,6 +102,7 @@ class NuevoViaje {
       puntoDescargue: j['punto_descargue'] as String? ?? '',
       receptorNombre: j['receptor_nombre'] as String? ?? '',
       observaciones: j['observaciones'] as String? ?? '',
+      recibo: j['recibo'] as String? ?? '',
       firma: j['firma'] as String?,
       fotos: [for (final f in (j['fotos'] as List? ?? const [])) f as String],
     );
@@ -211,6 +224,7 @@ class ViajeRepository {
       'punto_cargue': limpio(viaje.puntoCargue),
       'punto_descargue': limpio(viaje.puntoDescargue),
       'receptor_nombre': limpio(viaje.receptorNombre),
+      'recibo': limpio(viaje.recibo),
       'observaciones': obs,
     };
     await cola.encolar(

@@ -129,6 +129,20 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"canteras": {
+                  Row: {
+                    "activo": boolean,"id": number,"nombre": string,"orden": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activo"?: boolean,"id"?: never,"nombre": string,"orden"?: number
+                  }
+                  Update: {
+                    "activo"?: boolean,"id"?: never,"nombre"?: string,"orden"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"envios_fallidos": {
                   Row: {
                     "capturado_en": string,"client_id": string,"datos": NonNullable<Json>,"detenido": boolean,"equipo_id": string | null,"error": string,"intentos": number,"obra_id": string | null,"perfil_id": string,"primer_aviso_en": string,"tipo": string,"ultimo_aviso_en": string
@@ -267,14 +281,14 @@ isOneToOne: false
                   ]
                 },"obras": {
                   Row: {
-                    "activa": boolean,"actualizado_en": string,"cierre": string | null,"creado_en": string,"direccion": string | null,"id": string,"inicio": string | null,"nombre": string,"responsable": string | null
+                    "activa": boolean,"actualizado_en": string,"cierre": string | null,"contratista": string | null,"creado_en": string,"direccion": string | null,"id": string,"inicio": string | null,"nombre": string,"responsable": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "activa"?: boolean,"actualizado_en"?: string,"cierre"?: string | null,"creado_en"?: string,"direccion"?: string | null,"id"?: string,"inicio"?: string | null,"nombre": string,"responsable"?: string | null
+                    "activa"?: boolean,"actualizado_en"?: string,"cierre"?: string | null,"contratista"?: string | null,"creado_en"?: string,"direccion"?: string | null,"id"?: string,"inicio"?: string | null,"nombre": string,"responsable"?: string | null
                   }
                   Update: {
-                    "activa"?: boolean,"actualizado_en"?: string,"cierre"?: string | null,"creado_en"?: string,"direccion"?: string | null,"id"?: string,"inicio"?: string | null,"nombre"?: string,"responsable"?: string | null
+                    "activa"?: boolean,"actualizado_en"?: string,"cierre"?: string | null,"contratista"?: string | null,"creado_en"?: string,"direccion"?: string | null,"id"?: string,"inicio"?: string | null,"nombre"?: string,"responsable"?: string | null
                   }
                   Relationships: [
                     
@@ -651,14 +665,14 @@ isOneToOne: false
                   ]
                 },"viajes_material": {
                   Row: {
-                    "cantera": string | null,"capturado_en": string,"client_id": string,"conductor_id": string,"equipo_id": string,"estado": Database["public"]['Enums']["estado_reporte"],"fecha": string,"hora_cargue": string | null,"hora_descargue": string | null,"id": string,"m3": number,"material_id": number | null,"material_otro": string | null,"motivo_revision": string | null,"obra_id": string | null,"observaciones": string | null,"punto_cargue": string | null,"punto_descargue": string | null,"receptor_nombre": string | null,"recibido_en": string
+                    "cantera": string | null,"capturado_en": string,"client_id": string,"conductor_id": string,"equipo_id": string,"estado": Database["public"]['Enums']["estado_reporte"],"fecha": string,"hora_cargue": string | null,"hora_descargue": string | null,"id": string,"m3": number,"material_id": number | null,"material_otro": string | null,"motivo_revision": string | null,"obra_id": string | null,"observaciones": string | null,"punto_cargue": string | null,"punto_descargue": string | null,"receptor_nombre": string | null,"recibido_en": string,"recibo": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "cantera"?: string | null,"capturado_en": string,"client_id": string,"conductor_id": string,"equipo_id": string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha": string,"hora_cargue"?: string | null,"hora_descargue"?: string | null,"id"?: string,"m3": number,"material_id"?: number | null,"material_otro"?: string | null,"motivo_revision"?: string | null,"obra_id"?: string | null,"observaciones"?: string | null,"punto_cargue"?: string | null,"punto_descargue"?: string | null,"receptor_nombre"?: string | null,"recibido_en"?: string
+                    "cantera"?: string | null,"capturado_en": string,"client_id": string,"conductor_id": string,"equipo_id": string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha": string,"hora_cargue"?: string | null,"hora_descargue"?: string | null,"id"?: string,"m3": number,"material_id"?: number | null,"material_otro"?: string | null,"motivo_revision"?: string | null,"obra_id"?: string | null,"observaciones"?: string | null,"punto_cargue"?: string | null,"punto_descargue"?: string | null,"receptor_nombre"?: string | null,"recibido_en"?: string,"recibo"?: string | null
                   }
                   Update: {
-                    "cantera"?: string | null,"capturado_en"?: string,"client_id"?: string,"conductor_id"?: string,"equipo_id"?: string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha"?: string,"hora_cargue"?: string | null,"hora_descargue"?: string | null,"id"?: string,"m3"?: number,"material_id"?: number | null,"material_otro"?: string | null,"motivo_revision"?: string | null,"obra_id"?: string | null,"observaciones"?: string | null,"punto_cargue"?: string | null,"punto_descargue"?: string | null,"receptor_nombre"?: string | null,"recibido_en"?: string
+                    "cantera"?: string | null,"capturado_en"?: string,"client_id"?: string,"conductor_id"?: string,"equipo_id"?: string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha"?: string,"hora_cargue"?: string | null,"hora_descargue"?: string | null,"id"?: string,"m3"?: number,"material_id"?: number | null,"material_otro"?: string | null,"motivo_revision"?: string | null,"obra_id"?: string | null,"observaciones"?: string | null,"punto_cargue"?: string | null,"punto_descargue"?: string | null,"receptor_nombre"?: string | null,"recibido_en"?: string,"recibo"?: string | null
                   }
                   Relationships: [
                     {

@@ -49,13 +49,14 @@ Los archivos van al bucket privado `evidencias` de Supabase Storage (migración 
 | Grupo | Tabla | Para qué |
 |---|---|---|
 | Catálogo | `perfiles` | Una fila por usuario de Auth: rol, cédula, licencia (va en el encabezado del preoperacional) |
-| | `obras` | Obras activas o cerradas. `responsable`: ingeniero o residente que pide MTO-PRC-003 en el control diario (dic-2026) |
+| | `obras` | Obras activas o cerradas. `responsable`: ingeniero o residente que pide MTO-PRC-003 en el control diario; `contratista`: para quién se trabaja (dic-2026) |
 | | `tipos_equipo` | 14 tipos: familia del formato (elige la plantilla), unidad (h / km / ninguna), prefijo de código. Los menores (RAN, CAN, TRO) no tienen familia |
 | | `equipos` | Código (dos dígitos: EXC-01, como la codificación de H&N), datos de placa (en maquinaria, el No. de registro MC…), `estado_manual` (lo pone la administradora) y `estado` (calculado) |
 | | `ubicaciones_equipo` | En qué obra está cada máquina, con vigencia (una a la vez). La obra es la de la máquina |
 | | `asignaciones` | Operador o conductor → máquina (la obra la toma de la máquina, trigger `t05_obra_del_equipo`); encargado de combustible → obra, sin máquina. Sin traslapes por persona ni por equipo (restricción de exclusión) |
 | | `materiales` | Lista del viaje de volqueta: la del control de viajes de H&N (MTO-FTO-009: residuo de excavación, crudo, sub base, afirmado…). Las de la lista del proveedor quedan inactivas (dic-2026) |
 | | `actividades` | Lista corta de actividades del control diario (excavación, cargue de volqueta, compactación…), sacada del control de horas de H&N. Solo la administradora la cambia |
+| | `canteras` | Canteras de H&N (MTO-FTO-009) que el conductor toca en vez de escribir; `viajes_material.cantera` sigue siendo texto |
 | | `tarifas_equipo` | Valor hora máquina (lista de maquinaria de H&N). Tabla aparte porque `equipos` la lee cualquier usuario: solo la administradora la ve |
 | | `firmas` | Firma guardada de la administradora; una vigente, las anteriores se conservan |
 | | `parametros` | Reglas que pueden cambiar sin código: plazo RESTR. (72 h), máximo de horas por día (24), exigir preoperacional, zona horaria |
@@ -65,7 +66,7 @@ Los archivos van al bucket privado `evidencias` de Supabase Storage (migración 
 | | `alertas` | Bandeja del panel (Realtime): `no_apto`, `restringido`, `novedad_vencida` |
 | Campo | `reportes_diarios` | Control diario: solo lectura final; la inicial la pone el servidor. Actividad (`actividad_id` o `actividad_otra`) y novedades `lluvia`, `sin_acceso`, `sin_frente` según MTO-PRC-003 (dic-2026). Sin actividad llega igual |
 | | `tanqueos`, `solicitudes_combustible` | Un tanqueo cierra las solicitudes pendientes del equipo. Galones con tres decimales (H&N despacha por pesos), precio del galón y número de recibo en papel (dic-2026) |
-| | `viajes_material` | Un registro por viaje (ADR-04) |
+| | `viajes_material` | Un registro por viaje (ADR-04). `recibo`: número de la remisión en papel (dic-2026) |
 | | `adjuntos` | Ruta del archivo en Storage (`ruta_storage`); nunca URLs de descarga |
 | | `envios_fallidos` | Aviso que manda el celular cuando el servidor **rechaza** un reporte (que entonces no existe en su tabla): tipo, error, intento N de 5, `detenido` y copia de lo que se llenó (`datos`). Una fila por `client_id` del reporte; cada rechazo la actualiza. Persona, equipo y obra los fija el servidor. La vista `envios_sin_resolver` muestra solo los que aún no llegaron a su tabla (se resuelven solos). S2, 3-nov-2026 |
 | Panel | `resumenes`, `preferencias_tablero` | Catálogo configurable del tablero y corte semanal de la administradora |

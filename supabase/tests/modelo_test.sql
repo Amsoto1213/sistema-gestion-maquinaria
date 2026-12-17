@@ -492,5 +492,34 @@ exception when insufficient_privilege then raise notice 'ok  sin sesión no se l
 end $$;
 reset role;
 
+-- 15. Viajes: canteras y recibo; obra con contratista -----------------------------------
+select public._como('volq');
+set local role authenticated;
+select public._afirmar(public.datos_campo() -> 'canteras' ? 'Arroyo Hondo',
+  'el conductor baja las canteras de H&N');
+insert into public.viajes_material (client_id, conductor_id, equipo_id, fecha, material_id, cantera, m3, recibo, capturado_en)
+values ('00000000-0000-0000-0000-0000000000f5', auth.uid(), public._eq('VOL-01'), current_date,
+        (select id from public.materiales where nombre = 'Afirmado'), 'Arroyo Hondo', 15, 'R-2040', now())
+on conflict (client_id) do nothing;
+do $$ begin
+  insert into public.canteras (nombre) values ('Inventada');
+  raise exception 'FALLÓ: el conductor creó una cantera';
+exception when insufficient_privilege then raise notice 'ok  el conductor no crea canteras';
+end $$;
+reset role;
+select public._afirmar((select recibo = 'R-2040' from public.viajes_material where client_id = '00000000-0000-0000-0000-0000000000f5'),
+  'el viaje guarda el número de remisión');
+select public._como('admin');
+set local role authenticated;
+update public.obras set contratista = 'UT SLG 23' where nombre = 'Segunda obra';
+select public.corregir_reporte('viajes_material',
+  (select id from public.viajes_material where client_id = '00000000-0000-0000-0000-0000000000f5'),
+  '{"recibo": "R-2041"}'::jsonb, 'Remisión mal digitada');
+reset role;
+select public._afirmar((select contratista = 'UT SLG 23' from public.obras where nombre = 'Segunda obra'),
+  'la administradora pone el contratista de la obra');
+select public._afirmar((select recibo = 'R-2041' from public.viajes_material where client_id = '00000000-0000-0000-0000-0000000000f5'),
+  'la administradora corrige el recibo del viaje');
+
 \echo 'TODAS LAS PRUEBAS PASARON'
 rollback;

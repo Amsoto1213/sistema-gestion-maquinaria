@@ -96,7 +96,7 @@ export function TablaViajes({ filas, filtros, atenuada }: { filas: ViajeFila[]; 
                   <td />
                   <td colSpan={COLUMNAS.length} className="space-y-2 px-3 py-3 text-sm">
                     <p className="text-slate-700">
-                      Cantera: {v.cantera || '—'} · Cargue en: {v.punto_cargue || '—'} · Descargue en: {v.punto_descargue || '—'}
+                      Cantera: {v.cantera || '—'} · Remisión: {v.recibo || '—'} · Cargue en: {v.punto_cargue || '—'} · Descargue en: {v.punto_descargue || '—'}
                     </p>
                     {v.observaciones && <p className="text-slate-700">Observaciones: {v.observaciones}</p>}
                     <EvidenciasReporte clientId={v.client_id} etiquetaFirma="Firma de quien recibe" />
