@@ -5,6 +5,7 @@ import { ObrasTarifasPage } from './features/catalogos/ObrasTarifasPage';
 import { FirmaPage } from './features/firma/FirmaPage';
 import { Marco } from './features/marco/Marco';
 import { NovedadesPage } from './features/novedades/NovedadesPage';
+import { RendimientoPage } from './features/rendimiento/RendimientoPage';
 import { ReportesPage } from './features/reportes/ReportesPage';
 import { UsuariosPage } from './features/usuarios/UsuariosPage';
 
@@ -18,6 +19,7 @@ const rutas = createBrowserRouter([
         children: [
           { path: '/', element: <ReportesPage /> },
           { path: '/novedades', element: <NovedadesPage /> },
+          { path: '/rendimiento', element: <RendimientoPage /> },
           { path: '/obras', element: <ObrasTarifasPage /> },
           { path: '/personas', element: <UsuariosPage /> },
           { path: '/firma', element: <FirmaPage /> },

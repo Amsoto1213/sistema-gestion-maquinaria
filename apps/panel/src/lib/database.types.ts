@@ -848,6 +848,11 @@ isOneToOne: false
 "recalcular_estado_equipo":
 { Args: { "p_equipo": string }; Returns: undefined
                            },
+"rendimiento_equipos":
+{ Args: { "p_desde": string,"p_hasta": string,"p_obra"?: string }; Returns: {
+              "a_revisar": number,"ciclo_min": number,"clase": Database["public"]['Enums']["clase_equipo"],"codigo": string,"costo_combustible": number,"costo_hora": number,"costo_km": number,"dias_novedad": number,"dias_reportados": number,"dias_standby": number,"equipo_id": string,"gal_dia": number,"gal_hora": number,"galones": number,"galones_sin_costo": number,"horas": number,"km": number,"km_gal": number,"m3": number,"obra": string,"tanqueos": number,"tarifa_hora": number,"tipo": string,"tipo_nombre": string,"unidad": Database["public"]['Enums']["unidad_lectura"],"utilizacion": number,"valor_cobrado": number,"viajes": number
+            }[]
+                           },
 "siguiente_codigo":
 { Args: { "p_prefijo": string }; Returns: string
                            },
