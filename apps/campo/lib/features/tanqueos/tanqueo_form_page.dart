@@ -80,7 +80,8 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
     if (g == null || g <= 0) return 'Escriba los galones.';
     if (g > 500) return 'Revise los galones: $g es mucho.';
     final precio = leerNumero(_precio.text);
-    if (_precio.text.trim().isNotEmpty && (precio == null || precio <= 0)) return 'Revise el precio del galón.';
+    if (_precio.text.trim().isEmpty) return 'Escriba el precio del galón.';
+    if (precio == null || precio <= 0) return 'Revise el precio del galón.';
     if (_valor.text.trim().isNotEmpty && int.tryParse(_valor.text.replaceAll(RegExp(r'[.\s$]'), '')) == null) {
       return 'Revise el valor: solo números.';
     }
@@ -189,7 +190,7 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
           const SizedBox(height: 16),
           _campo(_galones, 'Galones', key: 'galones', numero: true, grande: true),
           const SizedBox(height: 12),
-          _campo(_precio, 'Precio del galón (opcional)', key: 'precio', numero: true),
+          _campo(_precio, 'Precio del galón', key: 'precio', numero: true),
           const SizedBox(height: 12),
           _campo(_valor, 'Valor en pesos (opcional)', key: 'valor', numero: true),
           if (_valorSugerido != null)

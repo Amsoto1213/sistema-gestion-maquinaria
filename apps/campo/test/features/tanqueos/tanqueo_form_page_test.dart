@@ -69,6 +69,10 @@ void main() {
     await tester.enterText(find.byKey(const Key('galones')), '35,5');
     await tester.tap(find.byKey(const Key('guardar')));
     await tester.pump();
+    expect(error(tester), 'Escriba el precio del galón.');
+    await tester.enterText(find.byKey(const Key('precio')), '10880');
+    await tester.tap(find.byKey(const Key('guardar')));
+    await tester.pump();
     expect(error(tester), 'Falta la firma de quien recibe.');
     await tester.tap(find.byKey(const Key('firmar')));
     await tester.pumpAndSettle();
@@ -78,6 +82,7 @@ void main() {
     expect(p['lectura'], 1008.5);
     expect(p['galones'], 35.5);
     expect(p['entregado_a_id'], 'op-1');
+    expect(p['precio_galon'], 10880);
   });
 
   testWidgets('horómetro dañado: guarda sin lectura (el servidor lo deja a revisar)', (tester) async {
@@ -86,6 +91,7 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('lectura')), findsNothing);
     await tester.enterText(find.byKey(const Key('galones')), '20');
+    await tester.enterText(find.byKey(const Key('precio')), '10880');
     await tester.tap(find.byKey(const Key('firmar')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('guardar')));
@@ -99,6 +105,7 @@ void main() {
     await abrir(tester, rana);
     expect(find.byKey(const Key('lectura')), findsNothing);
     await tester.enterText(find.byKey(const Key('galones')), '2');
+    await tester.enterText(find.byKey(const Key('precio')), '15990');
     await tester.enterText(find.byKey(const Key('recibe')), 'Almacén');
     await tester.tap(find.byKey(const Key('sin-firma')));
     await tester.pump();
