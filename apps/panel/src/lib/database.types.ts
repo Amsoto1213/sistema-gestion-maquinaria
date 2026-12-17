@@ -864,7 +864,7 @@ isOneToOne: false
                            },
 "resumen_r1_flota_por_obra":
 { Args: { "p_desde": string,"p_dia_inicio": number,"p_hasta": string }; Returns: {
-              "apto": number,"no_apto": number,"obra": string,"restringido": number,"total": number,"varado_mant": number
+              "apto": number,"maquinas": Json,"no_apto": number,"obra": string,"restringido": number,"total": number,"varado_mant": number
             }[]
                            },
 "resumen_r2_novedades_abiertas":

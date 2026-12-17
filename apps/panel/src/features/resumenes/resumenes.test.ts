@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../lib/supabase', () => ({ supabase: {} }));
 
-import { filasExcel, formatear, inicioSemana, mover, semanaDe, totalesResumen, type Columna, type Resumen } from './resumenes';
+import { filasExcel, formatear, hojasExcel, partirColumnas, inicioSemana, mover, semanaDe, totalesResumen, type Columna, type Resumen } from './resumenes';
 
 describe('corte de la semana', () => {
   it('igual que inicio_semana() en SQL', () => {
@@ -54,5 +54,40 @@ describe('componente genérico', () => {
   });
   it('el Excel deja los números como números', () => {
     expect(filasExcel(columnas, filas)[1]).toEqual(['EXC-02', 10, null, 100000, '']);
+  });
+});
+
+describe('detalle por fila (R1: máquinas de cada obra)', () => {
+  const columnas: Columna[] = [
+    { campo: 'obra', titulo: 'Obra', formato: 'texto' },
+    { campo: 'total', titulo: 'Total', formato: 'numero', total: true },
+    {
+      campo: 'maquinas',
+      titulo: 'Máquinas',
+      formato: 'detalle',
+      columnas: [
+        { campo: 'codigo', titulo: 'Equipo', formato: 'texto' },
+        { campo: 'operador', titulo: 'Operador', formato: 'texto' },
+      ],
+    },
+  ];
+  const filas = [
+    { obra: 'Turbaco', total: 2, maquinas: [{ codigo: 'EXC-01', operador: 'Fredy' }, { codigo: 'VH-01', operador: null }] },
+    { obra: 'Mamonal', total: 0, maquinas: [] },
+  ];
+  it('la columna de detalle no va en la tabla ni en los totales', () => {
+    const { visibles, detalle } = partirColumnas(columnas);
+    expect(visibles.map((c) => c.campo)).toEqual(['obra', 'total']);
+    expect(detalle?.campo).toBe('maquinas');
+  });
+  it('el Excel saca una hoja de máquinas con la obra al frente', () => {
+    const [principal, sub] = hojasExcel('Flota por obra', columnas, filas);
+    expect(principal.filas).toEqual([['Turbaco', 2], ['Mamonal', 0]]);
+    expect(sub.nombre).toBe('Máquinas');
+    expect(sub.columnas.map((c) => c.titulo)).toEqual(['Obra', 'Equipo', 'Operador']);
+    expect(sub.filas).toEqual([['Turbaco', 'EXC-01', 'Fredy'], ['Turbaco', 'VH-01', null]]);
+  });
+  it('sin detalle, una sola hoja', () => {
+    expect(hojasExcel('R4', columnas.slice(0, 2), filas)).toHaveLength(1);
   });
 });

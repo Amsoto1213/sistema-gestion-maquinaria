@@ -823,6 +823,11 @@ select public._afirmar((select (x ->> 'galones')::numeric = 34
                           from jsonb_array_elements(public.ejecutar_resumen('r4_consumo_equipo', current_date - 6, current_date)) x
                          where x ->> 'equipo' = 'EXC-88'),
   'R4: consumo del periodo desde el rendimiento');
+select public._afirmar((select x -> 'maquinas' @> '[{"codigo": "EXC-66", "estado": "Apto", "operador": "Operador Ocho"}]'
+                               and jsonb_array_length(x -> 'maquinas') = (x ->> 'total')::int
+                          from jsonb_array_elements(public.ejecutar_resumen('r1_flota_por_obra', current_date - 6, current_date)) x
+                         where x ->> 'obra' like 'Obra piloto%'),
+  'R1: cada obra trae sus máquinas con estado y operador');
 select public._afirmar((select (x ->> 'horas_disponibles')::numeric > 0
                           from jsonb_array_elements(public.ejecutar_resumen('r7_utilizacion', current_date - 6, current_date)) x
                          where x ->> 'equipo' = 'EXC-88'),
