@@ -5,10 +5,12 @@ import { traerObras } from '../catalogos/catalogos';
 import {
   cambiarAcceso,
   crearPersona,
+  darPermisoTanqueo,
   ETIQUETA_ROL,
   filtrarPersonas,
   guardarDatos,
   ponerClaveNueva,
+  quitarPermisoTanqueo,
   ROLES_CON_OBRA,
   sugerirUsuario,
   traerPersonas,
@@ -158,7 +160,78 @@ function FormularioNueva({ alCrear, cancelar }: { alCrear: (c: ClaveEntregar) =>
   );
 }
 
-type Abierto = { id: string; que: 'editar' | 'clave' | 'acceso' } | null;
+type Que = 'editar' | 'clave' | 'tanqueo' | 'acceso';
+type Abierto = { id: string; que: Que } | null;
+
+const fecha = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'America/Bogota' });
+
+/** HU-31: obras donde la persona puede tanquear, con fecha de fin opcional. */
+function PermisosTanqueo({ p, recargar }: { p: Persona; recargar: () => void }) {
+  const obras = useQuery({ queryKey: ['catalogo-obras'], queryFn: traerObras });
+  const [obraId, setObraId] = useState('');
+  const [hasta, setHasta] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const fallo = (e: unknown) => setError(e instanceof Error ? e.message : 'No se pudo guardar.');
+  const dar = useMutation({
+    mutationFn: () => darPermisoTanqueo(p.id, obraId, hasta),
+    onSuccess: () => (setObraId(''), setHasta(''), recargar()),
+    onError: fallo,
+  });
+  const quitar = useMutation({ mutationFn: quitarPermisoTanqueo, onSuccess: recargar, onError: fallo });
+  const libres = (obras.data ?? []).filter((o) => o.activa && !p.permisos.some((x) => x.obraId === o.id));
+
+  return (
+    <div className="space-y-3">
+      <p className="text-sm">
+        {p.rol === 'combustible'
+          ? `${p.nombre} tanquea en su obra${p.obra ? ` (${p.obra})` : ''}. Aquí se le agregan otras obras.`
+          : `${p.nombre} verá el botón Tanquear en el celular con los equipos de estas obras.`}{' '}
+        Un tanqueo fuera de ellas llega a revisar, igual que si se tanquea su propia máquina.
+      </p>
+      {p.permisos.length === 0 ? (
+        <p className="text-sm text-slate-500">No tiene permiso para tanquear en ninguna obra.</p>
+      ) : (
+        <ul className="divide-y rounded-md border bg-white">
+          {p.permisos.map((pt) => (
+            <li key={pt.id} className="flex items-center gap-2 px-3 py-1.5 text-sm">
+              <span className="font-medium">{pt.obra}</span>
+              <span className="text-xs text-slate-500">{pt.hasta ? `hasta el ${fecha.format(new Date(pt.hasta))}` : 'sin fecha de fin'}</span>
+              <button
+                type="button"
+                className={`${botonSecundario} ml-auto w-24`}
+                disabled={quitar.isPending}
+                onClick={() => (setError(null), quitar.mutate(pt.id))}
+              >
+                Quitar
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="text-sm">
+          Obra
+          <select aria-label="Obra para tanquear" className={`${entrada} w-56`} value={obraId} onChange={(e) => (setError(null), setObraId(e.target.value))}>
+            <option value="">Escoja la obra</option>
+            {libres.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.nombre}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm">
+          Hasta (opcional)
+          <input aria-label="Hasta" type="date" className={`${entrada} w-44`} value={hasta} onChange={(e) => (setError(null), setHasta(e.target.value))} />
+        </label>
+        <button type="button" className={`${botonPrincipal} ml-auto`} disabled={dar.isPending || !obraId} onClick={() => dar.mutate()}>
+          {dar.isPending ? 'Guardando' : 'Dar permiso'}
+        </button>
+      </div>
+      {error && <p className="text-right text-sm text-red-600">{error}</p>}
+    </div>
+  );
+}
 
 function FilaPersona({
   p,
@@ -192,7 +265,7 @@ function FilaPersona({
   });
   const acceso = useMutation({ mutationFn: () => cambiarAcceso(p.id, !p.activo), onSuccess: () => (abrir(null), recargar()), onError: fallo });
   const aqui = abierto?.id === p.id ? abierto.que : null;
-  const alternar = (que: 'editar' | 'clave' | 'acceso') => {
+  const alternar = (que: Que) => {
     setError(null);
     abrir(aqui === que ? null : { id: p.id, que });
   };
@@ -206,7 +279,12 @@ function FilaPersona({
         </td>
         <td className="py-2 pr-3 font-mono">{p.usuario}</td>
         <td className="py-2 pr-3">{ETIQUETA_ROL[p.rol]}</td>
-        <td className="py-2 pr-3">{[p.equipo, p.obra].filter(Boolean).join(' · ') || '—'}</td>
+        <td className="py-2 pr-3">
+          {[p.equipo, p.obra].filter(Boolean).join(' · ') || '—'}
+          {p.permisos.length > 0 && (
+            <span className="block text-xs text-slate-500">Tanquea en: {p.permisos.map((x) => x.obra).join(', ')}</span>
+          )}
+        </td>
         <td className="py-2 pr-3">{p.activo ? 'Activa' : 'Desactivada'}</td>
         <td className="py-2">
           <div className="flex justify-end gap-1">
@@ -215,6 +293,9 @@ function FilaPersona({
             </button>
             <button type="button" className={`${botonSecundario} w-28`} disabled={!p.activo} onClick={() => alternar('clave')}>
               Nueva clave
+            </button>
+            <button type="button" className={`${botonSecundario} w-24`} disabled={!p.activo || p.rol === 'admin'} onClick={() => alternar('tanqueo')}>
+              Tanqueo
             </button>
             <button type="button" className={`${botonSecundario} w-28`} disabled={esYo} onClick={() => alternar('acceso')}>
               {p.activo ? 'Desactivar' : 'Activar'}
@@ -259,11 +340,12 @@ function FilaPersona({
                 </button>
               </div>
             )}
+            {aqui === 'tanqueo' && <PermisosTanqueo p={p} recargar={recargar} />}
             {aqui === 'acceso' && (
               <div className="flex items-center gap-2">
                 <p className="text-sm">
                   {p.activo
-                    ? `${p.nombre} no podrá entrar y su máquina u obra queda libre. Lo que ya reportó no se borra.`
+                    ? `${p.nombre} no podrá entrar, su máquina u obra queda libre y pierde los permisos de tanqueo. Lo que ya reportó no se borra.`
                     : `${p.nombre} podrá volver a entrar con su clave. Asígnele máquina u obra de nuevo.`}
                 </p>
                 <button type="button" className={`${botonPrincipal} ml-auto`} disabled={acceso.isPending} onClick={() => acceso.mutate()}>

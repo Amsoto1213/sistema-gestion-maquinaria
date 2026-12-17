@@ -321,6 +321,38 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"permisos_tanqueo": {
+                  Row: {
+                    "creado_en": string,"creado_por": string | null,"desde": string,"hasta": string | null,"id": string,"obra_id": string,"perfil_id": string,"vigencia": unknown
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "creado_en"?: string,"creado_por"?: string | null,"desde"?: string,"hasta"?: string | null,"id"?: string,"obra_id": string,"perfil_id": string,"vigencia"?: never
+                  }
+                  Update: {
+                    "creado_en"?: string,"creado_por"?: string | null,"desde"?: string,"hasta"?: string | null,"id"?: string,"obra_id"?: string,"perfil_id"?: string,"vigencia"?: never
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "permisos_tanqueo_creado_por_fkey"
+      columns: ["creado_por"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "permisos_tanqueo_obra_id_fkey"
+      columns: ["obra_id"]
+isOneToOne: false
+      referencedRelation: "obras"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "permisos_tanqueo_perfil_id_fkey"
+      columns: ["perfil_id"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"plantilla_items": {
                   Row: {
                     "aplica_a": (string)[] | null,"critico": boolean,"id": string,"numero": number,"plantilla_id": string,"seccion": string,"seccion_orden": number,"texto": string
@@ -801,11 +833,17 @@ isOneToOne: false
 "obra_del_equipo":
 { Args: { "p_en"?: string,"p_equipo": string }; Returns: string
                            },
+"obras_de_tanqueo":
+{ Args: { "p_perfil": string,"p_ts"?: string }; Returns: (string)[]
+                           },
 "param":
 { Args: { "p_clave": string }; Returns: Json
                            },
 "prioridad_estado":
 { Args: { "p": Database["public"]['Enums']["estado_equipo"] }; Returns: number
+                           },
+"puede_guardar_tanqueos":
+{ Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "recalcular_estado_equipo":
 { Args: { "p_equipo": string }; Returns: undefined

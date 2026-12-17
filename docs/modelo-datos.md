@@ -66,6 +66,7 @@ Los archivos van al bucket privado `evidencias` de Supabase Storage (migración 
 | | `alertas` | Bandeja del panel (Realtime): `no_apto`, `restringido`, `novedad_vencida` |
 | Campo | `reportes_diarios` | Control diario: solo lectura final; la inicial la pone el servidor. Actividad (`actividad_id` o `actividad_otra`) y novedades `lluvia`, `sin_acceso`, `sin_frente` según MTO-PRC-003 (dic-2026). Sin actividad llega igual |
 | | `tanqueos`, `solicitudes_combustible` | Un tanqueo cierra las solicitudes pendientes del equipo. Galones con tres decimales (H&N despacha por pesos), precio del galón y número de recibo en papel (dic-2026) |
+| | `permisos_tanqueo` | HU-31: persona × obra con vigencia (`desde`, `hasta`, sin traslape por persona y obra). La administradora autoriza a un operador o conductor a tanquear en esas obras, o a un encargado en obras además de la suya. RLS: la persona ve los suyos; solo la administradora escribe |
 | | `viajes_material` | Un registro por viaje (ADR-04). `recibo`: número de la remisión en papel (dic-2026) |
 | | `adjuntos` | Ruta del archivo en Storage (`ruta_storage`); nunca URLs de descarga |
 | | `envios_fallidos` | Aviso que manda el celular cuando el servidor **rechaza** un reporte (que entonces no existe en su tabla): tipo, error, intento N de 5, `detenido` y copia de lo que se llenó (`datos`). Una fila por `client_id` del reporte; cada rechazo la actualiza. Persona, equipo y obra los fija el servidor. La vista `envios_sin_resolver` muestra solo los que aún no llegaron a su tabla (se resuelven solos). S2, 3-nov-2026 |
@@ -82,12 +83,13 @@ Los archivos van al bucket privado `evidencias` de Supabase Storage (migración 
 6. **Lectura inicial** del control diario = último final del equipo antes de esa fecha (o `lectura_base`). Final menor que el anterior, o más de 24 h, queda a revisar.
 7. **Duplicados del día** (dos preoperacionales del mismo equipo, dos controles del mismo operador): el segundo queda a revisar. Índice único parcial sobre los `enviado`.
 8. **Correcciones** solo por `corregir_reporte(tabla, id, cambios, motivo)`: lista blanca de columnas, motivo obligatorio y registro en `auditoria`.
+9. **Quién tanquea (HU-31).** Guarda tanqueos el encargado de combustible o quien tenga o haya tenido un permiso (`puede_guardar_tanqueos()`). Sus obras en un instante = la de su asignación si es encargado + las de sus permisos vigentes (`obras_de_tanqueo`). Queda a revisar el tanqueo de una máquina fuera de esas obras (también si el permiso venció antes de la captura) y el que despacha y recibe la misma persona.
 
 ## API para los clientes
 
 | Llamada | Quién | Qué hace |
 |---|---|---|
-| `rpc('datos_campo')` | Campo | Todo lo que la app guarda para trabajar sin señal: perfil, asignación, equipo, plantilla con ítems aplicables, materiales, equipos y solicitudes (encargado), parámetros |
+| `rpc('datos_campo')` | Campo | Todo lo que la app guarda para trabajar sin señal: perfil, asignación, equipo, plantilla con ítems aplicables, materiales, equipos y solicitudes (encargado, o quien tenga permiso de tanqueo: solo los de sus obras), `obras_tanqueo`, parámetros |
 | `rpc('enviar_preoperacional', {p})` | Operador, conductor | Cabecera e ítems en una transacción; abre novedades, alerta y cambia el estado del equipo. Idempotente |
 | `insert` + `on conflict (client_id)` | Campo | `reportes_diarios`, `tanqueos`, `viajes_material`, `solicitudes_combustible` |
 | `upsert` en `envios_fallidos` (`on conflict (client_id)` actualiza) | Campo | Aviso de un reporte rechazado por el servidor. Cada persona escribe y lee solo los suyos |
@@ -100,7 +102,7 @@ Los archivos van al bucket privado `evidencias` de Supabase Storage (migración 
 | `rpc('corregir_reporte')` | Admin | Corrección auditada |
 | `rpc('siguiente_codigo', {p_prefijo})` | Admin | Próximo código libre de un equipo menor (RAN-01…) |
 | Edge Function `subir-adjunto` (POST multipart: `archivo`, `entidad`, `entidad_client_id`, `categoria`, `orden`) | Todos | Guarda el archivo y hace upsert en `adjuntos` por `(entidad, entidad_client_id, categoria, orden)`: reenviar no duplica. Proveedor `supabase` (bucket privado `evidencias`, ruta `año/mes/equipo/entidad_clientid_categoriaN.ext`). `firma_perfil` solo la administradora |
-| Edge Function `usuarios` (POST JSON `accion`: `crear`, `nueva_clave`, `desactivar`, `activar`) | Admin (la función lo verifica) | HU-02/HU-03. Crea el acceso `usuario@dominio_usuarios` y el perfil (si falla el perfil, borra el acceso); al encargado de combustible y al mecánico los asigna a su obra con `asignar`. La clave (generada o escrita por ella) se devuelve una sola vez y no se guarda; `debe_cambiar_clave` queda en `false` porque la fija la administradora. Desactivar bloquea la entrada en Auth, pone `activo = false` y cierra su asignación vigente; no borra nada. El rol, el nombre, la cédula y el teléfono se cambian directo en `perfiles` (RLS `admin_actualiza`) |
+| Edge Function `usuarios` (POST JSON `accion`: `crear`, `nueva_clave`, `desactivar`, `activar`) | Admin (la función lo verifica) | HU-02/HU-03. Crea el acceso `usuario@dominio_usuarios` y el perfil (si falla el perfil, borra el acceso); al encargado de combustible y al mecánico los asigna a su obra con `asignar`. La clave (generada o escrita por ella) se devuelve una sola vez y no se guarda; `debe_cambiar_clave` queda en `false` porque la fija la administradora. Desactivar bloquea la entrada en Auth, pone `activo = false` y cierra su asignación y sus permisos de tanqueo vigentes; no borra nada. El rol, el nombre, la cédula y el teléfono se cambian directo en `perfiles` (RLS `admin_actualiza`) |
 | Edge Function `adjunto-url` (GET `?id=`) | Quien puede ver el adjunto (RLS) | URL firmada de 10 minutos para mostrarlo; nunca se guarda |
 | `marcar_novedades_vencidas()` | pg_cron | Cada 15 min |
 
