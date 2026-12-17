@@ -247,6 +247,12 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
         reporte: reporte,
         etiquetaLectura: _etiquetaLectura,
         onReintentar: _reintentar,
+        onPedirCorreccion: (nota) async {
+          final repo = ref.read(reporteDiarioRepositoryProvider);
+          final error = await repo.pedirCorreccion(reporte.clientId!, nota);
+          if (error == null) await _refrescar();
+          return error;
+        },
       );
     }
     if (_llevaPreop && _preop == null && _exigePreop) {

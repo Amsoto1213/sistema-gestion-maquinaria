@@ -943,5 +943,49 @@ select public._afirmar((select count(*) filter (where tipo = 'operador') = 2 and
   'historial_equipo: obras y operadores con quién hizo cada cambio');
 reset role;
 
+-- 18. HU-12: el operador pide corrección de su reporte de hoy --------------------------------
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000009', true);
+insert into public.reportes_diarios (client_id, operador_id, equipo_id, fecha, lectura_final, hubo_standby, novedades, capturado_en)
+values ('00000000-0000-0000-0000-0000000012a1', '00000000-0000-0000-0000-000000000009', public._eq('EXC-88'),
+        public.fecha_local(now()), 1025, false, '{}', now());
+set local role authenticated;
+select public.pedir_correccion('00000000-0000-0000-0000-0000000012a1', 'Puse mal la lectura final, era 1023');
+reset role;
+select public._afirmar((select estado = 'a_revisar' and motivo_revision = 'El operador pide corrección: Puse mal la lectura final, era 1023'
+                               and lectura_final = 1025
+                          from public.reportes_diarios where client_id = '00000000-0000-0000-0000-0000000012a1'),
+  'HU-12: pedir corrección lo deja a revisar con la nota, sin cambiar lo reportado');
+set local role authenticated;
+do $$ begin
+  perform public.pedir_correccion('00000000-0000-0000-0000-0000000024d2', 'Quiero corregir el de antier');
+  raise exception 'FALLÓ: pidió corrección de un reporte de otro día';
+exception when others then
+  if sqlerrm like '%reporte de hoy%' then raise notice 'ok  solo se pide corrección del reporte de hoy';
+  else raise; end if;
+end $$;
+do $$ begin
+  perform public.pedir_correccion('00000000-0000-0000-0000-0000000012a1', 'no');
+  raise exception 'FALLÓ: aceptó una nota vacía';
+exception when others then
+  if sqlerrm like '%qué hay que corregir%' then raise notice 'ok  la nota es obligatoria';
+  else raise; end if;
+end $$;
+reset role;
+select public._como('op1');
+set local role authenticated;
+do $$ begin
+  perform public.pedir_correccion('00000000-0000-0000-0000-0000000012a1', 'No es mío pero lo intento');
+  raise exception 'FALLÓ: pidió corrección de un reporte ajeno';
+exception when insufficient_privilege then raise notice 'ok  nadie pide corrección de un reporte ajeno';
+end $$;
+reset role;
+select public._como('admin');
+set local role authenticated;
+select public._afirmar((select bool_or(c.motivo = 'Pedido del operador' and c.hecho_por = 'Operador Nueve')
+                          from public.reportes_diarios r, lateral public.cambios_reporte('reportes_diarios', r.id) c
+                         where r.client_id = '00000000-0000-0000-0000-0000000012a1'),
+  'HU-12: el pedido queda en el historial de cambios con quién lo hizo');
+reset role;
+
 \echo 'TODAS LAS PRUEBAS PASARON'
 rollback;
