@@ -1,4 +1,5 @@
 import { Fragment, useState } from 'react';
+import { CorreccionReporte } from '../correcciones/CorreccionReporte';
 import { EvidenciasReporte } from '../evidencias/EvidenciasReporte';
 import { ESTADOS, fechaCorta, horaColombia } from '../reportes/formato';
 import { textoReceptor, type TanqueoFila } from './consulta';
@@ -65,8 +66,9 @@ export function TablaTanqueos({ filas, atenuada }: { filas: TanqueoFila[]; atenu
               {abierto === t.id && (
                 <tr className="border-b bg-slate-50">
                   <td />
-                  <td colSpan={COLUMNAS.length} className="px-3 py-3">
+                  <td colSpan={COLUMNAS.length} className="space-y-3 px-3 py-3">
                     <EvidenciasReporte clientId={t.client_id} etiquetaFirma="Firma de quien recibe" />
+                    <CorreccionReporte tabla="tanqueos" reporte={t} />
                   </td>
                 </tr>
               )}
