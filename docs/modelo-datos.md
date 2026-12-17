@@ -100,6 +100,7 @@ Los archivos van al bucket privado `evidencias` de Supabase Storage (migración 
 | `rpc('corregir_reporte')` | Admin | Corrección auditada |
 | `rpc('siguiente_codigo', {p_prefijo})` | Admin | Próximo código libre de un equipo menor (RAN-01…) |
 | Edge Function `subir-adjunto` (POST multipart: `archivo`, `entidad`, `entidad_client_id`, `categoria`, `orden`) | Todos | Guarda el archivo y hace upsert en `adjuntos` por `(entidad, entidad_client_id, categoria, orden)`: reenviar no duplica. Proveedor `supabase` (bucket privado `evidencias`, ruta `año/mes/equipo/entidad_clientid_categoriaN.ext`). `firma_perfil` solo la administradora |
+| Edge Function `usuarios` (POST JSON `accion`: `crear`, `nueva_clave`, `desactivar`, `activar`) | Admin (la función lo verifica) | HU-02/HU-03. Crea el acceso `usuario@dominio_usuarios` y el perfil (si falla el perfil, borra el acceso); al encargado de combustible y al mecánico los asigna a su obra con `asignar`. La clave (generada o escrita por ella) se devuelve una sola vez y no se guarda; `debe_cambiar_clave` queda en `false` porque la fija la administradora. Desactivar bloquea la entrada en Auth, pone `activo = false` y cierra su asignación vigente; no borra nada. El rol, el nombre, la cédula y el teléfono se cambian directo en `perfiles` (RLS `admin_actualiza`) |
 | Edge Function `adjunto-url` (GET `?id=`) | Quien puede ver el adjunto (RLS) | URL firmada de 10 minutos para mostrarlo; nunca se guarda |
 | `marcar_novedades_vencidas()` | pg_cron | Cada 15 min |
 

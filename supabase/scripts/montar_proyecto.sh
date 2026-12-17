@@ -6,7 +6,7 @@
 #   2. Aplica todas las migraciones (esquema, RLS, plantillas FT-SST-001,
 #      parámetros, bucket privado `evidencias`, flota de H&N). NO carga seed.sql:
 #      eso es solo para desarrollo.
-#   3. Publica las Edge Functions (subir-adjunto, adjunto-url).
+#   3. Publica las Edge Functions (subir-adjunto, adjunto-url, usuarios).
 #   4. Cierra el registro público en Auth (los usuarios los crea la administradora).
 #   5. Crea la administradora (crear_admin.ts).
 #   6. Opcional: importa operadores y asignaciones desde la codificación de H&N;

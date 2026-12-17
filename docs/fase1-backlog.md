@@ -70,8 +70,8 @@ El backlog tiene 35 ítems y 148 puntos: 137 entran en los 6 sprints del plan y 
 | ID | Historia | Criterios de aceptación | Prio | Pts | Sprint |
 | --- | --- | --- | --- | --- | --- |
 | HU-01 | Como usuario de campo quiero entrar con usuario y contraseña para no depender de un correo | Login por usuario (se rehace en Flutter; Auth usa un correo sintético usuario@hyn.local que la persona no ve). Sin red y con sesión previa, entra. Tras el login abre la pantalla de su rol | M | 2 | S1 |
-| HU-02 | Como administradora quiero crear, desactivar y cambiar el rol de usuarios para controlar quién reporta | Crea con nombre, cédula, teléfono y rol (incluido el encargado de combustible). Clave inicial generada o escrita por ella, mostrada en ese momento para entregarla. Ve el usuario de todos; las claves no se pueden ver después (Auth las guarda cifradas). Desactivar bloquea el acceso sin borrar historial. En la misma ficha: restablecer clave (HU-03) y obras donde puede tanquear (HU-31) | M | 5 | S5 |
-| HU-03 | Como administradora quiero restablecer la contraseña de un usuario porque los operadores no tienen correo | Pone una clave nueva (generada o escrita por ella) a cualquier usuario cuando quiera, mostrada en ese momento. Por decidir: si el usuario la cambia al entrar o la clave la fija siempre la administradora | S | 2 | S5 |
+| HU-02 | Como administradora quiero crear, desactivar y cambiar el rol de usuarios para controlar quién reporta | Crea con nombre, cédula, teléfono y rol (incluido el encargado de combustible). Clave inicial generada o escrita por ella, mostrada en ese momento para entregarla. Ve el usuario de todos; las claves no se pueden ver después (Auth las guarda cifradas). Desactivar bloquea el acceso sin borrar historial. En la misma ficha: restablecer clave (HU-03) y obras donde puede tanquear (HU-31). Panel: página Personas; Edge Function `usuarios` | M | 5 | S4 |
+| HU-03 | Como administradora quiero restablecer la contraseña de un usuario porque los operadores no tienen correo | Pone una clave nueva (generada o escrita por ella) a cualquier usuario cuando quiera, mostrada en ese momento; la anterior deja de servir. La clave la fija siempre la administradora: el usuario no la cambia al entrar (`debe_cambiar_clave` queda en falso; si H&N lo pide, la app puede exigir el cambio) | S | 2 | S4 |
 
 ### E2. Catálogos y asignaciones
 
@@ -287,11 +287,11 @@ Seis sprints de 2 semanas llevan a la release 1.0 el 22 de enero de 2027, con un
 | S1 | Base sólida y control diario nuevo | T-01, T-02, T-04, HU-01, HU-07, HU-11 | 21 | Operador envía el control diario con obra y equipo automáticos |
 | S2 | Sin conexión + primera vista de la administradora | HU-17, HU-18, HU-21, T-03 | 21 | Reporte en modo avión que llega solo; admin filtra y exporta |
 | S3 | Preoperacional y evidencias | HU-08, HU-09, HU-19, HU-27 | 21 | Preoperacional sin señal con foto de un ítem en M; la foto llega al almacenamiento de evidencias y se ve en el panel; un freno en M deja la máquina No apta y la alerta aparece en el panel |
-| S4 | Combustible y volquetas | HU-13, HU-15, HU-16, HU-14 | 19 | Tanqueo de equipo menor con firma; viaje con solicitud de combustible atendida |
-| S5 | Tablero y rendimiento | HU-22, HU-24, HU-29, HU-04, HU-05, HU-02, HU-03, HU-31 | 38 | Tablero del día y tabla gal/h con datos del piloto; la administradora oculta un resumen y cambia el corte semanal |
+| S4 | Combustible y volquetas | HU-13, HU-15, HU-16, HU-14, HU-02, HU-03 | 26 | Tanqueo de equipo menor con firma; viaje con solicitud de combustible atendida |
+| S5 | Tablero y rendimiento | HU-22, HU-24, HU-29, HU-04, HU-05, HU-31 | 31 | Tablero del día y tabla gal/h con datos del piloto; la administradora oculta un resumen y cambia el corte semanal |
 | S6 | Cierre y salida a toda la flota | HU-23, HU-12, HU-06, HU-28, HU-30 | 17 | Admin crea un usuario, restablece una clave y reasigna un equipo; corrección auditada; novedad cerrada con orden de trabajo; capacitación del resto de la flota |
 
-El 17-dic-2026 Amilcar adelantó a S5 la gestión de usuarios y claves (HU-02, HU-03) y el permiso de tanqueo nuevo (HU-31), que van en la misma ficha de la persona. S5 queda en 38 puntos y S6 en 17: hay que pasar algo de S5 a S6 antes de arrancarlo (por decidir). Antes, S5 y S6 quedaban en 26 y 24 puntos, por encima de los 21 del resto. Si la velocidad real de S1 no alcanza, HU-30 es el primer recorte y pasa a una R1.1 después del 22 de enero.
+El 16-dic-2026 Amilcar adelantó al S4 la gestión de usuarios y claves (HU-02, HU-03), porque el piloto necesita crear a los encargados de combustible y entregar claves, y se agregó a S5 el permiso de tanqueo (HU-31), que va en la misma ficha de la persona. S4 queda en 26 puntos, S5 en 31 y S6 en 17: hay que pasar algo de S5 a S6 antes de arrancarlo (por decidir; candidata HU-24, que necesita semanas de datos del piloto). Antes, S5 y S6 quedaban en 26 y 24 puntos, por encima de los 21 del resto. Si la velocidad real de S1 no alcanza, HU-30 es el primer recorte y pasa a una R1.1 después del 22 de enero.
 
 **Releases**
 

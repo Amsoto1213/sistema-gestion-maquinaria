@@ -6,6 +6,7 @@ import { FirmaPage } from './features/firma/FirmaPage';
 import { Marco } from './features/marco/Marco';
 import { NovedadesPage } from './features/novedades/NovedadesPage';
 import { ReportesPage } from './features/reportes/ReportesPage';
+import { UsuariosPage } from './features/usuarios/UsuariosPage';
 
 const rutas = createBrowserRouter([
   { path: '/entrar', element: <LoginPage /> },
@@ -18,6 +19,7 @@ const rutas = createBrowserRouter([
           { path: '/', element: <ReportesPage /> },
           { path: '/novedades', element: <NovedadesPage /> },
           { path: '/obras', element: <ObrasTarifasPage /> },
+          { path: '/personas', element: <UsuariosPage /> },
           { path: '/firma', element: <FirmaPage /> },
         ],
       },
