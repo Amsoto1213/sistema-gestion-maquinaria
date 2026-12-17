@@ -796,5 +796,46 @@ select public._afirmar((select coalesce(bool_and(not (x ->> 'concepto' = 'RESTR'
   'tablero: los RESTR. sin Vo.Bo. van primero');
 reset role;
 
+-- 15. HU-29: resúmenes que elige la administradora -------------------------------------------
+select public._como('op1');
+set local role authenticated;
+do $$ begin
+  perform public.ejecutar_resumen('r1_flota_por_obra', current_date - 6, current_date);
+  raise exception 'FALLÓ: un operador vio un resumen';
+exception when insufficient_privilege then raise notice 'ok  un operador no ve los resúmenes';
+end $$;
+do $$ begin
+  update public.resumenes set activo = false where clave = 'r1_flota_por_obra';
+  if found then raise exception 'FALLÓ: un operador cambió el catálogo'; end if;
+  raise notice 'ok  un operador no cambia el catálogo de resúmenes';
+end $$;
+reset role;
+
+select public._como('admin');
+set local role authenticated;
+select public._afirmar((select count(*) = 4 from public.resumenes where activo),
+  'resúmenes: arrancan R1, R2, R4 y R7 activos');
+select public._afirmar(jsonb_typeof(public.ejecutar_resumen(k, current_date - 6, current_date)) = 'array', 'resumen ' || k || ' responde')
+  from unnest(array['r1_flota_por_obra', 'r2_novedades_abiertas', 'r4_consumo_equipo', 'r7_utilizacion']) k;
+select public._afirmar(public.ejecutar_resumen('r3_cumplimiento_operador', current_date - 6, current_date) is null,
+  'resumen sin función todavía (S6): devuelve null');
+select public._afirmar((select (x ->> 'galones')::numeric = 34
+                          from jsonb_array_elements(public.ejecutar_resumen('r4_consumo_equipo', current_date - 6, current_date)) x
+                         where x ->> 'equipo' = 'EXC-88'),
+  'R4: consumo del periodo desde el rendimiento');
+select public._afirmar((select (x ->> 'horas_disponibles')::numeric > 0
+                          from jsonb_array_elements(public.ejecutar_resumen('r7_utilizacion', current_date - 6, current_date)) x
+                         where x ->> 'equipo' = 'EXC-88'),
+  'R7: horas disponibles de lunes a sábado por la jornada');
+update public.resumenes set activo = false, orden = 9 where clave = 'r2_novedades_abiertas';
+insert into public.preferencias_tablero (modo_semana, dia_inicio) values ('dia_inicio', 4)
+on conflict (perfil_id) do update set modo_semana = excluded.modo_semana, dia_inicio = excluded.dia_inicio;
+select public._afirmar((select not activo from public.resumenes where clave = 'r2_novedades_abiertas')
+                   and (select dia_inicio = 4 from public.preferencias_tablero where perfil_id = auth.uid()),
+  'la administradora oculta un resumen y guarda su corte de semana (jueves)');
+select public._afirmar(public.inicio_semana('2026-12-17', 4) = '2026-12-17' and public.inicio_semana('2026-12-16', 4) = '2026-12-10',
+  'el corte jueves a miércoles agrupa bien');
+reset role;
+
 \echo 'TODAS LAS PRUEBAS PASARON'
 rollback;
