@@ -1,5 +1,8 @@
 @import "tailwindcss";
+@import "./features/tema/tema-oscuro.css";
 
-body {
-  @apply bg-slate-50 text-slate-900 antialiased;
+@layer base {
+  body {
+    @apply bg-slate-50 text-slate-900 antialiased;
+  }
 }
