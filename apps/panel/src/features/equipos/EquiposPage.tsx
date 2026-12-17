@@ -18,6 +18,8 @@ import {
   proponerCodigo,
   traerEquipos,
   traerHistorial,
+  traerNovedadesEquipo,
+  diasAbierta,
   traerPersonasCampo,
   traerTipos,
   type Equipo,
@@ -221,8 +223,10 @@ function CambiarOperador({ e, personas, cerrar }: { e: Equipo; personas: Persona
   );
 }
 
+const fechaCorta = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'America/Bogota' });
+
 /** HU-06: obras en que estuvo la máquina y quién la manejó. */
-function Historial({ e }: { e: Equipo }) {
+function HistorialObras({ e }: { e: Equipo }) {
   const h = useQuery({ queryKey: ['historial', e.id], queryFn: () => traerHistorial(e.id) });
   if (h.isPending) return <p className="text-sm text-slate-500">Cargando…</p>;
   if (h.isError) return <p className="text-sm text-red-600">{h.error.message}</p>;
@@ -250,6 +254,62 @@ function Historial({ e }: { e: Equipo }) {
         ))}
       </tbody>
     </table>
+  );
+}
+
+/** HU-28: cada novedad del preoperacional hasta su orden de trabajo (base de la hoja de vida). */
+function HistorialNovedades({ e }: { e: Equipo }) {
+  const n = useQuery({ queryKey: ['novedades-equipo', e.id], queryFn: () => traerNovedadesEquipo(e.id) });
+  if (n.isPending) return <p className="text-sm text-slate-500">Cargando…</p>;
+  if (n.isError) return <p className="text-sm text-red-600">{n.error.message}</p>;
+  if (n.data.length === 0) return <p className="text-sm text-slate-500">{e.codigo} no ha tenido novedades en el preoperacional.</p>;
+  return (
+    <table className="w-full text-sm">
+      <thead className="text-left text-xs text-slate-500">
+        <tr>
+          <th className="py-1 pr-3 font-medium">Ítem</th>
+          <th className="py-1 pr-3 font-medium">Tipo</th>
+          <th className="py-1 pr-3 font-medium">Abierta</th>
+          <th className="py-1 pr-3 text-right font-medium">Días</th>
+          <th className="py-1 pr-3 font-medium">Orden de trabajo</th>
+          <th className="py-1 pr-3 font-medium">Mecánico</th>
+          <th className="py-1 pr-3 font-medium">Corregida</th>
+        </tr>
+      </thead>
+      <tbody>
+        {n.data.map((x, i) => (
+          <tr key={i}>
+            <td className="py-1 pr-3">
+              {x.item}
+              {x.vecesReportada > 1 && <span className="block text-xs text-slate-500">Reportada {x.vecesReportada} veces</span>}
+            </td>
+            <td className="py-1 pr-3">{x.critico ? 'Crítica (NO APTO)' : 'No crítica (RESTR.)'}</td>
+            <td className="py-1 pr-3">{fechaCorta.format(new Date(x.abiertaEn))}</td>
+            <td className="py-1 pr-3 text-right tabular-nums">{diasAbierta(x)}</td>
+            <td className="py-1 pr-3">{x.ordenTrabajo ?? '—'}</td>
+            <td className="py-1 pr-3">{x.mecanico ?? '—'}</td>
+            <td className="py-1 pr-3">
+              {x.abierta ? <span className="rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-800">Abierta</span> : x.corregidaEn ? fechaCorta.format(new Date(x.corregidaEn)) : '—'}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function Historial({ e }: { e: Equipo }) {
+  return (
+    <div className="space-y-4">
+      <div>
+        <p className="mb-1 text-sm font-medium">Obras y operadores</p>
+        <HistorialObras e={e} />
+      </div>
+      <div>
+        <p className="mb-1 text-sm font-medium">Novedades del preoperacional</p>
+        <HistorialNovedades e={e} />
+      </div>
+    </div>
   );
 }
 
