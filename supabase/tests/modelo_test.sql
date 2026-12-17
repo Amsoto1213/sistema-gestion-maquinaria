@@ -521,5 +521,94 @@ select public._afirmar((select contratista = 'UT SLG 23' from public.obras where
 select public._afirmar((select recibo = 'R-2041' from public.viajes_material where client_id = '00000000-0000-0000-0000-0000000000f5'),
   'la administradora corrige el recibo del viaje');
 
+-- 16. HU-31: permiso para tanquear por obra ---------------------------------------------------
+select public._como('op1');
+set local role authenticated;
+select public._afirmar(public.datos_campo() -> 'obras_tanqueo' = 'null'::jsonb
+                   and public.datos_campo() -> 'equipos' = 'null'::jsonb,
+  'el operador sin permiso no baja datos de tanqueo');
+do $$ begin
+  insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones, capturado_en)
+  values (gen_random_uuid(), auth.uid(), public._eq('EXC-02'), current_date, 100, 'ACPM', 10, now());
+  raise exception 'FALLÓ: un operador sin permiso guardó un tanqueo';
+exception when insufficient_privilege then raise notice 'ok  el operador sin permiso no guarda tanqueos';
+end $$;
+do $$ begin
+  insert into public.permisos_tanqueo (perfil_id, obra_id) values (auth.uid(), (select id from public.obras limit 1));
+  raise exception 'FALLÓ: el operador se dio permiso';
+exception when insufficient_privilege then raise notice 'ok  el operador no se da permiso a sí mismo';
+end $$;
+reset role;
+
+select public._como('admin');
+set local role authenticated;
+insert into public.permisos_tanqueo (perfil_id, obra_id, desde)
+values ('00000000-0000-0000-0000-000000000001', (select id from public.obras where nombre like 'Obra piloto%'), now() - interval '1 day');
+select public.ubicar_equipo(public._eq('MT-01'), (select id from public.obras where nombre = 'Segunda obra'), now() - interval '2 hours');
+reset role;
+
+select public._como('op1');
+set local role authenticated;
+select public._afirmar(jsonb_array_length(public.datos_campo() -> 'obras_tanqueo') = 1
+                   and public.datos_campo() -> 'equipos' @> jsonb_build_array(jsonb_build_object('codigo', 'EXC-02'))
+                   and not exists (select 1 from jsonb_array_elements(public.datos_campo() -> 'equipos') e
+                                    where e ->> 'obra_id' is distinct from (select id::text from public.obras where nombre like 'Obra piloto%')),
+  'con permiso, el operador baja su obra y solo los equipos de ella');
+insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones,
+                             entregado_a_id, capturado_en)
+values ('00000000-0000-0000-0000-0000000031a1', auth.uid(), public._eq('EXC-02'), current_date, 9600, 'ACPM', 12.5,
+        '00000000-0000-0000-0000-000000000002', now()),
+       ('00000000-0000-0000-0000-0000000031a2', auth.uid(), public._eq('EXC-01'), current_date, 1200, 'ACPM', 8,
+        auth.uid(), now()),
+       ('00000000-0000-0000-0000-0000000031a3', auth.uid(), public._eq('MT-01'), current_date, 500, 'gasolina', 1.5,
+        null, now());
+reset role;
+select public._afirmar((select estado = 'enviado' from public.tanqueos where client_id = '00000000-0000-0000-0000-0000000031a1'),
+  'el operador con permiso tanquea en su obra');
+select public._afirmar((select estado = 'a_revisar' and motivo_revision like '%despachó y recibió la misma persona%'
+                          from public.tanqueos where client_id = '00000000-0000-0000-0000-0000000031a2'),
+  'tanquear su propia máquina llega a revisar');
+select public._afirmar((select estado = 'a_revisar' and motivo_revision like '%fuera de sus obras autorizadas%'
+                          and obra_id = (select id from public.obras where nombre = 'Segunda obra')
+                          from public.tanqueos where client_id = '00000000-0000-0000-0000-0000000031a3'),
+  'fuera de sus obras se guarda con la obra de la máquina y llega a revisar');
+
+select public._como('comb');
+set local role authenticated;
+insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones, capturado_en)
+values ('00000000-0000-0000-0000-0000000031b1', auth.uid(), public._eq('MT-01'), current_date, 500, 'gasolina', 1.2, now());
+reset role;
+select public._afirmar((select estado = 'a_revisar' from public.tanqueos where client_id = '00000000-0000-0000-0000-0000000031b1'),
+  'el encargado fuera de su obra y sin permiso: a revisar');
+select public._como('admin');
+set local role authenticated;
+insert into public.permisos_tanqueo (perfil_id, obra_id)
+values ('00000000-0000-0000-0000-0000000000c0', (select id from public.obras where nombre = 'Segunda obra'));
+-- El permiso del operador se cierra hace una hora.
+update public.permisos_tanqueo set hasta = now() - interval '1 hour'
+ where perfil_id = '00000000-0000-0000-0000-000000000001';
+reset role;
+select public._como('comb');
+set local role authenticated;
+select public._afirmar(jsonb_array_length(public.datos_campo() -> 'obras_tanqueo') = 2, 'el encargado con permiso atiende dos obras');
+insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones, capturado_en)
+values ('00000000-0000-0000-0000-0000000031b2', auth.uid(), public._eq('MT-01'), current_date, 500, 'gasolina', 1.3, now());
+reset role;
+select public._afirmar((select estado = 'enviado' from public.tanqueos where client_id = '00000000-0000-0000-0000-0000000031b2'),
+  'con permiso en la segunda obra, el encargado tanquea allí');
+select public._como('op1');
+set local role authenticated;
+insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones, capturado_en)
+values ('00000000-0000-0000-0000-0000000031a4', auth.uid(), public._eq('EXC-02'), current_date, 9610, 'ACPM', 5, now());
+select public._afirmar(public.datos_campo() -> 'obras_tanqueo' = 'null'::jsonb, 'con el permiso cerrado ya no baja datos de tanqueo');
+reset role;
+select public._afirmar((select estado = 'a_revisar' and motivo_revision like '%fuera de sus obras autorizadas%'
+                          from public.tanqueos where client_id = '00000000-0000-0000-0000-0000000031a4'),
+  'un tanqueo después de cerrado el permiso se guarda y llega a revisar');
+select public._como('volq');
+set local role authenticated;
+select public._afirmar((select count(*) from public.permisos_tanqueo) = 0, 'el conductor no ve permisos ajenos');
+reset role;
+
 \echo 'TODAS LAS PRUEBAS PASARON'
 rollback;

@@ -15,6 +15,7 @@ import '../preoperacional/preoperacional_providers.dart';
 import '../preoperacional/preoperacional_repository.dart';
 import '../preoperacional/preoperacional_resumen_view.dart';
 import '../solicitud_combustible/boton_pedir_combustible.dart';
+import '../tanqueos/boton_tanquear.dart';
 import 'viaje_form_page.dart';
 import 'viaje_providers.dart';
 import 'viaje_repository.dart';
@@ -128,6 +129,7 @@ class _InicioConductorPageState extends ConsumerState<InicioConductorPage> {
       appBar: AppBar(
         title: const Text('Viajes'),
         actions: [
+          const BotonTanquear(),
           const BotonPedirCombustible(),
           IconButton(
             onPressed: () => cerrarSesionSegura(context, ref),

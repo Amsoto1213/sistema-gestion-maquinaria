@@ -107,8 +107,10 @@ Deno.serve(async (req) => {
   const { error: errorPerfil } = await servicio.from('perfiles').update({ activo: activar }).eq('id', persona.id);
   if (errorPerfil) return json({ error: 'No se pudo guardar el cambio.' }, 502);
   if (!activar) {
-    // Suelta su máquina u obra desde ahora; lo que reportó se queda (no se borra historial).
-    await servicio.from('asignaciones').update({ hasta: new Date().toISOString() }).eq('perfil_id', persona.id).is('hasta', null);
+    // Suelta su máquina u obra y sus permisos de tanqueo desde ahora; lo que reportó se queda (no se borra historial).
+    const ahora = new Date().toISOString();
+    await servicio.from('asignaciones').update({ hasta: ahora }).eq('perfil_id', persona.id).is('hasta', null);
+    await servicio.from('permisos_tanqueo').update({ hasta: ahora }).eq('perfil_id', persona.id).is('hasta', null);
   }
   return json({ perfil_id: persona.id, activo: activar });
 });

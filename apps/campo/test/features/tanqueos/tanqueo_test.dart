@@ -51,6 +51,47 @@ void main() {
     });
   });
 
+  group('Permiso para tanquear (HU-31)', () {
+    Map<String, dynamic> operadorConPermiso() => {
+          ...datos(),
+          'perfil': {'id': 'op-1', 'rol': 'operador', 'nombre': 'Fredy'},
+          'asignacion': {
+            'obra': {'id': 'o1', 'nombre': 'Obra Prueba'},
+            'equipo': {'id': 'e1', 'codigo': 'EXC-1'},
+          },
+          'obras_tanqueo': [
+            {'id': 'o2', 'nombre': 'Mahates'},
+          ],
+        };
+
+    test('el operador autorizado ve el botón; el encargado y el no autorizado no', () {
+      expect(DatosCombustible.puedeTanquearAparte(operadorConPermiso()), isTrue);
+      expect(DatosCombustible.puedeTanquearAparte({...operadorConPermiso(), 'obras_tanqueo': null}), isFalse);
+      expect(DatosCombustible.puedeTanquearAparte({...operadorConPermiso(), 'obras_tanqueo': []}), isFalse);
+      expect(DatosCombustible.puedeTanquearAparte({...datos(), 'obras_tanqueo': [{'id': 'o1', 'nombre': 'Obra Prueba'}]}),
+          isFalse);
+      expect(DatosCombustible.puedeTanquearAparte(null), isFalse);
+    });
+
+    test('sus obras son las del permiso, no la de su máquina', () {
+      final d = DatosCombustible.desde(operadorConPermiso())!;
+      expect(d.obraNombre, 'Mahates');
+      expect(d.deMiObra().map((e) => e.codigo), ['VOL-01', 'RAN-01']);
+    });
+
+    test('el encargado con permiso en otra obra ve las dos', () {
+      final d = DatosCombustible.desde({
+        ...datos(),
+        'obras_tanqueo': [
+          {'id': 'o2', 'nombre': 'Mahates'},
+          {'id': 'o1', 'nombre': 'Obra Prueba'},
+        ],
+      })!;
+      expect(d.obraNombre, 'Mahates, Obra Prueba');
+      expect(d.deMiObra().map((e) => e.codigo), ['EXC-1', 'VOL-01', 'RAN-01']);
+    });
+  });
+
   group('TanqueoRepository', () {
     late AppDatabase db;
     late ColaSalidaRepository cola;
