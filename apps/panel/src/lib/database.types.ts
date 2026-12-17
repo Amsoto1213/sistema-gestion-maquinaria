@@ -771,6 +771,9 @@ isOneToOne: false
 "asignar_operador":
 { Args: { "p_desde"?: string,"p_equipo": string,"p_perfil": string }; Returns: string
                            },
+"cambiar_operador":
+{ Args: { "p_desde"?: string,"p_equipo": string,"p_perfil": string }; Returns: string
+                           },
 "cambios_reporte":
 { Args: { "p_id": string,"p_tabla": string }; Returns: {
               "cambios": Json,"hecho_en": string,"hecho_por": string,"motivo": string
@@ -814,6 +817,11 @@ isOneToOne: false
                            },
 "guardar_obra":
 { Args: { "p": Json }; Returns: string
+                           },
+"historial_equipo":
+{ Args: { "p_equipo": string }; Returns: {
+              "desde": string,"detalle": string,"hasta": string,"hecho_por": string,"tipo": string
+            }[]
                            },
 "inicio_semana":
 { Args: { "p_dia_inicio"?: number,"p_fecha": string }; Returns: string

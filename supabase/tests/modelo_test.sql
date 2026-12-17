@@ -872,5 +872,76 @@ select public._afirmar(public.inicio_semana('2026-12-17', 4) = '2026-12-17' and 
   'el corte jueves a miércoles agrupa bien');
 reset role;
 
+-- 17. HU-06: asignar operadores desde el panel ------------------------------------------------
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000007', 'op7@hyn.local');
+insert into public.perfiles (id, usuario, nombre, rol) values ('00000000-0000-0000-0000-000000000007', 'op7', 'Operador Siete', 'operador');
+insert into public.equipos (codigo, tipo, unidad) values ('EXC-55', 'EXCAVADORA', 'h'), ('EXC-56', 'EXCAVADORA', 'h');
+select public._como('admin');
+select public.ubicar_equipo(public._eq('EXC-55'), (select id from public.obras where nombre like 'Obra piloto%'), now() - interval '5 days');
+
+select public._como('op1');
+set local role authenticated;
+do $$ begin
+  perform public.cambiar_operador(public._eq('EXC-55'), '00000000-0000-0000-0000-000000000001');
+  raise exception 'FALLÓ: un operador asignó una máquina';
+exception when insufficient_privilege then raise notice 'ok  un operador no asigna máquinas';
+end $$;
+do $$ begin
+  perform public.historial_equipo(public._eq('EXC-55'));
+  raise exception 'FALLÓ: un operador vio el historial';
+exception when insufficient_privilege then raise notice 'ok  un operador no ve el historial de la máquina';
+end $$;
+reset role;
+
+select public._como('admin');
+set local role authenticated;
+select public.cambiar_operador(public._eq('EXC-55'), '00000000-0000-0000-0000-000000000007', now() - interval '2 days');
+select public._afirmar((select perfil_id = '00000000-0000-0000-0000-000000000007' and obra_id = (select id from public.obras where nombre like 'Obra piloto%')
+                          from public.asignaciones where equipo_id = public._eq('EXC-55') and vigencia @> now()),
+  'cambiar_operador: la persona queda en la máquina y la obra es la de la máquina');
+select public.cambiar_operador(public._eq('EXC-55'), '00000000-0000-0000-0000-000000000008', now() - interval '12 hours');
+select public._afirmar((select perfil_id = '00000000-0000-0000-0000-000000000008' from public.asignaciones
+                          where equipo_id = public._eq('EXC-55') and vigencia @> now())
+                   and not exists (select 1 from public.asignaciones where equipo_id = public._eq('EXC-66') and vigencia @> now())
+                   and not exists (select 1 from public.asignaciones
+                                    where perfil_id = '00000000-0000-0000-0000-000000000007' and vigencia @> now()),
+  'cambiar_operador: el nuevo deja su máquina anterior y el de antes queda libre');
+do $$ begin
+  perform public.cambiar_operador(public._eq('EXC-55'), '00000000-0000-0000-0000-000000000007', now() - interval '3 days');
+  raise exception 'FALLÓ: aceptó una fecha antes del último cambio';
+exception when others then
+  if sqlerrm like '%en esa fecha o después%' then raise notice 'ok  no deja asignar antes del último cambio';
+  else raise; end if;
+end $$;
+do $$ begin
+  perform public.cambiar_operador(public._eq('EXC-55'), '00000000-0000-0000-0000-0000000000c0');
+  raise exception 'FALLÓ: asignó una máquina a un encargado de combustible';
+exception when others then
+  if sqlerrm like '%no maneja máquinas%' then raise notice 'ok  solo operadores y conductores manejan máquinas';
+  else raise; end if;
+end $$;
+do $$ begin
+  perform public.cambiar_operador(public._eq('EXC-56'), '00000000-0000-0000-0000-000000000007');
+  raise exception 'FALLÓ: asignó una máquina sin obra';
+exception when others then
+  if sqlerrm like '%Ubique la máquina%' then raise notice 'ok  una máquina sin obra no recibe operador';
+  else raise; end if;
+end $$;
+do $$ begin
+  perform public.cambiar_operador(public._eq('EXC-55'), '00000000-0000-0000-0000-000000000007', now() + interval '2 days');
+  raise exception 'FALLÓ: aceptó una fecha futura';
+exception when others then
+  if sqlerrm like '%futura%' then raise notice 'ok  no deja asignar con fecha futura';
+  else raise; end if;
+end $$;
+select public.cambiar_operador(public._eq('EXC-55'), null);
+select public._afirmar(not exists (select 1 from public.asignaciones where equipo_id = public._eq('EXC-55') and vigencia @> clock_timestamp()),
+  'cambiar_operador: sin operador cierra la asignación');
+select public._afirmar((select count(*) filter (where tipo = 'operador') = 2 and count(*) filter (where tipo = 'obra') = 1
+                               and bool_and(hecho_por is not null)
+                          from public.historial_equipo(public._eq('EXC-55'))),
+  'historial_equipo: obras y operadores con quién hizo cada cambio');
+reset role;
+
 \echo 'TODAS LAS PRUEBAS PASARON'
 rollback;
