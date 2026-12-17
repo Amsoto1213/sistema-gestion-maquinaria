@@ -9,6 +9,7 @@ import {
   diferenciaHora,
   filasExcelRendimiento,
   filtrosRendimiento,
+  marcaEstimado,
   num,
   pesos,
   porcentaje,
@@ -85,12 +86,12 @@ function TablaHoras({ filas }: { filas: FilaRendimiento[] }) {
               <Equipo f={f} />
               <td className={td}>{num(f.horas, 1)}</td>
               <td className={td}>{num(f.galones, 1)}</td>
-              <td className={`${td} font-medium`}>{num(f.gal_hora)}</td>
+              <td className={`${td} font-medium`}>{marcaEstimado(f, f.gal_hora)}{num(f.gal_hora)}</td>
               <td className={td}>
                 {pesos(f.costo_combustible || null)}
                 {f.galones_sin_costo > 0 && <span className="block text-xs text-amber-800">{num(f.galones_sin_costo, 1)} gal sin precio</span>}
               </td>
-              <td className={`${td} font-medium`}>{pesos(f.costo_hora)}</td>
+              <td className={`${td} font-medium`}>{marcaEstimado(f, f.costo_hora)}{pesos(f.costo_hora)}</td>
               <td className={td}>{pesos(f.tarifa_hora)}</td>
               <td className={`${td} ${dif !== null && dif < 0 ? 'text-red-600' : ''}`}>{pesos(dif)}</td>
               <td className={td}>{porcentaje(f.utilizacion)}</td>
@@ -127,12 +128,12 @@ function TablaKm({ filas }: { filas: FilaRendimiento[] }) {
             <Equipo f={f} />
             <td className={td}>{num(f.km, 0)}</td>
             <td className={td}>{num(f.galones, 1)}</td>
-            <td className={`${td} font-medium`}>{num(f.km_gal)}</td>
+            <td className={`${td} font-medium`}>{marcaEstimado(f, f.km_gal)}{num(f.km_gal)}</td>
             <td className={td}>
               {pesos(f.costo_combustible || null)}
               {f.galones_sin_costo > 0 && <span className="block text-xs text-amber-800">{num(f.galones_sin_costo, 1)} gal sin precio</span>}
             </td>
-            <td className={`${td} font-medium`}>{pesos(f.costo_km)}</td>
+            <td className={`${td} font-medium`}>{marcaEstimado(f, f.costo_km)}{pesos(f.costo_km)}</td>
             <td className={td}>{f.viajes || '—'}</td>
             <td className={td}>{f.m3 ? num(f.m3, 1) : '—'}</td>
             <td className={td}>{f.ciclo_min !== null ? `${num(f.ciclo_min, 0)} min` : '—'}</td>
@@ -278,13 +279,13 @@ export function RendimientoPage() {
           {grupos.horas.length > 0 && (
             <Grupo
               titulo="Maquinaria por horas"
-              nota="Gal/h = galones del periodo / horas del periodo. El costo por hora es solo combustible; al lado, lo que cobra H&N por hora."
+              nota="Gal/h de tanqueo a tanqueo: galones de cada tanqueo / horas del horómetro desde el anterior; el primer tanqueo de cada máquina es la base. Con ≈ es estimado (galones / horas del periodo) porque aún no hay dos tanqueos con horómetro. El costo por hora es solo combustible; al lado, lo que cobra H&N por hora."
             >
               <TablaHoras filas={grupos.horas} />
             </Grupo>
           )}
           {grupos.km.length > 0 && (
-            <Grupo titulo="Volquetas y vehículos" nota="Km = lectura mayor menos menor del periodo (preoperacional, control diario y tanqueos).">
+            <Grupo titulo="Volquetas y vehículos" nota="Km/gal de tanqueo a tanqueo: km del odómetro desde el tanqueo anterior / galones; con ≈ es estimado. Km = lectura mayor menos menor del periodo.">
               <TablaKm filas={grupos.km} />
             </Grupo>
           )}
