@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../lib/supabase', () => ({ supabase: {} }));
 
-import { armarEquipo, avisoCambio, desdeCambio, filtrarEquipos, formVacio, proponerCodigo, type Equipo } from './equipos';
+import { armarEquipo, avisoCambio, desdeCambio, diasAbierta, filtrarEquipos, formVacio, proponerCodigo, type Equipo } from './equipos';
 import { errorObra } from '../catalogos/catalogos';
 
 const base: Equipo = {
@@ -81,5 +81,15 @@ describe('HU-06: cambiar el operador', () => {
   it('hoy es ahora mismo; otro día, desde las 00:00 en Colombia', () => {
     expect(desdeCambio('2026-12-17', '2026-12-17')).toBeNull();
     expect(desdeCambio('2026-12-15', '2026-12-17')).toBe('2026-12-15T00:00:00-05:00');
+  });
+});
+
+describe('HU-28: días de una novedad', () => {
+  const n = { item: '3. Frenos', critico: true, abiertaEn: '2026-12-10T12:00:00Z', vecesReportada: 1, abierta: false, ordenTrabajo: 'OT-1', mecanico: 'Luis', corregidaEn: '2026-12-13T15:00:00Z' };
+  it('cerrada: de abierta a corregida', () => {
+    expect(diasAbierta(n)).toBe(3);
+  });
+  it('abierta: hasta hoy', () => {
+    expect(diasAbierta({ ...n, abierta: true, corregidaEn: null }, new Date('2026-12-17T12:00:00Z'))).toBe(7);
   });
 });
