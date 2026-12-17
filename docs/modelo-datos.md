@@ -98,6 +98,8 @@ Los archivos van al bucket privado `evidencias` de Supabase Storage (migración 
 | `rpc('asignar_operador')` | Admin | Operador o conductor → máquina, desde una fecha; la obra sale de la máquina. Cierra la asignación vigente de la persona y de la máquina |
 | `rpc('asignar')` | Admin | Igual, con obra: para el encargado de combustible (obra sin máquina) |
 | `rpc('ubicar_equipo')` | Admin | Mueve una máquina a otra obra desde una fecha; la asignación de su operador pasa con ella (la anterior queda cerrada) |
+| `rpc('cambiar_operador', {p_equipo, p_perfil, p_desde?})` | Admin | HU-06 (S6). Lo que usa el panel: valida (persona activa con rol operador o volquetero, máquina activa y ubicada, fecha no futura ni anterior al último cambio) y llama a `asignar_operador`; `p_perfil` null deja la máquina sin operador. Sin `p_desde`, ahora mismo |
+| `rpc('historial_equipo', {p_equipo})` | Admin | HU-06 (S6). Obras (`ubicaciones_equipo`) y operadores (`asignaciones`) de la máquina con desde, hasta y quién hizo cada cambio, del más reciente al más viejo |
 | `rpc('dar_vobo_preoperacionales')`, `rpc('firmar_reportes_diarios')` | Admin | En lote, con la firma vigente |
 | `rpc('cerrar_novedad')` | Admin | Con orden de trabajo y mecánico; libera el equipo si era la última |
 | `rpc('corregir_reporte')` | Admin | Corrección auditada |
