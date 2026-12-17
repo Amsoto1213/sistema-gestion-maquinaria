@@ -296,7 +296,7 @@ export function RendimientoPage() {
           {filas.length === 0 && <p className="text-sm text-slate-500">No hay equipos ni reportes en ese periodo.</p>}
           <p className="text-xs text-slate-500">
             Los reportes anulados no cuentan; los que están a revisar sí, y se señalan. Utilización = horas / (días de lunes a
-            sábado × jornada de 9 horas).
+            sábado × jornada de 8 horas).
           </p>
         </>
       )}

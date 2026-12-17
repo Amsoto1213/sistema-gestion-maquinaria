@@ -59,7 +59,7 @@ Los archivos van al bucket privado `evidencias` de Supabase Storage (migración 
 | | `canteras` | Canteras de H&N (MTO-FTO-009) que el conductor toca en vez de escribir; `viajes_material.cantera` sigue siendo texto |
 | | `tarifas_equipo` | Valor hora máquina (lista de maquinaria de H&N). Tabla aparte porque `equipos` la lee cualquier usuario: solo la administradora la ve |
 | | `firmas` | Firma guardada de la administradora; una vigente, las anteriores se conservan |
-| | `parametros` | Reglas que pueden cambiar sin código: plazo RESTR. (72 h), máximo de horas por día (24), exigir preoperacional, zona horaria, jornada para la utilización (`horas_jornada`, 9) |
+| | `parametros` | Reglas que pueden cambiar sin código: plazo RESTR. (72 h), máximo de horas por día (24), exigir preoperacional, zona horaria, jornada para la utilización (`horas_jornada`, 8) |
 | Preoperacional | `plantillas_inspeccion`, `plantilla_items` | FT-SST-001 v2: 5 plantillas, 234 ítems, 92 críticos. `aplica_a` oculta los ítems de otro tipo de máquina. Una plantilla usada no se edita: se versiona |
 | | `preoperacionales`, `preoperacional_items` | Uno por equipo y día. Concepto calculado en el servidor. Vo.Bo. con firma guardada |
 | | `novedades` | Cada ítem en M. Una abierta por equipo e ítem (se reutiliza cada día). Se cierra con orden de trabajo |
