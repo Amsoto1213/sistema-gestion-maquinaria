@@ -771,6 +771,11 @@ isOneToOne: false
 "asignar_operador":
 { Args: { "p_desde"?: string,"p_equipo": string,"p_perfil": string }; Returns: string
                            },
+"cambios_reporte":
+{ Args: { "p_id": string,"p_tabla": string }; Returns: {
+              "cambios": Json,"hecho_en": string,"hecho_por": string,"motivo": string
+            }[]
+                           },
 "cerrar_novedad":
 { Args: { "p_corregida_en"?: string,"p_id": string,"p_mecanico_id"?: string,"p_mecanico_nombre": string,"p_orden_trabajo": string }; Returns: undefined
                            },

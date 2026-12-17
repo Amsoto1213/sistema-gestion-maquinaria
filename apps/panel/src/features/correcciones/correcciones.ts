@@ -1,0 +1,156 @@
+import { supabase } from "../../lib/supabase";
+
+/** HU-23: lo que la administradora puede corregir de cada reporte, con motivo. */
+export type TablaReporte = "reportes_diarios" | "tanqueos" | "viajes_material";
+export type TipoCampo = "numero" | "texto" | "si_no";
+export type Campo = { campo: string; etiqueta: string; tipo: TipoCampo };
+
+export const CAMPOS: Record<TablaReporte, Campo[]> = {
+  reportes_diarios: [
+    { campo: "lectura_final", etiqueta: "Lectura final", tipo: "numero" },
+    { campo: "hubo_standby", etiqueta: "Hubo standby", tipo: "si_no" },
+    { campo: "observaciones", etiqueta: "Observaciones", tipo: "texto" },
+  ],
+  tanqueos: [
+    { campo: "lectura", etiqueta: "Lectura", tipo: "numero" },
+    { campo: "galones", etiqueta: "Galones", tipo: "numero" },
+    { campo: "precio_galon", etiqueta: "Precio del galón", tipo: "numero" },
+    { campo: "valor_cop", etiqueta: "Valor", tipo: "numero" },
+    { campo: "recibo", etiqueta: "Recibo", tipo: "texto" },
+  ],
+  viajes_material: [
+    { campo: "m3", etiqueta: "m³", tipo: "numero" },
+    { campo: "cantera", etiqueta: "Cantera", tipo: "texto" },
+    { campo: "recibo", etiqueta: "Remisión", tipo: "texto" },
+    { campo: "observaciones", etiqueta: "Observaciones", tipo: "texto" },
+  ],
+};
+
+const OTRAS_ETIQUETAS: Record<string, string> = {
+  estado: "Estado",
+  motivo_revision: "Motivo de revisión",
+};
+const ESTADOS: Record<string, string> = {
+  enviado: "Enviado",
+  a_revisar: "A revisar",
+  anulado: "Anulado",
+};
+
+export function etiquetaCampo(tabla: TablaReporte, campo: string) {
+  return (
+    CAMPOS[tabla].find((c) => c.campo === campo)?.etiqueta ??
+    OTRAS_ETIQUETAS[campo] ??
+    campo
+  );
+}
+
+export type Valores = Record<string, string>;
+export type Original = Record<string, unknown>;
+
+/** Lo que trae el reporte, en texto para el formulario. */
+export function valoresDe(tabla: TablaReporte, r: Original): Valores {
+  return Object.fromEntries(
+    CAMPOS[tabla].map((c) => {
+      const v = r[c.campo];
+      if (c.tipo === "si_no") return [c.campo, v ? "si" : "no"];
+      return [c.campo, v === null || v === undefined ? "" : String(v)];
+    }),
+  );
+}
+
+/** Número con coma o punto decimal, sin separador de miles (12,5 o 12.5). */
+const leerNumero = (t: string) =>
+  /^\d+([.,]\d+)?$/.test(t.trim()) ? Number(t.trim().replace(",", ".")) : NaN;
+
+/** Solo lo que cambió, listo para corregir_reporte. Devuelve el primer error en palabras. */
+export function armarCambios(
+  tabla: TablaReporte,
+  original: Original,
+  valores: Valores,
+):
+  | { ok: true; cambios: Record<string, unknown> }
+  | { ok: false; error: string } {
+  const cambios: Record<string, unknown> = {};
+  for (const c of CAMPOS[tabla]) {
+    const texto = (valores[c.campo] ?? "").trim();
+    let nuevo: unknown;
+    if (c.tipo === "si_no") nuevo = texto === "si";
+    else if (c.tipo === "texto") nuevo = texto === "" ? null : texto;
+    else if (texto === "") nuevo = null;
+    else {
+      const n = leerNumero(texto);
+      if (!Number.isFinite(n) || n < 0)
+        return { ok: false, error: `Revise ${c.etiqueta.toLowerCase()}.` };
+      nuevo = n;
+    }
+    const antes = original[c.campo];
+    const igual =
+      c.tipo === "numero"
+        ? antes === null || antes === undefined
+          ? nuevo === null
+          : Number(antes) === nuevo
+        : (antes ?? null) === nuevo;
+    if (!igual) cambios[c.campo] = nuevo;
+  }
+  return { ok: true, cambios };
+}
+
+export function validarMotivo(motivo: string): string | null {
+  return motivo.trim().length < 5
+    ? "Escriba el motivo del cambio (al menos 5 letras)."
+    : null;
+}
+
+export async function corregir(
+  tabla: TablaReporte,
+  id: string,
+  cambios: Record<string, unknown>,
+  motivo: string,
+) {
+  const { error } = await supabase.rpc("corregir_reporte", {
+    p_tabla: tabla,
+    p_id: id,
+    p_cambios: cambios as never,
+    p_motivo: motivo.trim(),
+  });
+  if (error)
+    throw new Error(error.message || "No se pudo guardar la corrección.");
+}
+
+export type Cambio = {
+  hechoEn: string;
+  hechoPor: string;
+  motivo: string | null;
+  campos: { campo: string; antes: unknown; despues: unknown }[];
+};
+
+export async function traerCambios(
+  tabla: TablaReporte,
+  id: string,
+): Promise<Cambio[]> {
+  const { data, error } = await supabase.rpc("cambios_reporte", {
+    p_tabla: tabla,
+    p_id: id,
+  });
+  if (error)
+    throw new Error(error.message || "No se pudieron cargar los cambios.");
+  return (data ?? []).map((c) => ({
+    hechoEn: c.hecho_en,
+    hechoPor: c.hecho_por,
+    motivo: c.motivo,
+    campos: Object.entries(
+      (c.cambios ?? {}) as Record<string, { antes: unknown; despues: unknown }>,
+    ).map(([campo, v]) => ({ campo, antes: v.antes, despues: v.despues })),
+  }));
+}
+
+/** Un valor del historial en palabras. */
+export function textoValor(campo: string, v: unknown): string {
+  if (v === null || v === undefined || v === "") return "vacío";
+  if (campo === "estado") return ESTADOS[String(v)] ?? String(v);
+  if (typeof v === "boolean") return v ? "Sí" : "No";
+  if (Array.isArray(v)) return v.length ? v.join(", ") : "ninguna";
+  if (typeof v === "number")
+    return v.toLocaleString("es-CO", { maximumFractionDigits: 3 });
+  return String(v);
+}

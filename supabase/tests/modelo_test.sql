@@ -316,6 +316,32 @@ exception when raise_exception then
   raise notice 'ok  no se corrigen columnas protegidas';
 end $$;
 
+select public._afirmar((select c.hecho_por <> 'El sistema' and c.motivo = 'Error de digitación confirmado por teléfono'
+                               and c.cambios -> 'lectura_final' ->> 'antes' = '1040.0' and c.cambios -> 'lectura_final' ->> 'despues' = '1030.0'
+                          from public.reportes_diarios r,
+                               lateral public.cambios_reporte('reportes_diarios', r.id) c
+                         where r.fecha = public.fecha_local(now() - interval '1 day') and c.motivo is not null
+                         limit 1),
+  'HU-23: cambios_reporte muestra quién, el motivo y cada campo con antes y después');
+do $$ begin
+  perform public.cambios_reporte('auditoria', gen_random_uuid());
+  raise exception 'FALLÓ: cambios_reporte aceptó otra tabla';
+exception when raise_exception then
+  if sqlerrm like 'FALLÓ%' then raise; end if;
+  raise notice 'ok  cambios_reporte solo lee reportes';
+end $$;
+reset role;
+select public._como('op1');
+set local role authenticated;
+do $$ begin
+  perform public.cambios_reporte('reportes_diarios', gen_random_uuid());
+  raise exception 'FALLÓ: un operador vio los cambios';
+exception when insufficient_privilege then raise notice 'ok  un operador no ve los cambios de los reportes';
+end $$;
+reset role;
+select public._como('admin');
+set local role authenticated;
+
 -- 9. Utilidades y anónimos -------------------------------------------------------------------------
 select public._afirmar(public.inicio_semana('2026-10-15', 1) = '2026-10-12', 'semana calendario: jueves 15 → lunes 12');
 select public._afirmar(public.inicio_semana('2026-10-15', 4) = '2026-10-15', 'corte jueves: jueves 15 → jueves 15');
