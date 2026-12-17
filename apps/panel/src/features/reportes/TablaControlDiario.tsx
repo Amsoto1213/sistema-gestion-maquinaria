@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
+import { CorreccionReporte } from '../correcciones/CorreccionReporte';
 import { resultadoDeError, type Resultado } from '../firma/firma';
 import { MensajeResultado } from '../firma/Resultado';
 import { firmarReportes, type ReporteDiarioFila } from './consulta';
@@ -12,6 +13,7 @@ export function TablaControlDiario({ filas, atenuada }: { filas: ReporteDiarioFi
   const cliente = useQueryClient();
   const [seleccion, setSeleccion] = useState<Set<string>>(new Set());
   const [mensaje, setMensaje] = useState<Resultado | null>(null);
+  const [abierto, setAbierto] = useState<string | null>(null);
 
   const pendientes = filas.filter((r) => r.firmado_en === null && r.estado !== 'anulado');
   const seleccionados = pendientes.filter((r) => seleccion.has(r.id));
@@ -65,6 +67,7 @@ export function TablaControlDiario({ filas, atenuada }: { filas: ReporteDiarioFi
                 onChange={() => setSeleccion(todosMarcados ? new Set() : new Set(pendientes.map((r) => r.id)))}
               />
             </th>
+            <th className="w-8 px-1 py-2" />
             {['Fecha', 'Obra', 'Equipo', 'Operador', 'Inicial', 'Final', 'Trabajado', 'Standby', 'Actividad', 'Novedades', 'Observaciones', 'Estado', 'Firma', 'Recibido'].map((t) => (
               <th key={t} className="px-3 py-2 font-medium whitespace-nowrap">{t}</th>
             ))}
@@ -74,7 +77,8 @@ export function TablaControlDiario({ filas, atenuada }: { filas: ReporteDiarioFi
           {filas.map((r) => {
             const pendiente = r.firmado_en === null && r.estado !== 'anulado';
             return (
-              <tr key={r.id} className="border-b last:border-0 hover:bg-slate-50">
+              <Fragment key={r.id}>
+              <tr className="border-b last:border-0 hover:bg-slate-50">
                 <td className="px-3 py-2">
                   {pendiente && (
                     <input
@@ -84,6 +88,16 @@ export function TablaControlDiario({ filas, atenuada }: { filas: ReporteDiarioFi
                       onChange={() => alternar(r.id)}
                     />
                   )}
+                </td>
+                <td className="px-1 py-2">
+                  <button
+                    type="button"
+                    onClick={() => setAbierto(abierto === r.id ? null : r.id)}
+                    aria-label={abierto === r.id ? 'Cerrar detalle' : 'Corregir o anular'}
+                    className="w-6 rounded text-slate-500 hover:bg-slate-200"
+                  >
+                    {abierto === r.id ? '−' : '+'}
+                  </button>
                 </td>
                 <td className="px-3 py-2 whitespace-nowrap">{fechaCorta(r.fecha)}</td>
                 <td className="px-3 py-2" title={r.obra?.responsable ? `Responsable: ${r.obra.responsable}` : undefined}>
@@ -115,6 +129,15 @@ export function TablaControlDiario({ filas, atenuada }: { filas: ReporteDiarioFi
                 <td className="px-3 py-2 whitespace-nowrap">{r.firmado_en ? horaColombia(r.firmado_en) : 'Pendiente'}</td>
                 <td className="px-3 py-2 whitespace-nowrap text-slate-500">{horaColombia(r.recibido_en)}</td>
               </tr>
+              {abierto === r.id && (
+                <tr className="border-b bg-slate-50">
+                  <td colSpan={2} />
+                  <td colSpan={14} className="px-3 py-3">
+                    <CorreccionReporte tabla="reportes_diarios" reporte={r} />
+                  </td>
+                </tr>
+              )}
+              </Fragment>
             );
           })}
         </tbody>

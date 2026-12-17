@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
+import { CorreccionReporte } from '../correcciones/CorreccionReporte';
 import { EvidenciasReporte } from '../evidencias/EvidenciasReporte';
 import type { Filtros } from '../reportes/filtros';
 import { ESTADOS, fechaCorta, horaColombia } from '../reportes/formato';
@@ -100,6 +101,7 @@ export function TablaViajes({ filas, filtros, atenuada }: { filas: ViajeFila[]; 
                     </p>
                     {v.observaciones && <p className="text-slate-700">Observaciones: {v.observaciones}</p>}
                     <EvidenciasReporte clientId={v.client_id} etiquetaFirma="Firma de quien recibe" />
+                    <CorreccionReporte tabla="viajes_material" reporte={v} />
                   </td>
                 </tr>
               )}
