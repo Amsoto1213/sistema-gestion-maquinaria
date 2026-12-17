@@ -1,10 +1,11 @@
 import { supabase } from '../../lib/supabase';
 import type { Database } from '../../lib/database.types';
-import type { Celda } from '../reportes/excel';
+import type { Celda, Hoja } from '../reportes/excel';
 
 export type ModoSemana = Database['public']['Enums']['modo_semana'];
-export type Formato = 'texto' | 'numero' | 'decimal' | 'pesos' | 'porcentaje' | 'fecha' | 'alerta';
-export type Columna = { campo: string; titulo: string; formato: Formato; total?: boolean };
+export type Formato = 'texto' | 'numero' | 'decimal' | 'pesos' | 'porcentaje' | 'fecha' | 'alerta' | 'detalle';
+/** formato "detalle": el valor es una lista de filas con sus propias `columnas` (p. ej. las máquinas de una obra). */
+export type Columna = { campo: string; titulo: string; formato: Formato; total?: boolean; columnas?: Columna[] };
 export type Resumen = { clave: string; nombre: string; descripcion: string | null; columnas: Columna[]; activo: boolean; orden: number };
 export type Fila = Record<string, unknown>;
 export type Preferencia = { modo: ModoSemana; diaInicio: number };
@@ -112,6 +113,13 @@ export function totalesResumen(columnas: Columna[], filas: Fila[]) {
     .map((c) => ({ ...c, valor: filas.reduce((s, f) => s + (Number(f[c.campo]) || 0), 0) }));
 }
 
+/** Columnas de la tabla principal (sin las de detalle) y la de detalle, si hay. */
+export function partirColumnas(columnas: Columna[]) {
+  return { visibles: columnas.filter((c) => c.formato !== 'detalle'), detalle: columnas.find((c) => c.formato === 'detalle' && c.columnas?.length) };
+}
+
+export const filasDetalle = (f: Fila, detalle: Columna): Fila[] => (Array.isArray(f[detalle.campo]) ? (f[detalle.campo] as Fila[]) : []);
+
 export function filasExcel(columnas: Columna[], filas: Fila[]): Celda[][] {
   return filas.map((f) =>
     columnas.map((c) => {
@@ -123,4 +131,26 @@ export function filasExcel(columnas: Columna[], filas: Fila[]): Celda[][] {
       return String(v);
     }),
   );
+}
+
+const anchoDe = (c: Columna) => ({ titulo: c.titulo, ancho: Math.max(10, c.titulo.length + 2) });
+
+/** Hoja principal y, si el resumen tiene detalle, una hoja más con una fila por elemento,
+ *  encabezada por la primera columna de la fila madre (la obra en R1). */
+export function hojasExcel(nombre: string, columnas: Columna[], filas: Fila[]): Hoja[] {
+  const { visibles, detalle } = partirColumnas(columnas);
+  const hojas: Hoja[] = [{ nombre: nombre.slice(0, 30), columnas: visibles.map(anchoDe), filas: filasExcel(visibles, filas) }];
+  if (detalle?.columnas) {
+    const madre = visibles[0];
+    const sub = detalle.columnas;
+    hojas.push({
+      nombre: detalle.titulo.slice(0, 30),
+      columnas: [...(madre ? [anchoDe(madre)] : []), ...sub.map(anchoDe)],
+      filas: filas.flatMap((f) => {
+        const celdaMadre = madre ? filasExcel([madre], [f])[0] : [];
+        return filasExcel(sub, filasDetalle(f, detalle)).map((fila) => [...celdaMadre, ...fila]);
+      }),
+    });
+  }
+  return hojas;
 }

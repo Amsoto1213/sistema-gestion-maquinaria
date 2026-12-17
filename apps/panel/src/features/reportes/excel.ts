@@ -54,20 +54,19 @@ export function filasParaExcel(reportes: ReporteDiarioFila[]): Celda[][] {
   ]);
 }
 
-/** Genera el .xlsx en el navegador. exceljs pesa: se carga solo al exportar. */
-export async function descargarHoja(
-  nombreHoja: string,
-  columnas: readonly { titulo: string; ancho: number }[],
-  filas: Celda[][],
-  nombreArchivo: string,
-) {
+export type Hoja = { nombre: string; columnas: readonly { titulo: string; ancho: number }[]; filas: Celda[][] };
+
+/** Genera el .xlsx en el navegador, con una o varias hojas. exceljs pesa: se carga solo al exportar. */
+export async function descargarLibro(hojas: Hoja[], nombreArchivo: string) {
   const { default: ExcelJS } = await import('exceljs');
   const libro = new ExcelJS.Workbook();
-  const hoja = libro.addWorksheet(nombreHoja);
-  hoja.columns = columnas.map((c) => ({ header: c.titulo, width: c.ancho }));
-  hoja.getRow(1).font = { bold: true };
-  hoja.views = [{ state: 'frozen', ySplit: 1 }];
-  hoja.addRows(filas);
+  for (const h of hojas) {
+    const hoja = libro.addWorksheet(h.nombre);
+    hoja.columns = h.columnas.map((c) => ({ header: c.titulo, width: c.ancho }));
+    hoja.getRow(1).font = { bold: true };
+    hoja.views = [{ state: 'frozen', ySplit: 1 }];
+    hoja.addRows(h.filas);
+  }
 
   const buffer = await libro.xlsx.writeBuffer();
   const enlace = document.createElement('a');
@@ -77,6 +76,15 @@ export async function descargarHoja(
   enlace.download = nombreArchivo;
   enlace.click();
   URL.revokeObjectURL(enlace.href);
+}
+
+export function descargarHoja(
+  nombreHoja: string,
+  columnas: readonly { titulo: string; ancho: number }[],
+  filas: Celda[][],
+  nombreArchivo: string,
+) {
+  return descargarLibro([{ nombre: nombreHoja, columnas, filas }], nombreArchivo);
 }
 
 export function descargarExcel(reportes: ReporteDiarioFila[], nombreArchivo: string) {

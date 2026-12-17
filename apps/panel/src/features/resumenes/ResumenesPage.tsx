@@ -1,16 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useOutletContext } from 'react-router';
-import { descargarHoja } from '../reportes/excel';
+import { descargarLibro } from '../reportes/excel';
 import { hoyColombia } from '../rendimiento/rendimiento';
 import {
   DIAS,
   ejecutarResumen,
-  filasExcel,
+  filasDetalle,
   formatear,
   guardarCatalogo,
   guardarPreferencia,
+  hojasExcel,
   mover,
+  partirColumnas,
   semanaDe,
   sumarDias,
   textoPeriodo,
@@ -34,13 +36,21 @@ function TarjetaResumen({ r, desde, hasta, diaInicio }: { r: Resumen; desde: str
   });
   const [error, setError] = useState<string | null>(null);
   const filas = datos.data ?? [];
-  const kpis = totalesResumen(r.columnas, filas);
+  const { visibles, detalle } = partirColumnas(r.columnas);
+  const kpis = totalesResumen(visibles, filas);
+  const [abiertas, setAbiertas] = useState<Set<number>>(new Set());
+  const alternar = (i: number) =>
+    setAbiertas((a) => {
+      const b = new Set(a);
+      if (b.has(i)) b.delete(i);
+      else b.add(i);
+      return b;
+    });
 
   async function exportar() {
     setError(null);
     try {
-      await descargarHoja(r.nombre.slice(0, 30), r.columnas.map((c) => ({ titulo: c.titulo, ancho: Math.max(10, c.titulo.length + 2) })),
-        filasExcel(r.columnas, filas), `${r.clave}_${desde}_${hasta}.xlsx`);
+      await descargarLibro(hojasExcel(r.nombre, r.columnas, filas), `${r.clave}_${desde}_${hasta}.xlsx`);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo exportar.');
     }
@@ -85,29 +95,76 @@ function TarjetaResumen({ r, desde, hasta, diaInicio }: { r: Resumen; desde: str
               <table className="w-full text-sm">
                 <thead className="border-b text-left text-xs text-slate-500">
                   <tr>
-                    {r.columnas.map((c) => (
+                    {visibles.map((c) => (
                       <th key={c.campo} className={`py-2 pr-3 font-medium ${c.formato === 'texto' ? '' : 'text-right'}`}>
                         {c.titulo}
                       </th>
                     ))}
+                    {detalle && <th className="w-32 py-2 font-medium">{detalle.titulo}</th>}
                   </tr>
                 </thead>
                 <tbody>
                   {filas.map((f, i) => {
-                    const alerta = r.columnas.some((c) => c.formato === 'alerta' && f[c.campo] === true);
+                    const alerta = visibles.some((c) => c.formato === 'alerta' && f[c.campo] === true);
+                    const sub = detalle ? filasDetalle(f, detalle) : [];
+                    const abierta = abiertas.has(i);
                     return (
-                      <tr key={i} className={`border-b last:border-0 ${alerta ? 'bg-amber-50' : ''}`}>
-                        {r.columnas.map((c) => (
-                          <td
-                            key={c.campo}
-                            className={`py-1.5 pr-3 ${c.formato === 'texto' ? '' : 'text-right tabular-nums'} ${
-                              c.formato === 'alerta' && f[c.campo] === true ? 'font-semibold text-amber-800' : ''
-                            }`}
-                          >
-                            {formatear(f[c.campo], c.formato)}
-                          </td>
-                        ))}
-                      </tr>
+                      <Fragment key={i}>
+                        <tr className={`border-b last:border-0 ${alerta ? 'bg-amber-50' : ''}`}>
+                          {visibles.map((c) => (
+                            <td
+                              key={c.campo}
+                              className={`py-1.5 pr-3 ${c.formato === 'texto' ? '' : 'text-right tabular-nums'} ${
+                                c.formato === 'alerta' && f[c.campo] === true ? 'font-semibold text-amber-800' : ''
+                              }`}
+                            >
+                              {formatear(f[c.campo], c.formato)}
+                            </td>
+                          ))}
+                          {detalle && (
+                            <td className="py-1.5">
+                              <button
+                                type="button"
+                                aria-expanded={abierta}
+                                aria-label={`${abierta ? 'Ocultar' : 'Ver'} ${detalle.titulo.toLowerCase()} de ${String(f[visibles[0]?.campo] ?? '')}`}
+                                className={`${botonSecundario} w-28`}
+                                disabled={sub.length === 0}
+                                onClick={() => alternar(i)}
+                              >
+                                {abierta ? 'Ocultar' : `Ver (${sub.length})`}
+                              </button>
+                            </td>
+                          )}
+                        </tr>
+                        {detalle?.columnas && abierta && (
+                          <tr className="border-b bg-slate-50">
+                            <td colSpan={visibles.length + 1} className="px-3 py-2">
+                              <table className="w-full text-sm">
+                                <thead className="text-left text-xs text-slate-500">
+                                  <tr>
+                                    {detalle.columnas.map((c) => (
+                                      <th key={c.campo} className="py-1 pr-3 font-medium">
+                                        {c.titulo}
+                                      </th>
+                                    ))}
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {sub.map((m, j) => (
+                                    <tr key={j}>
+                                      {detalle.columnas!.map((c) => (
+                                        <td key={c.campo} className="py-1 pr-3">
+                                          {formatear(m[c.campo], c.formato)}
+                                        </td>
+                                      ))}
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
                     );
                   })}
                 </tbody>
