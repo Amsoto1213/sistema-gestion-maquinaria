@@ -817,12 +817,27 @@ reset role;
 
 select public._como('admin');
 set local role authenticated;
-select public._afirmar((select count(*) = 4 from public.resumenes where activo),
-  'resúmenes: arrancan R1, R2, R4 y R7 activos');
+select public._afirmar((select count(*) = 8 from public.resumenes where activo),
+  'resúmenes: los 8 (R1 a R8) activos');
 select public._afirmar(jsonb_typeof(public.ejecutar_resumen(k, current_date - 6, current_date)) = 'array', 'resumen ' || k || ' responde')
-  from unnest(array['r1_flota_por_obra', 'r2_novedades_abiertas', 'r4_consumo_equipo', 'r7_utilizacion']) k;
-select public._afirmar(public.ejecutar_resumen('r3_cumplimiento_operador', current_date - 6, current_date) is null,
-  'resumen sin función todavía (S6): devuelve null');
+  from unnest(array['r1_flota_por_obra', 'r2_novedades_abiertas', 'r3_cumplimiento_operador', 'r4_consumo_equipo',
+                    'r5_semana_obra', 'r6_disciplina_vobo', 'r7_utilizacion', 'r8_combustible_despachado']) k;
+select public._afirmar((select (x ->> 'dias_con_maquina')::int > 0 and (x ->> 'dias_control')::int <= (x ->> 'dias_con_maquina')::int
+                               and (x ->> 'pct_control')::numeric between 0 and 1
+                          from jsonb_array_elements(public.ejecutar_resumen('r3_cumplimiento_operador', current_date - 6, current_date)) x
+                         where x ->> 'operador' = 'Operador Nueve'),
+  'R3: días con máquina y % de control diario por operador');
+select public._afirmar((select (x ->> 'galones')::numeric >= 34 and (x ->> 'horas')::numeric >= 17
+                          from jsonb_array_elements(public.ejecutar_resumen('r5_semana_obra', current_date - 6, current_date)) x
+                         where x ->> 'obra' like 'Obra piloto%'),
+  'R5: horas y galones de la semana por obra');
+select public._afirmar((select sum((x ->> 'controles_sin_firma')::int) >= 0 and bool_or((x ->> 'preoperacionales')::int > 0)
+                          from jsonb_array_elements(public.ejecutar_resumen('r6_disciplina_vobo', current_date - 6, current_date)) x),
+  'R6: controles sin firma y preoperacionales sin Vo.Bo. por obra');
+select public._afirmar((select (x ->> 'galones')::numeric = 34 and (x ->> 'tanqueos')::int = 2 and x ->> 'combustible' = 'ACPM'
+                          from jsonb_array_elements(public.ejecutar_resumen('r8_combustible_despachado', current_date - 6, current_date)) x
+                         where x ->> 'equipo' = 'EXC-88'),
+  'R8: galones despachados por obra y equipo (sin anulados)');
 select public._afirmar((select (x ->> 'galones')::numeric = 34
                           from jsonb_array_elements(public.ejecutar_resumen('r4_consumo_equipo', current_date - 6, current_date)) x
                          where x ->> 'equipo' = 'EXC-88'),

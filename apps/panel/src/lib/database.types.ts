@@ -786,6 +786,11 @@ isOneToOne: false
 "datos_campo":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"dias_laborables":
+{ Args: { "p_desde": string,"p_hasta": string }; Returns: {
+              "dia": string,"rango": unknown
+            }[]
+                           },
 "ejecutar_resumen":
 { Args: { "p_clave": string,"p_desde": string,"p_dia_inicio"?: number,"p_hasta": string }; Returns: Json
                            },
@@ -880,14 +885,34 @@ isOneToOne: false
               "dias_abierta": number,"equipo": string,"item": string,"obra": string,"tipo": string,"vence_en": string,"vence_pronto": boolean
             }[]
                            },
+"resumen_r3_cumplimiento_operador":
+{ Args: { "p_desde": string,"p_dia_inicio": number,"p_hasta": string }; Returns: {
+              "dias_con_maquina": number,"dias_control": number,"dias_preoperacional": number,"equipo": string,"le_falta": boolean,"operador": string,"pct_control": number,"pct_preoperacional": number
+            }[]
+                           },
 "resumen_r4_consumo_equipo":
 { Args: { "p_desde": string,"p_dia_inicio": number,"p_hasta": string }; Returns: {
               "consumo": number,"consumo_anterior": number,"costo": number,"equipo": string,"galones": number,"horas_km": number,"tipo": string,"unidad_consumo": string,"variacion": number
             }[]
                            },
+"resumen_r5_semana_obra":
+{ Args: { "p_desde": string,"p_dia_inicio": number,"p_hasta": string }; Returns: {
+              "galones": number,"horas": number,"m3": number,"novedades_abiertas": number,"novedades_cerradas": number,"obra": string,"viajes": number
+            }[]
+                           },
+"resumen_r6_disciplina_vobo":
+{ Args: { "p_desde": string,"p_dia_inicio": number,"p_hasta": string }; Returns: {
+              "controles": number,"controles_sin_firma": number,"firmados_tarde": number,"hay_atraso": boolean,"obra": string,"preoperacionales": number,"sin_vobo": number,"vobo_tarde": number
+            }[]
+                           },
 "resumen_r7_utilizacion":
 { Args: { "p_desde": string,"p_dia_inicio": number,"p_hasta": string }; Returns: {
               "dias_standby": number,"equipo": string,"horas": number,"horas_disponibles": number,"obra": string,"tipo": string,"utilizacion": number
+            }[]
+                           },
+"resumen_r8_combustible_despachado":
+{ Args: { "p_desde": string,"p_dia_inicio": number,"p_hasta": string }; Returns: {
+              "combustible": string,"costo": number,"equipo": string,"galones": number,"galones_anterior": number,"obra": string,"tanqueos": number,"variacion": number
             }[]
                            },
 "siguiente_codigo":
