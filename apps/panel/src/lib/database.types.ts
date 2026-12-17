@@ -888,6 +888,9 @@ isOneToOne: false
 "sumar_motivo":
 { Args: { "p_actual": string,"p_nuevo": string }; Returns: string
                            },
+"tablero_hoy":
+{ Args: { "p_obra"?: string }; Returns: Json
+                           },
 "ubicar_equipo":
 { Args: { "p_desde"?: string,"p_equipo": string,"p_obra": string }; Returns: string
                            }

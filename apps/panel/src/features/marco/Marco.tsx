@@ -16,7 +16,8 @@ export function Marco() {
       <header className="flex flex-wrap items-center gap-4 border-b bg-white px-6 py-3">
         <h1 className="text-lg font-semibold">H&amp;N Maquinaria</h1>
         <nav className="flex gap-1 text-sm">
-          <NavLink to="/" end className={enlace}>Reportes</NavLink>
+          <NavLink to="/" end className={enlace}>Hoy</NavLink>
+          <NavLink to="/reportes" className={enlace}>Reportes</NavLink>
           <NavLink to="/novedades" className={enlace}>Novedades</NavLink>
           <NavLink to="/rendimiento" className={enlace}>Rendimiento</NavLink>
           <NavLink to="/resumenes" className={enlace}>Resúmenes</NavLink>
