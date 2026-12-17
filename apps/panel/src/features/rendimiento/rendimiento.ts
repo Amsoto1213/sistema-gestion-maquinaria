@@ -31,6 +31,8 @@ export type FilaRendimiento = {
   m3: number;
   ciclo_min: number | null;
   a_revisar: number;
+  /** Tramos de tanqueo a tanqueo usados; 0 = consumo estimado con el promedio del periodo. */
+  tramos: number;
 };
 
 const fecha = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -151,6 +153,7 @@ export const COLUMNAS_EXCEL_RENDIMIENTO = [
   { titulo: 'm³', ancho: 8 },
   { titulo: 'Ciclo promedio (min)', ancho: 12 },
   { titulo: 'Reportes a revisar', ancho: 12 },
+  { titulo: 'Consumo medido', ancho: 16 },
 ] as const;
 
 export function filasExcelRendimiento(filas: FilaRendimiento[]): Celda[][] {
@@ -161,5 +164,15 @@ export function filasExcelRendimiento(filas: FilaRendimiento[]): Celda[][] {
     f.costo_hora, f.costo_km, f.tarifa_hora, diferenciaHora(f), f.valor_cobrado,
     f.utilizacion === null ? null : Math.round(f.utilizacion * 1000) / 1000,
     f.viajes || null, f.m3 || null, f.ciclo_min, f.a_revisar || null,
+    medicion(f),
   ]);
 }
+
+/** Consumo medido de tanqueo a tanqueo, o estimado con el promedio (sin dos tanqueos con lectura). */
+export function medicion(f: FilaRendimiento): string {
+  if (f.unidad === 'ninguna' || f.galones === 0) return '';
+  return f.tramos > 0 ? 'Tanqueo a tanqueo' : 'Estimado';
+}
+
+/** "≈ " delante de un consumo estimado. */
+export const marcaEstimado = (f: FilaRendimiento, valor: number | null) => (valor !== null && f.tramos === 0 ? '≈ ' : '');

@@ -731,17 +731,20 @@ select public._como('admin');
 set local role authenticated;
 select public._afirmar((select horas = 17 and dias_reportados = 2 and dias_standby = 1 and dias_novedad = 1
                                and galones = 34 and tanqueos = 2 and costo_combustible = 350000
-                               and gal_hora = 2.00 and costo_hora = 20588 and tarifa_hora = 100000
+                               and gal_hora = 1.56 and costo_hora = 16667 and tramos = 1 and tarifa_hora = 100000
                                and valor_cobrado = 1700000 and galones_sin_costo = 0
                           from public.rendimiento_equipos(current_date - 7, current_date) where codigo = 'EXC-88'),
-  'rendimiento: horas del control diario, galones, gal/h y costo por hora frente al valor cobrado (sin anulados)');
+  'rendimiento: horas del control diario, galones, gal/h y costo por hora de tanqueo a tanqueo frente al valor cobrado (sin anulados)');
+select public._afirmar((select tramos = 0 and gal_hora is not null
+                          from public.rendimiento_equipos(current_date - 3, current_date - 3) where codigo = 'EXC-88'),
+  'rendimiento: con solo el primer tanqueo (la base) el gal/h es el promedio estimado');
 select public._afirmar((public.param('horas_jornada') #>> '{}')::numeric = 8, 'rendimiento: la jornada es de 8 horas');
 select public._afirmar((select utilizacion is not null and utilizacion > 0 and utilizacion < 1
                           from public.rendimiento_equipos(current_date - 7, current_date) where codigo = 'EXC-88'),
   'rendimiento: utilización sobre la jornada');
-select public._afirmar((select km = 300 and km_gal = 10 and costo_km = 1000 and gal_hora is null
+select public._afirmar((select km = 300 and km_gal = 15 and costo_km = 667 and tramos = 1 and gal_hora is null
                           from public.rendimiento_equipos(current_date - 7, current_date) where codigo = 'VOL-88'),
-  'rendimiento: volqueta en km/gal y costo por km');
+  'rendimiento: volqueta en km/gal y costo por km de tanqueo a tanqueo (el primero es la base)');
 select public._afirmar(not exists (select 1 from public.rendimiento_equipos(current_date - 7, current_date,
                                      (select id from public.obras where nombre = 'Segunda obra')) where codigo = 'EXC-88'),
   'rendimiento: el filtro de obra deja fuera lo de otras obras');

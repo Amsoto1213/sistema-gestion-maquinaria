@@ -4,7 +4,7 @@ vi.mock('../../lib/supabase', () => ({ supabase: {} }));
 
 import {
   agrupar, diferenciaHora, filasExcelRendimiento, filtrosRendimiento, periodoPorDefecto, porcentaje, totales,
-  COLUMNAS_EXCEL_RENDIMIENTO, type FilaRendimiento,
+  COLUMNAS_EXCEL_RENDIMIENTO, marcaEstimado, medicion, type FilaRendimiento,
 } from './rendimiento';
 
 const fila = (x: Partial<FilaRendimiento>): FilaRendimiento => ({
@@ -12,7 +12,7 @@ const fila = (x: Partial<FilaRendimiento>): FilaRendimiento => ({
   obra: 'Mahates', horas: 17, dias_reportados: 2, dias_standby: 1, dias_novedad: 1, tanqueos: 2, galones: 34,
   galones_sin_costo: 0, costo_combustible: 350000, km: null, gal_hora: 2, km_gal: null, gal_dia: null,
   costo_hora: 20588, costo_km: null, tarifa_hora: 100000, valor_cobrado: 1700000, utilizacion: 0.315,
-  viajes: 0, m3: 0, ciclo_min: null, a_revisar: 0, ...x,
+  viajes: 0, m3: 0, ciclo_min: null, a_revisar: 0, tramos: 1, ...x,
 });
 
 // 17-dic-2026, 3 a. m. en UTC = 16-dic en Colombia
@@ -49,5 +49,22 @@ describe('cálculos del panel', () => {
     expect(f).toHaveLength(COLUMNAS_EXCEL_RENDIMIENTO.length);
     expect(f[4]).toBe(17);
     expect(f[19]).toBe(79412);
+  });
+});
+
+describe('consumo de tanqueo a tanqueo', () => {
+  it('sin tramos el consumo es estimado y se marca', () => {
+    const f = fila({ tramos: 0 });
+    expect(medicion(f)).toBe('Estimado');
+    expect(marcaEstimado(f, f.gal_hora)).toBe('≈ ');
+    expect(marcaEstimado(f, null)).toBe('');
+  });
+  it('con tramos es medido y no lleva marca', () => {
+    expect(medicion(fila({}))).toBe('Tanqueo a tanqueo');
+    expect(marcaEstimado(fila({}), 2)).toBe('');
+  });
+  it('sin galones o sin medidor no dice nada', () => {
+    expect(medicion(fila({ galones: 0 }))).toBe('');
+    expect(medicion(fila({ unidad: 'ninguna' }))).toBe('');
   });
 });
