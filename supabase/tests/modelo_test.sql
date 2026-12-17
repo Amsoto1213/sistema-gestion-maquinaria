@@ -687,5 +687,71 @@ reset role;
 select public._afirmar(exists (select 1 from public.auditoria where tabla = 'obras' and despues ? 'activa'),
   'cerrar o reabrir una obra queda en la auditoría');
 
+-- 13. HU-24: rendimiento por equipo ------------------------------------------------------------
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000009', 'op9@hyn.local');
+insert into public.perfiles (id, usuario, nombre, rol) values ('00000000-0000-0000-0000-000000000009', 'op9', 'Operador Nueve', 'operador');
+insert into public.equipos (codigo, tipo, unidad, lectura_base) values ('EXC-88', 'EXCAVADORA', 'h', 1000);
+insert into public.tarifas_equipo (equipo_id, tarifa_hora) values (public._eq('EXC-88'), 100000);
+select public._como('admin');
+select public.ubicar_equipo(public._eq('EXC-88'), (select id from public.obras where nombre like 'Obra piloto%'), now() - interval '30 days');
+select public.asignar_operador('00000000-0000-0000-0000-000000000009', public._eq('EXC-88'), now() - interval '20 days');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000009', true);
+insert into public.reportes_diarios (client_id, operador_id, equipo_id, fecha, lectura_final, hubo_standby, novedades, capturado_en)
+values ('00000000-0000-0000-0000-0000000024d1', '00000000-0000-0000-0000-000000000009', public._eq('EXC-88'),
+        current_date - 3, 1008, false, '{}', now() - interval '3 days'),
+       ('00000000-0000-0000-0000-0000000024d2', '00000000-0000-0000-0000-000000000009', public._eq('EXC-88'),
+        current_date - 2, 1017, true, '{lluvia}', now() - interval '2 days');
+select public._como('comb');
+insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones, precio_galon, valor_cop, capturado_en)
+values ('00000000-0000-0000-0000-0000000024e1', '00000000-0000-0000-0000-0000000000c0', public._eq('EXC-88'),
+        current_date - 3, 1000, 'ACPM', 20, 10000, null, now() - interval '3 days'),
+       ('00000000-0000-0000-0000-0000000024e2', '00000000-0000-0000-0000-0000000000c0', public._eq('EXC-88'),
+        current_date - 2, 1009, 'ACPM', 14, null, 150000, now() - interval '2 days'),
+       ('00000000-0000-0000-0000-0000000024e3', '00000000-0000-0000-0000-0000000000c0', public._eq('EXC-88'),
+        current_date - 1, 1017, 'ACPM', 6, null, null, now() - interval '1 day');
+insert into public.equipos (codigo, tipo, unidad) values ('VOL-88', 'VOLQUETA', 'km');
+insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones, precio_galon, capturado_en)
+values ('00000000-0000-0000-0000-0000000024f1', '00000000-0000-0000-0000-0000000000c0', public._eq('VOL-88'),
+        current_date - 3, 50000, 'ACPM', 10, 10000, now() - interval '3 days'),
+       ('00000000-0000-0000-0000-0000000024f2', '00000000-0000-0000-0000-0000000000c0', public._eq('VOL-88'),
+        current_date - 1, 50300, 'ACPM', 20, 10000, now() - interval '1 day');
+reset role;
+update public.tanqueos set estado = 'anulado' where client_id = '00000000-0000-0000-0000-0000000024e3';
+
+select public._como('op1');
+set local role authenticated;
+do $$ begin
+  perform public.rendimiento_equipos(current_date - 7, current_date);
+  raise exception 'FALLÓ: un operador vio el rendimiento';
+exception when insufficient_privilege then raise notice 'ok  un operador no ve el rendimiento ni las tarifas';
+end $$;
+reset role;
+
+select public._como('admin');
+set local role authenticated;
+select public._afirmar((select horas = 17 and dias_reportados = 2 and dias_standby = 1 and dias_novedad = 1
+                               and galones = 34 and tanqueos = 2 and costo_combustible = 350000
+                               and gal_hora = 2.00 and costo_hora = 20588 and tarifa_hora = 100000
+                               and valor_cobrado = 1700000 and galones_sin_costo = 0
+                          from public.rendimiento_equipos(current_date - 7, current_date) where codigo = 'EXC-88'),
+  'rendimiento: horas del control diario, galones, gal/h y costo por hora frente al valor cobrado (sin anulados)');
+select public._afirmar((select utilizacion is not null and utilizacion > 0 and utilizacion < 1
+                          from public.rendimiento_equipos(current_date - 7, current_date) where codigo = 'EXC-88'),
+  'rendimiento: utilización sobre la jornada');
+select public._afirmar((select km = 300 and km_gal = 10 and costo_km = 1000 and gal_hora is null
+                          from public.rendimiento_equipos(current_date - 7, current_date) where codigo = 'VOL-88'),
+  'rendimiento: volqueta en km/gal y costo por km');
+select public._afirmar(not exists (select 1 from public.rendimiento_equipos(current_date - 7, current_date,
+                                     (select id from public.obras where nombre = 'Segunda obra')) where codigo = 'EXC-88'),
+  'rendimiento: el filtro de obra deja fuera lo de otras obras');
+do $$ begin
+  perform public.rendimiento_equipos(current_date, current_date - 1);
+  raise exception 'FALLÓ: aceptó un periodo al revés';
+exception when raise_exception then
+  if sqlerrm like 'FALLÓ%' then raise; end if;
+  raise notice 'ok  rendimiento: revisa las fechas';
+end $$;
+reset role;
+
 \echo 'TODAS LAS PRUEBAS PASARON'
 rollback;
