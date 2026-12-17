@@ -783,6 +783,9 @@ isOneToOne: false
 "datos_campo":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"ejecutar_resumen":
+{ Args: { "p_clave": string,"p_desde": string,"p_dia_inicio"?: number,"p_hasta": string }; Returns: Json
+                           },
 "enviar_preoperacional":
 { Args: { "p": Json }; Returns: Json
                            },
@@ -857,6 +860,26 @@ isOneToOne: false
 "rendimiento_equipos":
 { Args: { "p_desde": string,"p_hasta": string,"p_obra"?: string }; Returns: {
               "a_revisar": number,"ciclo_min": number,"clase": Database["public"]['Enums']["clase_equipo"],"codigo": string,"costo_combustible": number,"costo_hora": number,"costo_km": number,"dias_novedad": number,"dias_reportados": number,"dias_standby": number,"equipo_id": string,"gal_dia": number,"gal_hora": number,"galones": number,"galones_sin_costo": number,"horas": number,"km": number,"km_gal": number,"m3": number,"obra": string,"tanqueos": number,"tarifa_hora": number,"tipo": string,"tipo_nombre": string,"unidad": Database["public"]['Enums']["unidad_lectura"],"utilizacion": number,"valor_cobrado": number,"viajes": number
+            }[]
+                           },
+"resumen_r1_flota_por_obra":
+{ Args: { "p_desde": string,"p_dia_inicio": number,"p_hasta": string }; Returns: {
+              "apto": number,"no_apto": number,"obra": string,"restringido": number,"total": number,"varado_mant": number
+            }[]
+                           },
+"resumen_r2_novedades_abiertas":
+{ Args: { "p_desde": string,"p_dia_inicio": number,"p_hasta": string }; Returns: {
+              "dias_abierta": number,"equipo": string,"item": string,"obra": string,"tipo": string,"vence_en": string,"vence_pronto": boolean
+            }[]
+                           },
+"resumen_r4_consumo_equipo":
+{ Args: { "p_desde": string,"p_dia_inicio": number,"p_hasta": string }; Returns: {
+              "consumo": number,"consumo_anterior": number,"costo": number,"equipo": string,"galones": number,"horas_km": number,"tipo": string,"unidad_consumo": string,"variacion": number
+            }[]
+                           },
+"resumen_r7_utilizacion":
+{ Args: { "p_desde": string,"p_dia_inicio": number,"p_hasta": string }; Returns: {
+              "dias_standby": number,"equipo": string,"horas": number,"horas_disponibles": number,"obra": string,"tipo": string,"utilizacion": number
             }[]
                            },
 "siguiente_codigo":
