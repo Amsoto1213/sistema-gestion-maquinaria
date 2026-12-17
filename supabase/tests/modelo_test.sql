@@ -735,6 +735,7 @@ select public._afirmar((select horas = 17 and dias_reportados = 2 and dias_stand
                                and valor_cobrado = 1700000 and galones_sin_costo = 0
                           from public.rendimiento_equipos(current_date - 7, current_date) where codigo = 'EXC-88'),
   'rendimiento: horas del control diario, galones, gal/h y costo por hora frente al valor cobrado (sin anulados)');
+select public._afirmar((public.param('horas_jornada') #>> '{}')::numeric = 8, 'rendimiento: la jornada es de 8 horas');
 select public._afirmar((select utilizacion is not null and utilizacion > 0 and utilizacion < 1
                           from public.rendimiento_equipos(current_date - 7, current_date) where codigo = 'EXC-88'),
   'rendimiento: utilización sobre la jornada');
