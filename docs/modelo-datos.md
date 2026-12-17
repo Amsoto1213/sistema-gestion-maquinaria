@@ -65,7 +65,7 @@ Los archivos van al bucket privado `evidencias` de Supabase Storage (migración 
 | | `novedades` | Cada ítem en M. Una abierta por equipo e ítem (se reutiliza cada día). Se cierra con orden de trabajo |
 | | `alertas` | Bandeja del panel (Realtime): `no_apto`, `restringido`, `novedad_vencida` |
 | Campo | `reportes_diarios` | Control diario: solo lectura final; la inicial la pone el servidor. Actividad (`actividad_id` o `actividad_otra`) y novedades `lluvia`, `sin_acceso`, `sin_frente` según MTO-PRC-003 (dic-2026). Sin actividad llega igual |
-| | `tanqueos`, `solicitudes_combustible` | Un tanqueo cierra las solicitudes pendientes del equipo. Galones con tres decimales (H&N despacha por pesos), precio del galón y número de recibo en papel (dic-2026) |
+| | `tanqueos`, `solicitudes_combustible` | Un tanqueo cierra las solicitudes pendientes del equipo. Galones con tres decimales (H&N despacha por pesos), precio del galón (obligatorio desde el S5: sin precio llega a revisar) y número de recibo en papel (dic-2026) |
 | | `permisos_tanqueo` | HU-31: persona × obra con vigencia (`desde`, `hasta`, sin traslape por persona y obra). La administradora autoriza a un operador o conductor a tanquear en esas obras, o a un encargado en obras además de la suya. RLS: la persona ve los suyos; solo la administradora escribe |
 | | `viajes_material` | Un registro por viaje (ADR-04). `recibo`: número de la remisión en papel (dic-2026) |
 | | `adjuntos` | Ruta del archivo en Storage (`ruta_storage`); nunca URLs de descarga |
@@ -83,7 +83,7 @@ Los archivos van al bucket privado `evidencias` de Supabase Storage (migración 
 6. **Lectura inicial** del control diario = último final del equipo antes de esa fecha (o `lectura_base`). Final menor que el anterior, o más de 24 h, queda a revisar.
 7. **Duplicados del día** (dos preoperacionales del mismo equipo, dos controles del mismo operador): el segundo queda a revisar. Índice único parcial sobre los `enviado`.
 8. **Correcciones** solo por `corregir_reporte(tabla, id, cambios, motivo)`: lista blanca de columnas, motivo obligatorio y registro en `auditoria`.
-9. **Quién tanquea (HU-31).** Guarda tanqueos el encargado de combustible o quien tenga o haya tenido un permiso (`puede_guardar_tanqueos()`). Sus obras en un instante = la de su asignación si es encargado + las de sus permisos vigentes (`obras_de_tanqueo`). Queda a revisar el tanqueo de una máquina fuera de esas obras (también si el permiso venció antes de la captura) y el que despacha y recibe la misma persona.
+9. **Quién tanquea (HU-31).** Guarda tanqueos el encargado de combustible o quien tenga o haya tenido un permiso (`puede_guardar_tanqueos()`). Sus obras en un instante = la de su asignación si es encargado + las de sus permisos vigentes (`obras_de_tanqueo`). Queda a revisar el tanqueo de una máquina fuera de esas obras (también si el permiso venció antes de la captura) , el que despacha y recibe la misma persona y el que llega sin precio del galón (S5).
 
 ## API para los clientes
 
