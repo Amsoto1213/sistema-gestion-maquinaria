@@ -1,6 +1,7 @@
 import { NavLink, Outlet, useOutletContext } from 'react-router';
 import { supabase } from '../../lib/supabase';
 import { BandejaAlertas } from '../alertas/BandejaAlertas';
+import { SelectorTema } from '../tema/SelectorTema';
 
 type Perfil = { id: string; nombre: string };
 
@@ -24,6 +25,7 @@ export function Marco() {
         <div className="ml-auto flex items-center gap-4 text-sm">
           <BandejaAlertas perfilId={perfil.id} />
           <span className="text-slate-600">{perfil.nombre}</span>
+          <SelectorTema />
           <button type="button" onClick={() => supabase.auth.signOut()} className="text-indigo-700 hover:underline">
             Salir
           </button>

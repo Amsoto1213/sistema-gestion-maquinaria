@@ -35,3 +35,14 @@ para que atrás/adelante del navegador y los enlaces compartidos funcionen; ver
 
 Todo registro de campo que se muestra en el panel (novedad, reporte, viaje,
 tanqueo) dice quién lo hizo, no solo el equipo.
+
+## 4. Modo oscuro (panel)
+
+El encabezado tiene un selector de tema (automático, claro, oscuro); la elección
+queda guardada en el navegador y "automático" sigue al computador. No se usan
+clases `dark:` en las pantallas: `apps/panel/src/features/tema/tema-oscuro.css`
+traduce cada clase de color a su versión oscura. Si una pantalla nueva usa una
+clase de color que no está allí, `tema.test.ts` falla: agréguela al archivo (o a
+su lista `sin-cambio` si ya se lee bien sobre fondo oscuro). Las insignias de
+estado (APTO, RESTR., NO APTO, Varado…) conservan su color en los dos temas, y
+firmas y recuadro de firma siguen en blanco.
