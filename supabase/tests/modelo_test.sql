@@ -753,5 +753,48 @@ exception when raise_exception then
 end $$;
 reset role;
 
+-- 14. HU-22: el día de la flota ---------------------------------------------------------------
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000008', 'op8@hyn.local');
+insert into public.perfiles (id, usuario, nombre, rol) values ('00000000-0000-0000-0000-000000000008', 'op8', 'Operador Ocho', 'operador');
+insert into public.equipos (codigo, tipo, unidad) values ('EXC-66', 'EXCAVADORA', 'h');
+select public._como('admin');
+select public.ubicar_equipo(public._eq('EXC-66'), (select id from public.obras where nombre like 'Obra piloto%'), now() - interval '2 days');
+select public.asignar_operador('00000000-0000-0000-0000-000000000008', public._eq('EXC-66'), now() - interval '1 day');
+
+select public._como('op1');
+set local role authenticated;
+do $$ begin
+  perform public.tablero_hoy();
+  raise exception 'FALLÓ: un operador vio el tablero';
+exception when insufficient_privilege then raise notice 'ok  un operador no ve el tablero';
+end $$;
+reset role;
+
+select public._como('admin');
+set local role authenticated;
+select public._afirmar((select bool_and(coalesce(r >= lag_r, true)) from (
+                          select r, lag(r) over (order by i) as lag_r from (
+                            select i, case x ->> 'estado' when 'no_apto' then 1 when 'restringido' then 2 when 'varado' then 3
+                                        when 'mantenimiento' then 4 when 'fuera_servicio' then 5 else 6 end as r
+                              from jsonb_array_elements(public.tablero_hoy() -> 'equipos') with ordinality as t (x, i)) a) b),
+  'tablero: los equipos van del peor estado al mejor (No apto y Restringido primero)');
+select public._afirmar(public.tablero_hoy() -> 'sin_preoperacional' @> '[{"persona": "Operador Ocho", "equipo": "EXC-66"}]'
+                   and public.tablero_hoy() -> 'sin_control_diario' @> '[{"persona": "Operador Ocho"}]',
+  'tablero: dice quién no ha enviado el preoperacional ni el control diario de hoy');
+select public._afirmar(not (public.tablero_hoy((select id from public.obras where nombre = 'Segunda obra'))
+                              -> 'sin_preoperacional' @> '[{"persona": "Operador Ocho"}]'),
+  'tablero: el filtro de obra deja fuera a los de otra obra');
+select public._afirmar((select (t -> 'novedades' ->> 'abiertas')::int >= 0
+                           and (t -> 'vobo_pendientes' ->> 'total')::int >= (t -> 'vobo_pendientes' ->> 'restringidos')::int
+                           and jsonb_typeof(t -> 'solicitudes') = 'array'
+                           and t ? 'firma_pendientes'
+                          from public.tablero_hoy() t),
+  'tablero: novedades, Vo.Bo., firmas y pedidos de combustible');
+select public._afirmar((select coalesce(bool_and(not (x ->> 'concepto' = 'RESTR' and lag_c is distinct from 'RESTR' and i > 1)), true)
+                          from (select x, i, lag(x ->> 'concepto') over (order by i) as lag_c
+                                  from jsonb_array_elements(public.tablero_hoy() -> 'vobo_pendientes' -> 'lista') with ordinality t (x, i)) a),
+  'tablero: los RESTR. sin Vo.Bo. van primero');
+reset role;
+
 \echo 'TODAS LAS PRUEBAS PASARON'
 rollback;
