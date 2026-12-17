@@ -3,6 +3,7 @@ import { LoginPage } from './features/auth/LoginPage';
 import { RutaProtegida } from './features/auth/RutaProtegida';
 import { ObrasTarifasPage } from './features/catalogos/ObrasTarifasPage';
 import { EquiposPage } from './features/equipos/EquiposPage';
+import { HoyPage } from './features/hoy/HoyPage';
 import { FirmaPage } from './features/firma/FirmaPage';
 import { Marco } from './features/marco/Marco';
 import { NovedadesPage } from './features/novedades/NovedadesPage';
@@ -17,7 +18,8 @@ const rutas = createBrowserRouter([
       {
         element: <Marco />,
         children: [
-          { path: '/', element: <ReportesPage /> },
+          { path: '/', element: <HoyPage /> },
+          { path: '/reportes', element: <ReportesPage /> },
           { path: '/novedades', element: <NovedadesPage /> },
           { path: '/equipos', element: <EquiposPage /> },
           { path: '/obras', element: <ObrasTarifasPage /> },
