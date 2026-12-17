@@ -555,16 +555,21 @@ select public._afirmar(jsonb_array_length(public.datos_campo() -> 'obras_tanqueo
                                     where e ->> 'obra_id' is distinct from (select id::text from public.obras where nombre like 'Obra piloto%')),
   'con permiso, el operador baja su obra y solo los equipos de ella');
 insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones,
-                             entregado_a_id, capturado_en)
+                             precio_galon, entregado_a_id, capturado_en)
 values ('00000000-0000-0000-0000-0000000031a1', auth.uid(), public._eq('EXC-02'), current_date, 9600, 'ACPM', 12.5,
-        '00000000-0000-0000-0000-000000000002', now()),
+        10880, '00000000-0000-0000-0000-000000000002', now()),
        ('00000000-0000-0000-0000-0000000031a2', auth.uid(), public._eq('EXC-01'), current_date, 1200, 'ACPM', 8,
-        auth.uid(), now()),
+        10880, auth.uid(), now()),
        ('00000000-0000-0000-0000-0000000031a3', auth.uid(), public._eq('MT-01'), current_date, 500, 'gasolina', 1.5,
-        null, now());
+        15990, null, now()),
+       ('00000000-0000-0000-0000-0000000031a5', auth.uid(), public._eq('EXC-02'), current_date, 9601, 'ACPM', 3,
+        null, '00000000-0000-0000-0000-000000000002', now());
 reset role;
 select public._afirmar((select estado = 'enviado' from public.tanqueos where client_id = '00000000-0000-0000-0000-0000000031a1'),
   'el operador con permiso tanquea en su obra');
+select public._afirmar((select estado = 'a_revisar' and motivo_revision like '%sin precio del galón%'
+                          from public.tanqueos where client_id = '00000000-0000-0000-0000-0000000031a5'),
+  'un tanqueo sin precio del galón se guarda y llega a revisar');
 select public._afirmar((select estado = 'a_revisar' and motivo_revision like '%despachó y recibió la misma persona%'
                           from public.tanqueos where client_id = '00000000-0000-0000-0000-0000000031a2'),
   'tanquear su propia máquina llega a revisar');
@@ -591,8 +596,8 @@ reset role;
 select public._como('comb');
 set local role authenticated;
 select public._afirmar(jsonb_array_length(public.datos_campo() -> 'obras_tanqueo') = 2, 'el encargado con permiso atiende dos obras');
-insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones, capturado_en)
-values ('00000000-0000-0000-0000-0000000031b2', auth.uid(), public._eq('MT-01'), current_date, 500, 'gasolina', 1.3, now());
+insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones, precio_galon, capturado_en)
+values ('00000000-0000-0000-0000-0000000031b2', auth.uid(), public._eq('MT-01'), current_date, 500, 'gasolina', 1.3, 15990, now());
 reset role;
 select public._afirmar((select estado = 'enviado' from public.tanqueos where client_id = '00000000-0000-0000-0000-0000000031b2'),
   'con permiso en la segunda obra, el encargado tanquea allí');
