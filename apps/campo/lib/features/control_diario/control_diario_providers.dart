@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/cola/segundo_plano.dart';
 import '../../core/providers.dart';
@@ -10,6 +11,14 @@ final reporteDiarioRepositoryProvider = Provider<ReporteDiarioRepository>((ref) 
     cola: ref.watch(colaSalidaRepositoryProvider),
     vaciarCola: () => ref.read(enviadorColaProvider).vaciar(),
     programarEnvio: programarEnvioEnSegundoPlano,
+    pedirCorreccionRemoto: (clientId, nota) async {
+      try {
+        await supabase.rpc('pedir_correccion', params: {'p_client_id': clientId, 'p_nota': nota});
+      } on PostgrestException catch (e) {
+        // Mensaje del servidor en español (no es de hoy, nota vacía…).
+        throw CorreccionRechazada(e.message);
+      }
+    },
     // RLS: el operador solo ve los suyos, así que basta filtrar por fecha.
     consultarRemoto: (fecha) => supabase
         .from('reportes_diarios')

@@ -21,7 +21,15 @@ class ReporteDeHoy {
     this.fallido = false,
     this.rechazos = 0,
     this.administradoraAvisada = false,
+    this.clientId,
+    this.correccionPedida = false,
   });
+
+  /// El `client_id` del reporte; con él se pide la corrección (HU-12).
+  final String? clientId;
+
+  /// El operador ya pidió que se lo corrijan: está a revisar con su nota.
+  final bool correccionPedida;
 
   final double? lecturaFinal;
   final bool huboStandby;
@@ -54,6 +62,17 @@ class ReporteDeHoy {
 typedef VaciarCola = Future<void> Function();
 typedef ProgramarEnvio = Future<void> Function();
 typedef ConsultarRemoto = Future<Map<String, dynamic>?> Function(String fecha);
+typedef PedirCorreccionRemoto = Future<void> Function(String clientId, String nota);
+
+/// El servidor no aceptó el pedido de corrección (no es de hoy, nota vacía…).
+/// Cualquier otro error se toma como falta de señal.
+class CorreccionRechazada implements Exception {
+  const CorreccionRechazada(this.mensaje);
+  final String mensaje;
+}
+
+/// Prefijo con que el servidor guarda el pedido en `motivo_revision`.
+const prefijoCorreccion = 'El operador pide corrección';
 
 /// Control diario (HU-11): guarda primero en la cola local con su
 /// `client_id` y `capturado_en`; la cola lo inserta con
@@ -64,6 +83,7 @@ class ReporteDiarioRepository {
     required this.vaciarCola,
     required this.consultarRemoto,
     this.programarEnvio,
+    this.pedirCorreccionRemoto,
     DateTime Function()? ahora,
     Uuid? uuid,
   })  : _ahora = ahora ?? DateTime.now,
@@ -77,6 +97,9 @@ class ReporteDiarioRepository {
 
   /// Deja a Android encargado del envío por si la app se cierra sin señal.
   final ProgramarEnvio? programarEnvio;
+
+  /// HU-12: pide al servidor marcar el reporte de hoy para corrección.
+  final PedirCorreccionRemoto? pedirCorreccionRemoto;
   final DateTime Function() _ahora;
   final Uuid _uuid;
 
@@ -121,6 +144,24 @@ class ReporteDiarioRepository {
     await programarEnvio?.call();
     await intentarEnviar();
     return clientId;
+  }
+
+  /// HU-12: pide que la administradora corrija el reporte de hoy. Necesita
+  /// señal: no cambia lo reportado, solo lo marca "a revisar" con la nota.
+  /// Devuelve null si se pudo, o el problema en palabras.
+  Future<String?> pedirCorreccion(String clientId, String nota) async {
+    final n = nota.trim();
+    if (n.length < 5) return 'Escriba qué hay que corregir.';
+    final remoto = pedirCorreccionRemoto;
+    if (remoto == null) return 'No se pudo enviar el pedido.';
+    try {
+      await remoto(clientId, n);
+      return null;
+    } on CorreccionRechazada catch (e) {
+      return e.mensaje;
+    } catch (_) {
+      return 'Sin señal. Inténtelo cuando tenga señal.';
+    }
   }
 
   /// Botón "Reintentar" de un reporte `fallido`.
@@ -199,6 +240,7 @@ class ReporteDiarioRepository {
       fallido: fallido,
       rechazos: rechazos,
       administradoraAvisada: administradoraAvisada,
+      clientId: p['client_id'] as String?,
     );
   }
 
@@ -212,6 +254,9 @@ class ReporteDiarioRepository {
       enviado: true,
       firmado: f['firmado_en'] != null,
       aRevisar: f['estado'] == 'a_revisar',
+      clientId: f['client_id'] as String?,
+      correccionPedida: f['estado'] == 'a_revisar' &&
+          (f['motivo_revision'] as String? ?? '').startsWith(prefijoCorreccion),
     );
   }
 }

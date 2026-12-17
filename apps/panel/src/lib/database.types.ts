@@ -866,6 +866,9 @@ isOneToOne: false
 "param":
 { Args: { "p_clave": string }; Returns: Json
                            },
+"pedir_correccion":
+{ Args: { "p_client_id": string,"p_nota": string }; Returns: undefined
+                           },
 "prioridad_estado":
 { Args: { "p": Database["public"]['Enums']["estado_equipo"] }; Returns: number
                            },
