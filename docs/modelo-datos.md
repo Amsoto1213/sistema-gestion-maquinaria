@@ -59,7 +59,7 @@ Los archivos van al bucket privado `evidencias` de Supabase Storage (migración 
 | | `canteras` | Canteras de H&N (MTO-FTO-009) que el conductor toca en vez de escribir; `viajes_material.cantera` sigue siendo texto |
 | | `tarifas_equipo` | Valor hora máquina (lista de maquinaria de H&N). Tabla aparte porque `equipos` la lee cualquier usuario: solo la administradora la ve |
 | | `firmas` | Firma guardada de la administradora; una vigente, las anteriores se conservan |
-| | `parametros` | Reglas que pueden cambiar sin código: plazo RESTR. (72 h), máximo de horas por día (24), exigir preoperacional, zona horaria |
+| | `parametros` | Reglas que pueden cambiar sin código: plazo RESTR. (72 h), máximo de horas por día (24), exigir preoperacional, zona horaria, jornada para la utilización (`horas_jornada`, 9) |
 | Preoperacional | `plantillas_inspeccion`, `plantilla_items` | FT-SST-001 v2: 5 plantillas, 234 ítems, 92 críticos. `aplica_a` oculta los ítems de otro tipo de máquina. Una plantilla usada no se edita: se versiona |
 | | `preoperacionales`, `preoperacional_items` | Uno por equipo y día. Concepto calculado en el servidor. Vo.Bo. con firma guardada |
 | | `novedades` | Cada ítem en M. Una abierta por equipo e ítem (se reutiliza cada día). Se cierra con orden de trabajo |
@@ -101,6 +101,7 @@ Los archivos van al bucket privado `evidencias` de Supabase Storage (migración 
 | `rpc('dar_vobo_preoperacionales')`, `rpc('firmar_reportes_diarios')` | Admin | En lote, con la firma vigente |
 | `rpc('cerrar_novedad')` | Admin | Con orden de trabajo y mecánico; libera el equipo si era la última |
 | `rpc('corregir_reporte')` | Admin | Corrección auditada |
+| `rpc('rendimiento_equipos', {p_desde, p_hasta, p_obra?})` | Admin | HU-24 (S5). Por equipo y periodo, todo calculado de los reportes: horas (control diario), días con standby y con novedad, galones, gal/h, km/gal (volquetas: lectura mayor menos menor del periodo), gal/día (menores, por día laborable lun–sáb), costo de combustible (valor del tanqueo o galones × precio), costo por hora y por km, valor hora cobrado (`tarifas_equipo`) y valor cobrado, utilización (horas / días laborables × `horas_jornada`), viajes, m³ y ciclo. No cuenta anulados; cuenta y señala los que están a revisar. La obra es la de cada reporte |
 | `rpc('tablero_hoy', {p_obra?})` | Admin | HU-22 (S5). El día de la flota en un jsonb: equipos activos del peor estado al mejor (No apto y Restringido primero) con obra y operador; operadores y conductores con máquina sin preoperacional hoy, y operadores sin control diario; novedades abiertas (vencidas y críticas primero); preoperacionales sin Vo.Bo. (RESTR. primero); controles diarios sin firma; pedidos de combustible pendientes. "Hoy" = fecha de Colombia |
 | `rpc('siguiente_codigo', {p_prefijo})` | Admin | Próximo código libre de un equipo menor (RAN-01…) |
 | `rpc('guardar_equipo', {p})` | Admin | HU-05 (S5). Crea (sin `id`) o edita un equipo en una transacción: datos, obra (`ubicar_equipo`, si viene `obra_id`) y valor hora (si viene `tarifa_hora`; vacío la borra). Código y placa únicos. `activo = false` lo saca de su obra y suelta a su operador; no borra lo reportado. Una máquina ubicada no queda sin obra: se mueve a otra |
