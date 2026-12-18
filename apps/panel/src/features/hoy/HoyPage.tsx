@@ -120,7 +120,14 @@ export function HoyPage() {
                       <td className="py-1.5 pr-3 font-mono font-medium">{e.codigo}</td>
                       <td className="py-1.5 pr-3">{e.tipo}</td>
                       <td className="py-1.5 pr-3">{e.obra ?? '—'}</td>
-                      <td className="py-1.5">{e.operador ?? '—'}</td>
+                      <td className="py-1.5 pr-3">{e.operador ?? '—'}</td>
+                      <td className="w-20 py-1.5 text-right">
+                        {e.estado === 'no_apto' && (
+                          <Link to="/novedades" className="text-indigo-700 hover:underline">
+                            Liberar
+                          </Link>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

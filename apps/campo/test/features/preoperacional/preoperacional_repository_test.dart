@@ -7,6 +7,7 @@ import 'package:campo/core/db/app_database.dart';
 import 'package:campo/features/preoperacional/concepto.dart';
 import 'package:campo/features/preoperacional/plantilla_preop.dart';
 import 'package:campo/features/preoperacional/preoperacional_repository.dart';
+import 'package:campo/features/preoperacional/preoperacional_resumen_view.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -156,6 +157,27 @@ void main() {
     expect(hoy.aRevisar, isTrue);
     expect(hoy.conVobo, isTrue);
     expect(hoy.itemsMalos.single.texto, 'Luces');
+  });
+
+  test('NO APTO liberado por la administradora ya no bloquea el equipo', () async {
+    hayRed = true;
+    remoto = {
+      'concepto': 'NO_APTO',
+      'estado': 'enviado',
+      'vobo_en': null,
+      'liberado_en': '2026-10-13T17:00:00Z',
+      'preoperacional_items': [],
+    };
+    final hoy = (await crear().deHoy('eq-1'))!;
+    expect(hoy.concepto, Concepto.noApto);
+    expect(hoy.liberado, isTrue);
+    expect(hoy.bloqueaEquipo, isFalse);
+    expect(instruccionPreop(hoy), contains('liberó'));
+
+    remoto = {...remoto!, 'liberado_en': null};
+    final sinLiberar = (await crear().deHoy('eq-1'))!;
+    expect(sinLiberar.bloqueaEquipo, isTrue);
+    expect(instruccionPreop(sinLiberar), contains('NO opere'));
   });
 
   test('tras reinstalar (cola vacía) lo trae del servidor', () async {
