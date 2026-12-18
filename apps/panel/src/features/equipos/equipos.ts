@@ -23,6 +23,8 @@ export type Equipo = {
   tipo: string;
   tipoNombre: string;
   clase: 'mayor' | 'menor';
+  /** Volqueta, camión, camioneta o motocarro: lo maneja un conductor y no hace control diario. */
+  vehiculo: boolean;
   unidad: Unidad;
   marca: string | null;
   linea: string | null;
@@ -52,6 +54,16 @@ export async function traerTipos(): Promise<TipoEquipo[]> {
   return data.map((t) => ({ codigo: t.codigo, nombre: t.nombre, clase: t.clase, unidad: t.unidad, prefijo: t.prefijo_codigo }));
 }
 
+/** Familias del preoperacional de vehículos (VC volquetas y camiones, VL camionetas y motocarros). */
+export function esVehiculo(familia: string | null) {
+  return familia === 'VC' || familia === 'VL';
+}
+
+/** Quién puede manejar el equipo: los vehículos, un conductor; las máquinas de trabajo, un operador. */
+export function puedeManejar(e: Pick<Equipo, 'vehiculo'>, p: Pick<PersonaCampo, 'rol'>) {
+  return e.vehiculo ? p.rol === 'volquetero' : p.rol === 'operador';
+}
+
 /** Todos los equipos con su obra, su operador vigente y su valor hora. */
 export async function traerEquipos(): Promise<Equipo[]> {
   const [equipos, ubicaciones, asignaciones] = await Promise.all([
@@ -59,7 +71,7 @@ export async function traerEquipos(): Promise<Equipo[]> {
       .from('equipos')
       .select(
         'id, codigo, tipo, unidad, marca, linea, placa, modelo_anio, motor, serie, estado, estado_manual, lectura_base, notas, activo, ' +
-          'tipo_eq:tipos_equipo(nombre, clase), tarifa:tarifas_equipo(tarifa_hora)',
+          'tipo_eq:tipos_equipo(nombre, clase, familia), tarifa:tarifas_equipo(tarifa_hora)',
       )
       .order('codigo'),
     supabase.from('ubicaciones_equipo').select('equipo_id, obra_id, obra:obras(nombre)').is('hasta', null),
@@ -74,7 +86,7 @@ export async function traerEquipos(): Promise<Equipo[]> {
     id: string; codigo: string; tipo: string; unidad: Unidad; marca: string | null; linea: string | null;
     placa: string | null; modelo_anio: number | null; motor: string | null; serie: string | null;
     estado: Equipo['estado']; estado_manual: EstadoManual; lectura_base: number | null;
-    notas: string | null; activo: boolean; tipo_eq: { nombre: string; clase: 'mayor' | 'menor' } | null;
+    notas: string | null; activo: boolean; tipo_eq: { nombre: string; clase: 'mayor' | 'menor'; familia: string | null } | null;
     tarifa: { tarifa_hora: number } | null;
   };
   return (equipos.data as unknown as Fila[]).map((e) => {
@@ -85,6 +97,7 @@ export async function traerEquipos(): Promise<Equipo[]> {
       tipo: e.tipo,
       tipoNombre: e.tipo_eq?.nombre ?? e.tipo,
       clase: e.tipo_eq?.clase ?? 'mayor',
+      vehiculo: esVehiculo(e.tipo_eq?.familia ?? null),
       unidad: e.unidad,
       marca: e.marca,
       linea: e.linea,
@@ -112,7 +125,7 @@ function sinTildes(texto: string) {
 
 export type FiltroEquipos = { texto: string; tipo: string; obra: string; verInactivos: boolean };
 
-/** Búsqueda por código, placa, marca, serie, tipo, obra u operador. obra = 'sin' busca los que no tienen obra. */
+/** Búsqueda por código, placa, marca, serie, tipo, obra u operador. obra = 'sin' busca los que no tienen obra fija. */
 export function filtrarEquipos(equipos: Equipo[], f: FiltroEquipos) {
   const q = sinTildes(f.texto.trim().toLowerCase());
   return equipos.filter((e) => {
@@ -216,7 +229,8 @@ export function armarEquipo(f: FormEquipo, id?: string): { ok: true; datos: Reco
   if (!r.success) return { ok: false, error: r.error.issues[0]?.message ?? 'Revise los datos.' };
   const { tarifa_hora, obra_id, ...resto } = r.data;
   const tarifa = tarifa_hora.trim() === '' ? '' : String(leerPesos(tarifa_hora));
-  return { ok: true, datos: { ...(id ? { id } : {}), ...resto, tarifa_hora: tarifa, ...(obra_id ? { obra_id } : {}) } };
+  // obra_id vacío = sin obra fija (camionetas y demás vehículos que andan por varias obras).
+  return { ok: true, datos: { ...(id ? { id } : {}), ...resto, tarifa_hora: tarifa, obra_id } };
 }
 
 function mensajeServidor(e: unknown): Error {
