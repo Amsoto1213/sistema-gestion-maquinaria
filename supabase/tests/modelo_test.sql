@@ -289,6 +289,9 @@ select public._afirmar(public.dar_vobo_preoperacionales(array(select id from pub
 select public._afirmar(public.firmar_reportes_diarios(array(select id from public.reportes_diarios)) = 3, 'firma en lote de controles diarios');
 select public.cerrar_novedad(id, 'OT-001', 'Mecánico de prueba') from public.novedades where equipo_id = public._eq('EXC-01');
 select public._afirmar((select estado from public.equipos where codigo = 'EXC-01') = 'operativo', 'cerrar la última novedad libera el equipo');
+select public._afirmar((select bool_and(liberado_en is not null and liberado_por = auth.uid()) from public.preoperacionales
+                         where equipo_id = public._eq('EXC-01') and concepto = 'NO_APTO'),
+  'cerrar la última novedad crítica deja el NO APTO marcado como liberado');
 update public.equipos set estado_manual = 'mantenimiento' where codigo = 'EXC-02';
 select public._afirmar((select estado from public.equipos where codigo = 'EXC-02') = 'mantenimiento',
   'estado manual de mayor prioridad gana sobre Restringido');
@@ -985,7 +988,72 @@ select public._afirmar((select bool_or(c.motivo = 'Pedido del operador' and c.he
   'HU-12: el pedido queda en el historial de cambios con quién lo hizo');
 reset role;
 
--- 19. Equipos sin obra fija y conductores de vehículos (18-dic) ---------------------------------
+-- 22. Liberar un equipo No apto desde el panel (sin repetir el preoperacional) -----------------
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000006', 'op6@hyn.local');
+insert into public.perfiles (id, usuario, nombre, rol) values ('00000000-0000-0000-0000-000000000006', 'op6', 'Operador Seis', 'operador');
+insert into public.equipos (codigo, tipo, unidad) values ('EXC-60', 'EXCAVADORA', 'h');
+select public._como('admin');
+select public.ubicar_equipo(public._eq('EXC-60'), (select id from public.obras where nombre like 'Obra piloto%'), now() - interval '5 days');
+select public.cambiar_operador(public._eq('EXC-60'), '00000000-0000-0000-0000-000000000006', now() - interval '2 days');
+
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000006', true);
+set local role authenticated;
+select public._afirmar((public.enviar_preoperacional(public._preop('EXC-60', array[1, 2])) ->> 'concepto') = 'NO_APTO',
+  'liberar: el preoperacional sale NO APTO (crítico 1 y no crítico 2)');
+insert into public.reportes_diarios (client_id, operador_id, equipo_id, lectura_final, capturado_en)
+values ('00000000-0000-0000-0000-0000000060a1', auth.uid(), public._eq('EXC-60'), 100, now());
+do $$ begin
+  perform public.liberar_equipo(public._eq('EXC-60'), 'OT-60', 'Mecánico');
+  raise exception 'FALLÓ: un operador liberó su equipo';
+exception when insufficient_privilege then raise notice 'ok  solo la administradora libera un equipo';
+end $$;
+reset role;
+select public._afirmar((select motivo_revision like '%No apto%' from public.reportes_diarios
+                         where client_id = '00000000-0000-0000-0000-0000000060a1'),
+  'antes de liberar, el control diario sin varado ni mantenimiento queda a revisar');
+
+select public._como('admin');
+set local role authenticated;
+do $$ begin
+  perform public.liberar_equipo(public._eq('EXC-60'), '  ', 'Mecánico');
+  raise exception 'FALLÓ: liberó sin orden de trabajo';
+exception when raise_exception then
+  if sqlerrm like 'FALLÓ%' then raise; end if;
+  raise notice 'ok  liberar pide la orden de trabajo';
+end $$;
+select public._afirmar(public.liberar_equipo(public._eq('EXC-60'), 'OT-60', 'Mecánico de prueba') = 1,
+  'liberar cierra la novedad crítica abierta');
+select public._afirmar((select estado from public.equipos where codigo = 'EXC-60') = 'restringido',
+  'liberado, el equipo queda Restringido por la falla no crítica que sigue abierta');
+select public._afirmar((select liberado_en is not null and liberado_por = auth.uid() from public.preoperacionales
+                         where equipo_id = public._eq('EXC-60')),
+  'el preoperacional NO APTO queda liberado con quién y cuándo');
+select public._afirmar((select orden_trabajo = 'OT-60' and mecanico_nombre = 'Mecánico de prueba' from public.novedades
+                         where equipo_id = public._eq('EXC-60') and critico),
+  'la novedad crítica guarda la orden de trabajo y el mecánico');
+do $$ begin
+  perform public.liberar_equipo(public._eq('EXC-60'), 'OT-61', 'Mecánico');
+  raise exception 'FALLÓ: liberó un equipo sin fallas críticas';
+exception when others then
+  if sqlerrm like '%fallas críticas%' then raise notice 'ok  no se libera un equipo sin fallas críticas abiertas';
+  else raise; end if;
+end $$;
+reset role;
+
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000006', true);
+set local role authenticated;
+insert into public.reportes_diarios (client_id, operador_id, equipo_id, lectura_final, capturado_en)
+values ('00000000-0000-0000-0000-0000000060a2', auth.uid(), public._eq('EXC-60'), 108, now()),
+       ('00000000-0000-0000-0000-0000000060a3', auth.uid(), public._eq('EXC-60'), 108, now() - interval '10 minutes');
+reset role;
+select public._afirmar((select coalesce(motivo_revision, '') not like '%No apto%' from public.reportes_diarios
+                         where client_id = '00000000-0000-0000-0000-0000000060a2'),
+  'después de liberar, el control diario ya no se limita a varado o mantenimiento');
+select public._afirmar((select motivo_revision like '%No apto%' from public.reportes_diarios
+                         where client_id = '00000000-0000-0000-0000-0000000060a3'),
+  'un control hecho sin señal antes de liberar conserva la regla aunque llegue después');
+
+-- 23. Equipos sin obra fija y conductores de vehículos (18-dic) ---------------------------------
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000b2', 'cond2@hyn.local');
 insert into public.perfiles (id, usuario, nombre, rol, licencia_numero)
 values ('00000000-0000-0000-0000-0000000000b2', 'cond2', 'Conductor Dos', 'volquetero', 'LIC-9');
