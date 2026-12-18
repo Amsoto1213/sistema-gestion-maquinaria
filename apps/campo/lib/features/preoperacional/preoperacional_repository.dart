@@ -27,6 +27,7 @@ class PreoperacionalDeHoy {
     this.itemsMalos = const [],
     this.aRevisar = false,
     this.conVobo = false,
+    this.liberado = false,
     this.fallido = false,
     this.rechazos = 0,
   });
@@ -41,8 +42,15 @@ class PreoperacionalDeHoy {
 
   /// La administradora ya le dio el Vo.Bo. en el panel.
   final bool conVobo;
+
+  /// NO APTO que la administradora liberó en el panel: el equipo vuelve a
+  /// trabajar hoy sin repetir el preoperacional. Solo se sabe con señal.
+  final bool liberado;
   final bool fallido;
   final int rechazos;
+
+  /// El equipo no se puede operar hoy: NO APTO y sin liberar.
+  bool get bloqueaEquipo => concepto == Concepto.noApto && !liberado;
 }
 
 typedef VaciarCola = Future<void> Function();
@@ -234,6 +242,7 @@ class PreoperacionalRepository {
       itemsMalos: malos.isNotEmpty || local == null ? malos : _malosDesdePayload(local),
       aRevisar: f['estado'] == 'a_revisar',
       conVobo: f['vobo_en'] != null,
+      liberado: f['liberado_en'] != null,
     );
   }
 

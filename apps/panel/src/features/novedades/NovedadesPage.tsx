@@ -8,6 +8,7 @@ import { cierreSchema, type Cierre } from './cierre';
 import {
   ESTADOS_EQUIPO,
   cerrarNovedad,
+  liberarEquipo,
   textoAntiguedad,
   textoPlazo,
   textoReportadaPor,
@@ -18,6 +19,8 @@ import {
 /**
  * Novedades abiertas por equipo (HU-09): los No apto arriba. Cerrar una con
  * orden de trabajo y mecánico; al cerrar la última crítica, el equipo se libera.
+ * En un No apto, "Liberar equipo" cierra todas sus críticas de una vez y el
+ * celular del operador se desbloquea sin repetir el preoperacional.
  */
 export function NovedadesPage() {
   const grupos = useQuery({ queryKey: ['novedades'], queryFn: traerNovedadesAbiertas, refetchInterval: 60_000 });
@@ -38,12 +41,13 @@ export function NovedadesPage() {
             const estado = ESTADOS_EQUIPO[g.estado];
             return (
               <section key={g.equipoId} className="rounded-lg bg-white shadow-sm">
-                <header className="flex items-center gap-3 border-b px-4 py-2">
+                <header className="flex flex-wrap items-center gap-3 border-b px-4 py-2">
                   <span className="font-semibold">{g.codigo}</span>
                   <span className="text-sm text-slate-500">{g.tipo}</span>
                   <span className={`rounded px-2 py-0.5 text-xs font-semibold ${estado?.clase ?? ''}`}>
                     {estado?.etiqueta ?? g.estado}
                   </span>
+                  {g.estado === 'no_apto' && <LiberarEquipo equipoId={g.equipoId} codigo={g.codigo} />}
                 </header>
                 <ul>
                   {g.novedades.map((n) => (
@@ -125,5 +129,76 @@ function FilaNovedad({ novedad: n, ahora }: { novedad: Novedad; ahora: Date }) {
         </form>
       )}
     </li>
+  );
+}
+
+/** Botón y formulario para liberar un equipo No apto (todas sus fallas críticas). */
+function LiberarEquipo({ equipoId, codigo }: { equipoId: string; codigo: string }) {
+  const cliente = useQueryClient();
+  const [abierto, setAbierto] = useState(false);
+  const { register, handleSubmit, formState, reset } = useForm<Cierre>({
+    resolver: zodResolver(cierreSchema),
+    defaultValues: { ordenTrabajo: '', mecanico: '', corregidaEn: '' },
+  });
+  const liberar = useMutation({
+    mutationFn: (c: Cierre) => liberarEquipo(equipoId, c.ordenTrabajo, c.mecanico, horaLocalAIso(c.corregidaEn)),
+    onSuccess: () => {
+      setAbierto(false);
+      reset();
+      void cliente.invalidateQueries({ queryKey: ['novedades'] });
+      void cliente.invalidateQueries({ queryKey: ['alertas'] });
+      void cliente.invalidateQueries({ queryKey: ['tablero-hoy'] });
+      void cliente.invalidateQueries({ queryKey: ['equipos'] });
+    },
+  });
+
+  if (!abierto) {
+    return (
+      <button
+        type="button"
+        onClick={() => setAbierto(true)}
+        className="ml-auto shrink-0 rounded-md bg-emerald-600 px-3 py-1 text-sm font-medium text-white hover:bg-emerald-700"
+      >
+        Liberar equipo
+      </button>
+    );
+  }
+  return (
+    <form
+      onSubmit={handleSubmit((c) => liberar.mutate(c))}
+      className="ml-auto flex w-full flex-wrap items-end gap-3 rounded-md bg-slate-50 p-3 text-sm"
+    >
+      <p className="w-full text-slate-700">
+        Cierra todas las fallas críticas de <strong>{codigo}</strong>. El operador puede seguir trabajando hoy sin hacer
+        otro preoperacional (lo ve al abrir la app con señal).
+      </p>
+      <label className="flex flex-col">
+        Orden de trabajo
+        <input {...register('ordenTrabajo')} className="mt-1 rounded-md border px-2 py-1" />
+        {formState.errors.ordenTrabajo && <span className="text-xs text-red-600">{formState.errors.ordenTrabajo.message}</span>}
+      </label>
+      <label className="flex flex-col">
+        Mecánico
+        <input {...register('mecanico')} className="mt-1 rounded-md border px-2 py-1" />
+        {formState.errors.mecanico && <span className="text-xs text-red-600">{formState.errors.mecanico.message}</span>}
+      </label>
+      <label className="flex flex-col">
+        Corregida (opcional)
+        <input type="datetime-local" {...register('corregidaEn')} className="mt-1 rounded-md border px-2 py-1" />
+      </label>
+      <div className="flex shrink-0 gap-2">
+        <button
+          type="submit"
+          disabled={liberar.isPending}
+          className="w-36 rounded-md bg-emerald-600 px-4 py-1.5 text-white hover:bg-emerald-700 disabled:opacity-50"
+        >
+          {liberar.isPending ? 'Liberando…' : 'Liberar equipo'}
+        </button>
+        <button type="button" onClick={() => setAbierto(false)} className="px-2 py-1.5 text-slate-600">
+          Cancelar
+        </button>
+      </div>
+      {liberar.isError && <p className="w-full text-red-600">{liberar.error.message}</p>}
+    </form>
   );
 }

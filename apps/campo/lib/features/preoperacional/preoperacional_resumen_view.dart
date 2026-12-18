@@ -35,6 +35,12 @@ String instruccionConcepto(Concepto c) => switch (c) {
       Concepto.incompleto => 'Faltan ítems por calificar.',
     };
 
+/// Qué debe hacer el operador con el preoperacional de hoy: si la
+/// administradora liberó el NO APTO, ya puede operar.
+String instruccionPreop(PreoperacionalDeHoy p) => p.concepto == Concepto.noApto && p.liberado
+    ? 'La administradora liberó el equipo. Puede operar.'
+    : instruccionConcepto(p.concepto);
+
 /// Texto del estado de envío, en frases cortas.
 String estadoEnvioPreop(PreoperacionalDeHoy p) {
   if (p.fallido) return 'No se pudo enviar. Avise a la administradora.';
@@ -68,7 +74,8 @@ class PreoperacionalResumenView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = colorConcepto(preop.concepto);
+    final liberado = preop.concepto == Concepto.noApto && preop.liberado;
+    final color = liberado ? colorConcepto(Concepto.apto) : colorConcepto(preop.concepto);
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -78,12 +85,12 @@ class PreoperacionalResumenView extends StatelessWidget {
           child: Column(
             children: [
               Text(
-                preop.concepto.etiqueta,
+                liberado ? 'LIBERADO' : preop.concepto.etiqueta,
                 style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 8),
               Text(
-                instruccionConcepto(preop.concepto),
+                instruccionPreop(preop),
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white, fontSize: 18),
               ),

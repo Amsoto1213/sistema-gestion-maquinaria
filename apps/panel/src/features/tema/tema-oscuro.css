@@ -11,7 +11,7 @@
  * NO APTO, Varado, Exportar…) se leen igual de bien sobre fondo oscuro, y los
  * colores de estado deben seguir siendo los mismos en los dos temas.
  *
- * sin-cambio: text-white bg-indigo-600 bg-indigo-700 hover:bg-indigo-600 bg-red-600 bg-amber-500 bg-emerald-600 bg-slate-500 bg-slate-600 bg-slate-700 bg-slate-800 hover:bg-slate-700 */
+ * sin-cambio: text-white bg-indigo-600 bg-indigo-700 hover:bg-indigo-600 bg-red-600 bg-amber-500 bg-emerald-600 hover:bg-emerald-700 bg-slate-500 bg-slate-600 bg-slate-700 bg-slate-800 hover:bg-slate-700 */
 
 @custom-variant dark (&:where(.dark, .dark *));
 

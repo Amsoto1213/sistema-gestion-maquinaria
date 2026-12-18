@@ -112,3 +112,23 @@ export async function cerrarNovedad(id: string, ordenTrabajo: string, mecanico: 
   });
   if (error) throw new Error(error.message.includes('ya cerrada') ? 'Esa novedad ya estaba cerrada.' : 'No se pudo cerrar la novedad.');
 }
+
+/**
+ * Libera un equipo No apto: cierra de una vez sus fallas críticas abiertas con la
+ * misma orden de trabajo. El celular del operador deja de estar bloqueado ese día
+ * sin repetir el preoperacional. Devuelve cuántas novedades cerró.
+ */
+export async function liberarEquipo(equipoId: string, ordenTrabajo: string, mecanico: string, corregidaEn?: string) {
+  const { data, error } = await supabase.rpc('liberar_equipo', {
+    p_equipo: equipoId,
+    p_orden_trabajo: ordenTrabajo.trim(),
+    p_mecanico_nombre: mecanico.trim(),
+    ...(corregidaEn ? { p_corregida_en: corregidaEn } : {}),
+  });
+  if (error) {
+    throw new Error(
+      error.message.includes('fallas críticas') ? 'Ese equipo ya no tiene fallas críticas abiertas.' : 'No se pudo liberar el equipo.',
+    );
+  }
+  return data;
+}
