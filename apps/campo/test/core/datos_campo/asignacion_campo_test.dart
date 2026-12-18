@@ -37,7 +37,8 @@ void main() {
   });
 
   test('vehículo sin obra fija: dice "Sin obra fija" y no manda obra', () {
-    final d = datos()..['asignacion']['obra'] = null;
+    final d = datos();
+    (d['asignacion'] as Map).remove('obra');
     final a = AsignacionCampo.desde(d)!;
     expect(a.obraId, isNull);
     expect(a.obraNombre, 'Sin obra fija');
