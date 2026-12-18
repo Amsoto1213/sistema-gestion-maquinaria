@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/datos_campo/asignacion_campo.dart';
 import '../../core/providers.dart';
 import '../inicio/cerrar_sesion.dart';
-import '../preoperacional/concepto.dart';
 import '../preoperacional/encabezado_preop.dart';
 import '../preoperacional/plantilla_preop.dart';
 import '../preoperacional/preoperacional_page.dart';
@@ -121,7 +120,7 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
     setState(() => _preop = preop);
   }
 
-  bool get _equipoNoApto => _preop?.concepto == Concepto.noApto;
+  bool get _equipoNoApto => _preop?.bloqueaEquipo ?? false;
 
   Future<void> _reintentar() async {
     final repo = ref.read(reporteDiarioRepositoryProvider);
@@ -272,7 +271,7 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
             child: ListTile(
               leading: ConceptoChip(concepto: preop.concepto),
               title: const Text('Preoperacional de hoy'),
-              subtitle: Text(instruccionConcepto(preop.concepto)),
+              subtitle: Text(instruccionPreop(preop)),
               onTap: _abrirPreoperacional,
             ),
           ),

@@ -187,7 +187,7 @@ class _InicioConductorPageState extends ConsumerState<InicioConductorPage> {
                 title: Text(preop == null ? 'Hacer el preoperacional' : 'Preoperacional de hoy'),
                 subtitle: Text(preop == null
                     ? (_exigePreop ? 'Hágalo antes de registrar viajes.' : 'Hágalo antes de salir.')
-                    : instruccionConcepto(preop.concepto)),
+                    : instruccionPreop(preop)),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: _abrirPreoperacional,
               ),

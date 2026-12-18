@@ -435,14 +435,14 @@ isOneToOne: false
                   ]
                 },"preoperacionales": {
                   Row: {
-                    "autorizado_en": string | null,"capturado_en": string,"client_id": string,"concepto": Database["public"]['Enums']["concepto_preop"],"equipo_id": string,"estado": Database["public"]['Enums']["estado_reporte"],"fecha": string,"id": string,"lectura_corregida": boolean,"lectura_esperada": number | null,"lectura_inicial": number | null,"licencia_numero": string | null,"licencia_vence": string | null,"motivo_revision": string | null,"obra_id": string | null,"operador_id": string,"plantilla_id": string,"recibido_en": string,"turno": string | null,"vobo_en": string | null,"vobo_firma_id": string | null,"vobo_por": string | null
+                    "autorizado_en": string | null,"capturado_en": string,"client_id": string,"concepto": Database["public"]['Enums']["concepto_preop"],"equipo_id": string,"estado": Database["public"]['Enums']["estado_reporte"],"fecha": string,"id": string,"lectura_corregida": boolean,"lectura_esperada": number | null,"lectura_inicial": number | null,"liberado_en": string | null,"liberado_por": string | null,"licencia_numero": string | null,"licencia_vence": string | null,"motivo_revision": string | null,"obra_id": string | null,"operador_id": string,"plantilla_id": string,"recibido_en": string,"turno": string | null,"vobo_en": string | null,"vobo_firma_id": string | null,"vobo_por": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "autorizado_en"?: string | null,"capturado_en": string,"client_id": string,"concepto": Database["public"]['Enums']["concepto_preop"],"equipo_id": string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha": string,"id"?: string,"lectura_corregida"?: boolean,"lectura_esperada"?: number | null,"lectura_inicial"?: number | null,"licencia_numero"?: string | null,"licencia_vence"?: string | null,"motivo_revision"?: string | null,"obra_id"?: string | null,"operador_id": string,"plantilla_id": string,"recibido_en"?: string,"turno"?: string | null,"vobo_en"?: string | null,"vobo_firma_id"?: string | null,"vobo_por"?: string | null
+                    "autorizado_en"?: string | null,"capturado_en": string,"client_id": string,"concepto": Database["public"]['Enums']["concepto_preop"],"equipo_id": string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha": string,"id"?: string,"lectura_corregida"?: boolean,"lectura_esperada"?: number | null,"lectura_inicial"?: number | null,"liberado_en"?: string | null,"liberado_por"?: string | null,"licencia_numero"?: string | null,"licencia_vence"?: string | null,"motivo_revision"?: string | null,"obra_id"?: string | null,"operador_id": string,"plantilla_id": string,"recibido_en"?: string,"turno"?: string | null,"vobo_en"?: string | null,"vobo_firma_id"?: string | null,"vobo_por"?: string | null
                   }
                   Update: {
-                    "autorizado_en"?: string | null,"capturado_en"?: string,"client_id"?: string,"concepto"?: Database["public"]['Enums']["concepto_preop"],"equipo_id"?: string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha"?: string,"id"?: string,"lectura_corregida"?: boolean,"lectura_esperada"?: number | null,"lectura_inicial"?: number | null,"licencia_numero"?: string | null,"licencia_vence"?: string | null,"motivo_revision"?: string | null,"obra_id"?: string | null,"operador_id"?: string,"plantilla_id"?: string,"recibido_en"?: string,"turno"?: string | null,"vobo_en"?: string | null,"vobo_firma_id"?: string | null,"vobo_por"?: string | null
+                    "autorizado_en"?: string | null,"capturado_en"?: string,"client_id"?: string,"concepto"?: Database["public"]['Enums']["concepto_preop"],"equipo_id"?: string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha"?: string,"id"?: string,"lectura_corregida"?: boolean,"lectura_esperada"?: number | null,"lectura_inicial"?: number | null,"liberado_en"?: string | null,"liberado_por"?: string | null,"licencia_numero"?: string | null,"licencia_vence"?: string | null,"motivo_revision"?: string | null,"obra_id"?: string | null,"operador_id"?: string,"plantilla_id"?: string,"recibido_en"?: string,"turno"?: string | null,"vobo_en"?: string | null,"vobo_firma_id"?: string | null,"vobo_por"?: string | null
                   }
                   Relationships: [
                     {
@@ -450,6 +450,12 @@ isOneToOne: false
       columns: ["equipo_id"]
 isOneToOne: false
       referencedRelation: "equipos"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "preoperacionales_liberado_por_fkey"
+      columns: ["liberado_por"]
+isOneToOne: false
+      referencedRelation: "perfiles"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "preoperacionales_obra_id_fkey"
@@ -851,8 +857,14 @@ isOneToOne: false
 "lectura_anterior":
 { Args: { "p_equipo": string,"p_fecha": string }; Returns: number
                            },
+"liberar_equipo":
+{ Args: { "p_corregida_en"?: string,"p_equipo": string,"p_mecanico_nombre": string,"p_orden_trabajo": string }; Returns: number
+                           },
 "marcar_novedades_vencidas":
 { Args: Record<PropertyKey, never>; Returns: number
+                           },
+"marcar_preop_liberados":
+{ Args: { "p_equipo": string }; Returns: number
                            },
 "mi_rol":
 { Args: Record<PropertyKey, never>; Returns: Database["public"]['Enums']["rol_usuario"]
