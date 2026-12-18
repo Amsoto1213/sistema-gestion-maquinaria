@@ -1,16 +1,22 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router';
 import { horaColombia } from '../reportes/formato';
 import { TIPOS_ALERTA, escucharAlertas, marcarVistas, traerAlertasSinVer } from './alertas';
 
 /**
  * Contador y bandeja de alertas en el encabezado (HU-09). Se actualiza en
  * tiempo real; si Realtime falla, igual se refresca cada minuto.
+ *
+ * La bandeja se cierra sola: al hacer clic fuera, con Esc, al cambiar de
+ * página, al marcarlas todas como vistas y, si no hay alertas, a los pocos
+ * segundos de abrirla.
  */
 export function BandejaAlertas({ perfilId }: { perfilId: string }) {
   const cliente = useQueryClient();
   const [abierta, setAbierta] = useState(false);
+  const caja = useRef<HTMLDivElement>(null);
+  const { pathname } = useLocation();
   const alertas = useQuery({ queryKey: ['alertas'], queryFn: traerAlertasSinVer, refetchInterval: 60_000 });
 
   useEffect(
@@ -31,10 +37,41 @@ export function BandejaAlertas({ perfilId }: { perfilId: string }) {
 
   const lista = alertas.data ?? [];
   const n = lista.length;
+
+  // Clic fuera de la bandeja o tecla Esc: se cierra.
+  useEffect(() => {
+    if (!abierta) return;
+    const alClic = (e: PointerEvent) => {
+      if (caja.current && !caja.current.contains(e.target as Node)) setAbierta(false);
+    };
+    const alTecla = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setAbierta(false);
+    };
+    document.addEventListener('pointerdown', alClic);
+    document.addEventListener('keydown', alTecla);
+    return () => {
+      document.removeEventListener('pointerdown', alClic);
+      document.removeEventListener('keydown', alTecla);
+    };
+  }, [abierta]);
+
+  // Al cambiar de página se cierra.
+  const [ruta, setRuta] = useState(pathname);
+  if (ruta !== pathname) {
+    setRuta(pathname);
+    setAbierta(false);
+  }
+
+  // Sin alertas pendientes (o ya vistas todas) no hay nada que mirar: se cierra sola.
+  useEffect(() => {
+    if (!abierta || n > 0 || alertas.isError) return;
+    const t = setTimeout(() => setAbierta(false), 2500);
+    return () => clearTimeout(t);
+  }, [abierta, n, alertas.isError]);
   const hayNoApto = lista.some((a) => a.tipo === 'no_apto');
 
   return (
-    <div className="relative">
+    <div ref={caja} className="relative">
       <button
         type="button"
         onClick={() => setAbierta((v) => !v)}
@@ -81,7 +118,7 @@ export function BandejaAlertas({ perfilId }: { perfilId: string }) {
                 <button
                   type="button"
                   disabled={vistas.isPending}
-                  onClick={() => vistas.mutate(lista.map((a) => a.id))}
+                  onClick={() => vistas.mutate(lista.map((a) => a.id), { onSuccess: () => setAbierta(false) })}
                   className="rounded-md border px-3 py-1 hover:bg-slate-50 disabled:opacity-50"
                 >
                   Marcar todas como vistas
