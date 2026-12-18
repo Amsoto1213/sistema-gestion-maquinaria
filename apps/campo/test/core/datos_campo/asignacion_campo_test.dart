@@ -36,6 +36,13 @@ void main() {
     expect(a.maxHoras, 24);
   });
 
+  test('vehículo sin obra fija: dice "Sin obra fija" y no manda obra', () {
+    final d = datos()..['asignacion']['obra'] = null;
+    final a = AsignacionCampo.desde(d)!;
+    expect(a.obraId, isNull);
+    expect(a.obraNombre, 'Sin obra fija');
+  });
+
   test('sin última lectura usa la lectura base', () {
     expect(AsignacionCampo.desde(datos(ultima: null))!.lecturaAnterior, 1000);
   });

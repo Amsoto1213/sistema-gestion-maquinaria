@@ -79,14 +79,14 @@ isOneToOne: false
                   ]
                 },"asignaciones": {
                   Row: {
-                    "creado_en": string,"creado_por": string | null,"desde": string,"equipo_id": string | null,"hasta": string | null,"id": string,"obra_id": string,"perfil_id": string,"vigencia": unknown
+                    "creado_en": string,"creado_por": string | null,"desde": string,"equipo_id": string | null,"hasta": string | null,"id": string,"obra_id": string | null,"perfil_id": string,"vigencia": unknown
                   }
                   ComputedFields: never
                   Insert: {
-                    "creado_en"?: string,"creado_por"?: string | null,"desde"?: string,"equipo_id"?: string | null,"hasta"?: string | null,"id"?: string,"obra_id": string,"perfil_id": string,"vigencia"?: never
+                    "creado_en"?: string,"creado_por"?: string | null,"desde"?: string,"equipo_id"?: string | null,"hasta"?: string | null,"id"?: string,"obra_id"?: string | null,"perfil_id": string,"vigencia"?: never
                   }
                   Update: {
-                    "creado_en"?: string,"creado_por"?: string | null,"desde"?: string,"equipo_id"?: string | null,"hasta"?: string | null,"id"?: string,"obra_id"?: string,"perfil_id"?: string,"vigencia"?: never
+                    "creado_en"?: string,"creado_por"?: string | null,"desde"?: string,"equipo_id"?: string | null,"hasta"?: string | null,"id"?: string,"obra_id"?: string | null,"perfil_id"?: string,"vigencia"?: never
                   }
                   Relationships: [
                     {
@@ -804,6 +804,9 @@ isOneToOne: false
                            },
 "es_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"es_vehiculo":
+{ Args: { "p_equipo": string }; Returns: boolean
                            },
 "estado_calculado":
 { Args: { "p_equipo": string,"p_manual": Database["public"]['Enums']["estado_equipo"] }; Returns: Database["public"]['Enums']["estado_equipo"]

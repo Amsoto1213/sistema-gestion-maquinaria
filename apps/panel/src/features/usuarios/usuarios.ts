@@ -6,7 +6,7 @@ export type Rol = Database['public']['Enums']['rol_usuario'];
 export const ETIQUETA_ROL: Record<Rol, string> = {
   admin: 'Administradora',
   operador: 'Operador',
-  volquetero: 'Conductor de volqueta',
+  volquetero: 'Conductor (volqueta, camión, camioneta, motocarro)',
   combustible: 'Encargado de combustible',
   mecanico: 'Mecánico',
 };

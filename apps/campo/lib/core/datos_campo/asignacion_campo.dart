@@ -64,7 +64,8 @@ class AsignacionCampo {
     return AsignacionCampo(
       operadorId: perfil['id'] as String,
       obraId: obra is Map<String, dynamic> ? obra['id'] as String? : null,
-      obraNombre: obra is Map<String, dynamic> ? obra['nombre'] as String? ?? '' : '',
+      // Sin obra: vehículo que anda por varias obras (la obra la pone el servidor).
+      obraNombre: obra is Map<String, dynamic> ? obra['nombre'] as String? ?? '' : 'Sin obra fija',
       equipoId: equipo['id'] as String,
       equipoCodigo: equipo['codigo'] as String? ?? '',
       equipoDescripcion: partes.join(' '),

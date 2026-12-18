@@ -21,6 +21,7 @@ import {
   traerNovedadesEquipo,
   diasAbierta,
   traerPersonasCampo,
+  puedeManejar,
   traerTipos,
   type Equipo,
   type PersonaCampo,
@@ -143,7 +144,7 @@ function FichaEquipo({ equipo, codigos, cerrar }: { equipo: Equipo | null; codig
         <label className="text-sm">
           Obra donde está
           <select className={entrada} value={f.obra_id} onChange={(e) => poner('obra_id', e.target.value)}>
-            {(!equipo || !equipo.obraId) && <option value="">Sin obra</option>}
+            <option value="">Sin obra fija (anda por varias obras)</option>
             {obrasAbiertas.map((o) => (
               <option key={o.id} value={o.id}>
                 {o.nombre}
@@ -194,13 +195,12 @@ function CambiarOperador({ e, personas, cerrar }: { e: Equipo; personas: Persona
     <div>
       <div className="flex flex-wrap items-end gap-3">
         <label className="text-sm">
-          Operador o conductor
+          {e.vehiculo ? 'Conductor' : 'Operador'}
           <select className={`${entrada} w-72`} value={perfil} onChange={(x) => (setError(null), setPerfil(x.target.value))}>
             <option value="">Sin operador</option>
-            {personas.map((p) => (
+            {personas.filter((p) => puedeManejar(e, p) || p.id === e.operadorId).map((p) => (
               <option key={p.id} value={p.id}>
                 {p.nombre}
-                {p.rol === 'volquetero' ? ' (conductor)' : ''}
                 {p.maquina && p.maquina !== e.codigo ? ` · maneja ${p.maquina}` : ''}
               </option>
             ))}
@@ -337,8 +337,8 @@ function FilaEquipo({ e, personas, editar }: { e: Equipo; personas: PersonaCampo
         </td>
         <td className="py-2 pr-3 font-mono">{e.placa ?? '—'}</td>
         <td className="py-2 pr-3">
-          {e.obra ?? '—'}
-          <span className="block text-xs text-slate-500">{e.obra ? (e.operador ?? 'Sin operador') : ''}</span>
+          {e.activo ? (e.obra ?? 'Sin obra fija') : '—'}
+          <span className="block text-xs text-slate-500">{e.activo ? (e.operador ?? 'Sin operador') : ''}</span>
         </td>
         <td className="py-2 pr-3">
           {e.activo ? (
@@ -356,8 +356,7 @@ function FilaEquipo({ e, personas, editar }: { e: Equipo; personas: PersonaCampo
             <button
               type="button"
               className={`${botonSecundario} w-24`}
-              disabled={!e.activo || !e.obraId}
-              title={e.obraId ? undefined : 'Ubique la máquina en una obra primero'}
+              disabled={!e.activo}
               onClick={() => alternar('operador')}
             >
               Operador
@@ -450,7 +449,7 @@ export function EquiposPage() {
               Obra
               <select className={entrada} value={obra} onChange={(e) => setObra(e.target.value)}>
                 <option value="">Todas</option>
-                <option value="sin">Sin obra</option>
+                <option value="sin">Sin obra fija</option>
                 {(obras.data ?? []).map((o) => (
                   <option key={o.id} value={o.id}>
                     {o.nombre}

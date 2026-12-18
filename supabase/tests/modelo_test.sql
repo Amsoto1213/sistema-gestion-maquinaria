@@ -241,16 +241,6 @@ insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectur
 values (gen_random_uuid(), auth.uid(), public._eq('VOL-01'), current_date, 152400, 'ACPM', 10, now());
 select public._afirmar((select o.nombre from public.tanqueos t join public.obras o on o.id = t.obra_id
                          where t.galones = 10) = 'Segunda obra', 'el tanqueo toma la obra de la máquina');
--- Asignar operador a máquina sin decir obra.
-select public._como('admin');
-do $$ begin
-  perform public.asignar_operador('00000000-0000-0000-0000-000000000002', public._eq('EXC-03'));
-  raise exception 'FALLÓ: asignó a una máquina sin obra';
-exception when raise_exception then
-  if sqlerrm like 'FALLÓ%' then raise; end if;
-  raise notice 'ok  no se asigna a una máquina que no está en ninguna obra';
-end $$;
-
 -- 7. Preoperacional RESTR., incompleto y duplicado ----------------------------------------------------
 select public._como('op2');
 create temp table _r2 as select public.enviar_preoperacional(public._preop('EXC-02', array[8])) r;
@@ -936,13 +926,6 @@ exception when others then
   else raise; end if;
 end $$;
 do $$ begin
-  perform public.cambiar_operador(public._eq('EXC-56'), '00000000-0000-0000-0000-000000000007');
-  raise exception 'FALLÓ: asignó una máquina sin obra';
-exception when others then
-  if sqlerrm like '%Ubique la máquina%' then raise notice 'ok  una máquina sin obra no recibe operador';
-  else raise; end if;
-end $$;
-do $$ begin
   perform public.cambiar_operador(public._eq('EXC-55'), '00000000-0000-0000-0000-000000000007', now() + interval '2 days');
   raise exception 'FALLÓ: aceptó una fecha futura';
 exception when others then
@@ -1001,6 +984,93 @@ select public._afirmar((select bool_or(c.motivo = 'Pedido del operador' and c.he
                          where r.client_id = '00000000-0000-0000-0000-0000000012a1'),
   'HU-12: el pedido queda en el historial de cambios con quién lo hizo');
 reset role;
+
+-- 19. Equipos sin obra fija y conductores de vehículos (18-dic) ---------------------------------
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000b2', 'cond2@hyn.local');
+insert into public.perfiles (id, usuario, nombre, rol, licencia_numero)
+values ('00000000-0000-0000-0000-0000000000b2', 'cond2', 'Conductor Dos', 'volquetero', 'LIC-9');
+select public._como('admin');
+set local role authenticated;
+create temp table _vh as select public.guardar_equipo('{"codigo": "VH-90", "tipo": "CAMIONETA", "obra_id": ""}') id;
+select public._afirmar(not exists (select 1 from public.ubicaciones_equipo where equipo_id = (select id from _vh)),
+  'una camioneta se crea sin obra fija');
+do $$ begin
+  perform public.cambiar_operador((select id from _vh), '00000000-0000-0000-0000-000000000007');
+  raise exception 'FALLÓ: un operador quedó en una camioneta';
+exception when others then
+  if sqlerrm like '%los vehículos los maneja un conductor%' then raise notice 'ok  un operador no maneja vehículos';
+  else raise; end if;
+end $$;
+do $$ begin
+  perform public.cambiar_operador(public._eq('EXC-56'), '00000000-0000-0000-0000-0000000000b2');
+  raise exception 'FALLÓ: un conductor quedó en una excavadora';
+exception when others then
+  if sqlerrm like '%las máquinas de trabajo las maneja un operador%' then raise notice 'ok  un conductor no maneja máquinas de trabajo';
+  else raise; end if;
+end $$;
+select public.cambiar_operador((select id from _vh), '00000000-0000-0000-0000-0000000000b2', now() - interval '3 hours');
+select public._afirmar((select obra_id is null from public.asignaciones
+                         where perfil_id = '00000000-0000-0000-0000-0000000000b2' and vigencia @> now()),
+  'el conductor de una camioneta sin obra fija queda asignado sin obra');
+reset role;
+
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b2', true);
+set local role authenticated;
+insert into public.viajes_material (client_id, conductor_id, equipo_id, fecha, material_id, m3, capturado_en)
+values ('00000000-0000-0000-0000-0000000019a1', auth.uid(), (select id from _vh), current_date, 1, 2, now() - interval '1 hour');
+insert into public.solicitudes_combustible (client_id, solicitante_id, equipo_id, capturado_en)
+values ('00000000-0000-0000-0000-0000000019a2', auth.uid(), (select id from _vh), now() - interval '1 hour');
+reset role;
+select public._afirmar((select obra_id is null and estado = 'enviado' from public.viajes_material
+                         where client_id = '00000000-0000-0000-0000-0000000019a1'),
+  'el viaje de una camioneta sin obra fija se guarda sin obra y sin quedar a revisar');
+
+select public._como('comb');
+set local role authenticated;
+select public._afirmar(exists (select 1 from public.solicitudes_combustible where client_id = '00000000-0000-0000-0000-0000000019a2')
+                   and (select bool_or(x ->> 'client_id' = '00000000-0000-0000-0000-0000000019a2')
+                          from jsonb_array_elements(public.datos_campo() -> 'solicitudes_pendientes') x),
+  'cualquier encargado ve el pedido de combustible de una máquina sin obra fija');
+insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones, capturado_en)
+values ('00000000-0000-0000-0000-0000000019a3', auth.uid(), (select id from _vh), current_date, 50000, 'ACPM', 7, now());
+reset role;
+select public._afirmar((select t.obra_id = a.obra_id from public.tanqueos t, public.asignaciones a
+                         where t.client_id = '00000000-0000-0000-0000-0000000019a3'
+                           and a.perfil_id = '00000000-0000-0000-0000-0000000000c0' and a.vigencia @> now()),
+  'el tanqueo de una máquina sin obra fija toma la obra del encargado');
+
+select public._como('admin');
+set local role authenticated;
+select public.guardar_equipo(jsonb_build_object('id', (select id from _vh), 'codigo', 'VH-90', 'tipo', 'CAMIONETA',
+                             'obra_id', (select id from public.obras where nombre like 'Obra piloto%')));
+select public._afirmar((select o.nombre like 'Obra piloto%' from public.asignaciones a join public.obras o on o.id = a.obra_id
+                         where a.perfil_id = '00000000-0000-0000-0000-0000000000b2' and a.vigencia @> clock_timestamp()),
+  'al ubicar la camioneta en una obra, su conductor pasa a esa obra');
+select public.guardar_equipo(jsonb_build_object('id', (select id from _vh), 'codigo', 'VH-90', 'tipo', 'CAMIONETA', 'obra_id', ''));
+select public._afirmar((select obra_id is null from public.asignaciones
+                         where perfil_id = '00000000-0000-0000-0000-0000000000b2' and vigencia @> clock_timestamp())
+                   and not exists (select 1 from public.ubicaciones_equipo
+                                    where equipo_id = (select id from _vh) and vigencia @> clock_timestamp()),
+  'y al dejarla sin obra fija, el conductor sigue con ella sin obra');
+select public._afirmar(not exists (select 1 from jsonb_array_elements(public.tablero_hoy() -> 'sin_control_diario') x
+                                    where x ->> 'equipo' = 'VH-90')
+                   and exists (select 1 from jsonb_array_elements(public.tablero_hoy() -> 'sin_preoperacional') x
+                                where x ->> 'equipo' = 'VH-90' and x ->> 'obra' is null),
+  'el conductor de la camioneta debe preoperacional pero no control diario');
+select public._afirmar((select x -> 'maquinas' @> '[{"codigo": "VH-90", "operador": "Conductor Dos"}]'
+                          from jsonb_array_elements(public.ejecutar_resumen('r1_flota_por_obra', current_date - 6, current_date)) x
+                         where x ->> 'obra' = 'Sin obra fija')
+                   and not exists (select 1 from jsonb_array_elements(public.ejecutar_resumen('r1_flota_por_obra', current_date - 6, current_date)) x,
+                                          jsonb_array_elements(x -> 'maquinas') m where m ->> 'tipo' like 'Rana%'),
+  'R1: las máquinas sin obra fija salen en su propio renglón (sin los menores)');
+reset role;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b2', true);
+set local role authenticated;
+create temp table _pvh as select public.enviar_preoperacional(public._preop('VH-90', '{}', p_lectura => 50010)) r;
+reset role;
+select public._afirmar((select p.obra_id is null and p.estado = 'enviado' from public.preoperacionales p
+                         where p.id = (select (r ->> 'id')::uuid from _pvh)),
+  'el preoperacional de la camioneta sin obra fija se guarda sin obra y sin quedar a revisar');
 
 \echo 'TODAS LAS PRUEBAS PASARON'
 rollback;

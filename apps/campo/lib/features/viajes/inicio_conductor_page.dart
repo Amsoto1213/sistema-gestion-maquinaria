@@ -164,7 +164,7 @@ class _InicioConductorPageState extends ConsumerState<InicioConductorPage> {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(24),
-          child: Text('No tiene volqueta asignada.\nHable con la administradora.',
+          child: Text('No tiene vehículo asignado.\nHable con la administradora.',
               textAlign: TextAlign.center, style: TextStyle(fontSize: 18)),
         ),
       );

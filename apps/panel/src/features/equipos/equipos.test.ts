@@ -2,11 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../lib/supabase', () => ({ supabase: {} }));
 
-import { armarEquipo, avisoCambio, desdeCambio, diasAbierta, filtrarEquipos, formVacio, proponerCodigo, type Equipo } from './equipos';
+import { armarEquipo, avisoCambio, desdeCambio, diasAbierta, esVehiculo, filtrarEquipos, formVacio, proponerCodigo, puedeManejar, type Equipo } from './equipos';
 import { errorObra } from '../catalogos/catalogos';
 
 const base: Equipo = {
-  id: 'e1', codigo: 'EXC-01', tipo: 'EXCAVADORA', tipoNombre: 'Excavadora', clase: 'mayor', unidad: 'h',
+  id: 'e1', codigo: 'EXC-01', tipo: 'EXCAVADORA', tipoNombre: 'Excavadora', clase: 'mayor', vehiculo: false, unidad: 'h',
   marca: 'Caterpillar', linea: '320', placa: 'MC0123', modeloAnio: 2019, motor: null, serie: 'CAT0320X',
   estado: 'operativo', estadoManual: 'operativo', lecturaBase: 1000, notas: null, activo: true,
   obraId: 'o1', obra: 'Mahates', operador: 'Fredy Pérez', operadorId: 'p1', tarifa: 140000,
@@ -42,7 +42,7 @@ describe('armarEquipo', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.datos).toMatchObject({ codigo: 'RAN-03', placa: 'ABC', modelo_anio: 2020, tarifa_hora: '25000', marca: null });
-    expect(r.datos).not.toHaveProperty('obra_id');
+    expect(r.datos).toHaveProperty('obra_id', ''); // sin obra fija
   });
   it('lleva el id y la obra al editar', () => {
     const r = armarEquipo({ ...formVacio(), codigo: 'EXC-01', tipo: 'EXCAVADORA', obra_id: 'o1' }, 'e1');
@@ -91,5 +91,15 @@ describe('HU-28: días de una novedad', () => {
   });
   it('abierta: hasta hoy', () => {
     expect(diasAbierta({ ...n, abierta: true, corregidaEn: null }, new Date('2026-12-17T12:00:00Z'))).toBe(7);
+  });
+});
+
+describe('puedeManejar', () => {
+  it('los vehículos los maneja un conductor y las máquinas un operador', () => {
+    expect(puedeManejar({ vehiculo: true }, { rol: 'volquetero' })).toBe(true);
+    expect(puedeManejar({ vehiculo: true }, { rol: 'operador' })).toBe(false);
+    expect(puedeManejar({ vehiculo: false }, { rol: 'operador' })).toBe(true);
+    expect(puedeManejar({ vehiculo: false }, { rol: 'volquetero' })).toBe(false);
+    expect(esVehiculo('VL') && esVehiculo('VC') && !esVehiculo('EX') && !esVehiculo(null)).toBe(true);
   });
 });
