@@ -17,7 +17,11 @@ import 'tanqueo_repository.dart';
 /// de hoy con el total de galones y "Nuevo tanqueo" fijo abajo (HU-13). Todo
 /// sale de la base local: funciona sin señal.
 class InicioCombustiblePage extends ConsumerStatefulWidget {
-  const InicioCombustiblePage({super.key});
+  const InicioCombustiblePage({super.key, this.titulo = 'Combustible'});
+
+  /// "Combustible" para el encargado; "Tanquear" en la pestaña del operador o
+  /// conductor con permiso (HU-31).
+  final String titulo;
 
   @override
   ConsumerState<InicioCombustiblePage> createState() => _InicioCombustiblePageState();
@@ -85,7 +89,7 @@ class _InicioCombustiblePageState extends ConsumerState<InicioCombustiblePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Combustible'),
+        title: Text(widget.titulo),
         actions: [
           IconButton(
             onPressed: () => cerrarSesionSegura(context, ref),

@@ -10,6 +10,7 @@ import '../login/login_page.dart';
 import 'destino.dart';
 import '../control_diario/control_diario_page.dart';
 import 'pantalla_simple.dart';
+import '../tanqueos/con_pestana_tanqueo.dart';
 import '../tanqueos/inicio_combustible_page.dart';
 import '../viajes/inicio_conductor_page.dart';
 
@@ -59,9 +60,17 @@ class _AppRouterGateState extends ConsumerState<AppRouterGate> {
           case Destino.login:
             return const LoginPage();
           case Destino.controlDiario:
-            return const ControlDiarioPage();
+            return const ConPestanaTanqueo(
+              inicio: ControlDiarioPage(),
+              tituloInicio: 'Control diario',
+              iconoInicio: Icons.assignment_outlined,
+            );
           case Destino.conductor:
-            return const InicioConductorPage();
+            return const ConPestanaTanqueo(
+              inicio: InicioConductorPage(),
+              tituloInicio: 'Viajes',
+              iconoInicio: Icons.local_shipping_outlined,
+            );
           case Destino.combustible:
             return const InicioCombustiblePage();
           case Destino.panelAdmin:
