@@ -93,6 +93,7 @@ class DatosCombustible {
     required this.equipos,
     required this.solicitudes,
     this.obrasTanqueo = const [],
+    this.equiposAutorizados = const {},
   });
 
   final String perfilId;
@@ -101,19 +102,25 @@ class DatosCombustible {
   /// Obra de su asignación; si puede tanquear en varias (HU-31), todas.
   final String obraNombre;
 
-  /// HU-31: ids de las obras donde puede tanquear hoy (encargado: la suya y
-  /// las de sus permisos; operador o conductor: las de sus permisos).
+  /// HU-31: ids de las obras donde puede tanquear hoy (encargado: la suya;
+  /// operador o conductor: las obras donde están sus máquinas autorizadas).
   final List<String> obrasTanqueo;
+
+  /// HU-31 (por máquina desde el 21-dic): ids de las máquinas de sus permisos.
+  final Set<String> equiposAutorizados;
   final List<EquipoTanqueo> equipos;
 
   /// Por antigüedad: la más vieja primero.
   final List<SolicitudPendiente> solicitudes;
 
-  /// Primero los de su obra; los que están en otra obra salen al buscar.
+  /// Primero los de su obra y sus máquinas autorizadas; los demás salen al buscar.
   List<EquipoTanqueo> deMiObra() {
     final mias = {...obrasTanqueo, ?obraId};
     if (obrasTanqueo.isEmpty && obraId == null) return equipos;
-    return [for (final e in equipos) if (e.obraId == null || mias.contains(e.obraId)) e];
+    return [
+      for (final e in equipos)
+        if (e.obraId == null || mias.contains(e.obraId) || equiposAutorizados.contains(e.id)) e,
+    ];
   }
 
   /// HU-31: un operador o conductor que la administradora autorizó a
@@ -122,6 +129,9 @@ class DatosCombustible {
     final perfil = datos?['perfil'];
     final obras = datos?['obras_tanqueo'];
     if (perfil is! Map<String, dynamic> || perfil['rol'] == 'combustible') return false;
+    // 'tanquea' llega desde el permiso por máquina; sin él, un servidor viejo.
+    final tanquea = datos?['tanquea'];
+    if (tanquea is bool) return tanquea;
     return obras is List && obras.isNotEmpty;
   }
 
@@ -145,17 +155,23 @@ class DatosCombustible {
         for (final o in obrasJson)
           if (o is Map<String, dynamic> && o['id'] is String) (id: o['id'] as String, nombre: o['nombre'] as String? ?? ''),
     ];
+    final autorizados = datos['equipos_tanqueo'];
     final esEncargado = perfil['rol'] == 'combustible';
     final nombreAsignacion = obra is Map<String, dynamic> ? obra['nombre'] as String? ?? '' : '';
     return DatosCombustible(
       perfilId: perfil['id'] as String,
-      // El operador con permiso está asignado a su máquina: su obra para
-      // tanquear sale de los permisos, no de la asignación.
+      // El operador con permiso está asignado a su máquina: sus obras para
+      // tanquear son las de sus máquinas autorizadas, no la de su asignación.
       obraId: esEncargado && obra is Map<String, dynamic> ? obra['id'] as String? : null,
       obraNombre: obras.length > 1 || (!esEncargado && obras.isNotEmpty)
           ? obras.map((o) => o.nombre).join(', ')
           : nombreAsignacion,
       obrasTanqueo: [for (final o in obras) o.id],
+      equiposAutorizados: {
+        if (autorizados is List)
+          for (final id in autorizados)
+            if (id is String) id,
+      },
       equipos: [
         if (equipos is List)
           for (final e in equipos) ?EquipoTanqueo.desde(e),

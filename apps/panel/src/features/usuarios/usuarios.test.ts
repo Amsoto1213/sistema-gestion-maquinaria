@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../lib/supabase', () => ({ supabase: {} }));
 
-import { filtrarPersonas, finDelDia, sugerirUsuario, type Persona } from './usuarios';
+import { filtrarPersonas, finDelDia, maquinasParaPermiso, sugerirUsuario, type MaquinaPermiso, type Persona } from './usuarios';
 
 const base: Persona = { id: '1', usuario: 'gabriel.reyes', nombre: 'Gabriel Reyes', cedula: '1047', telefono: null, rol: 'combustible', activo: true, obra: 'Obra Prueba', equipo: null, permisos: [] };
 const personas: Persona[] = [
@@ -38,5 +38,26 @@ describe('finDelDia', () => {
     expect(finDelDia('2027-01-31')).toBe('2027-01-31T23:59:59-05:00');
     expect(finDelDia('')).toBeNull();
     expect(() => finDelDia('31/01/2027')).toThrow('Fecha inválida.');
+  });
+});
+
+describe('maquinasParaPermiso', () => {
+  const maquinas: MaquinaPermiso[] = [
+    { id: 'a', codigo: 'EXC-01', tipoNombre: 'Excavadora', placa: null, obra: 'Mahates', activo: true },
+    { id: 'b', codigo: 'VL-02', tipoNombre: 'Camioneta', placa: 'UEX240', obra: null, activo: true },
+    { id: 'c', codigo: 'MN-03', tipoNombre: 'Minicargador', placa: null, obra: 'Mahates', activo: false },
+  ];
+
+  it('solo las activas que aún no tiene', () => {
+    const permisos = [{ id: 'p', equipoId: 'a', equipo: 'EXC-01', hasta: null }];
+    expect(maquinasParaPermiso(maquinas, permisos, '').map((m) => m.id)).toEqual(['b']);
+    expect(maquinasParaPermiso(maquinas, [], '').map((m) => m.id)).toEqual(['a', 'b']);
+  });
+
+  it('busca por código, tipo, placa u obra, sin tildes', () => {
+    expect(maquinasParaPermiso(maquinas, [], 'uex').map((m) => m.id)).toEqual(['b']);
+    expect(maquinasParaPermiso(maquinas, [], 'MAHATES').map((m) => m.id)).toEqual(['a']);
+    expect(maquinasParaPermiso(maquinas, [], 'sin obra').map((m) => m.id)).toEqual(['b']);
+    expect(maquinasParaPermiso(maquinas, [], 'excavadora').map((m) => m.id)).toEqual(['a']);
   });
 });

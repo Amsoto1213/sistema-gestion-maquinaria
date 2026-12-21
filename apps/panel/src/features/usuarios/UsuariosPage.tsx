@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useOutletContext } from 'react-router';
 import { traerObras } from '../catalogos/catalogos';
+import { traerEquipos } from '../equipos/equipos';
 import {
   cambiarAcceso,
   crearPersona,
@@ -9,6 +10,7 @@ import {
   ETIQUETA_ROL,
   filtrarPersonas,
   guardarDatos,
+  maquinasParaPermiso,
   ponerClaveNueva,
   quitarPermisoTanqueo,
   ROLES_CON_OBRA,
@@ -165,36 +167,47 @@ type Abierto = { id: string; que: Que } | null;
 
 const fecha = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'America/Bogota' });
 
-/** HU-31: obras donde la persona puede tanquear, con fecha de fin opcional. */
+/** HU-31: máquinas que la persona puede tanquear (una o varias), con fecha de fin opcional. */
 function PermisosTanqueo({ p, recargar }: { p: Persona; recargar: () => void }) {
-  const obras = useQuery({ queryKey: ['catalogo-obras'], queryFn: traerObras });
-  const [obraId, setObraId] = useState('');
+  const equipos = useQuery({ queryKey: ['equipos'], queryFn: traerEquipos });
+  const [buscar, setBuscar] = useState('');
+  const [elegidas, setElegidas] = useState<Set<string>>(new Set());
   const [hasta, setHasta] = useState('');
   const [error, setError] = useState<string | null>(null);
   const fallo = (e: unknown) => setError(e instanceof Error ? e.message : 'No se pudo guardar.');
   const dar = useMutation({
-    mutationFn: () => darPermisoTanqueo(p.id, obraId, hasta),
-    onSuccess: () => (setObraId(''), setHasta(''), recargar()),
+    mutationFn: () => darPermisoTanqueo(p.id, [...elegidas], hasta),
+    onSuccess: () => (setElegidas(new Set()), setHasta(''), setBuscar(''), recargar()),
     onError: fallo,
   });
   const quitar = useMutation({ mutationFn: quitarPermisoTanqueo, onSuccess: recargar, onError: fallo });
-  const libres = (obras.data ?? []).filter((o) => o.activa && !p.permisos.some((x) => x.obraId === o.id));
+  const libres = maquinasParaPermiso(equipos.data ?? [], p.permisos, buscar);
+  const alternarMaquina = (id: string) => {
+    setError(null);
+    setElegidas((antes) => {
+      const nuevo = new Set(antes);
+      if (nuevo.has(id)) nuevo.delete(id);
+      else nuevo.add(id);
+      return nuevo;
+    });
+  };
 
   return (
     <div className="space-y-3">
       <p className="text-sm">
         {p.rol === 'combustible'
-          ? `${p.nombre} tanquea en su obra${p.obra ? ` (${p.obra})` : ''}. Aquí se le agregan otras obras.`
-          : `${p.nombre} verá el botón Tanquear en el celular con los equipos de estas obras.`}{' '}
-        Un tanqueo fuera de ellas llega a revisar, igual que si se tanquea su propia máquina.
+          ? `${p.nombre} tanquea todas las máquinas de su obra${p.obra ? ` (${p.obra})` : ''}. Aquí se le agregan máquinas de otras obras.`
+          : `${p.nombre} verá la pestaña Tanquear en el celular con estas máquinas, estén en la obra que estén.`}{' '}
+        Un tanqueo de otra máquina llega a revisar, igual que si se tanquea su propia máquina.
       </p>
       {p.permisos.length === 0 ? (
-        <p className="text-sm text-slate-500">No tiene permiso para tanquear en ninguna obra.</p>
+        <p className="text-sm text-slate-500">No tiene permiso para tanquear ninguna máquina.</p>
       ) : (
         <ul className="divide-y rounded-md border bg-white">
           {p.permisos.map((pt) => (
             <li key={pt.id} className="flex items-center gap-2 px-3 py-1.5 text-sm">
-              <span className="font-medium">{pt.obra}</span>
+              <span className="font-mono font-medium">{pt.equipo}</span>
+              {pt.equipo === p.equipo && <span className="text-xs text-amber-700">su propia máquina: llega a revisar</span>}
               <span className="text-xs text-slate-500">{pt.hasta ? `hasta el ${fecha.format(new Date(pt.hasta))}` : 'sin fecha de fin'}</span>
               <button
                 type="button"
@@ -208,24 +221,42 @@ function PermisosTanqueo({ p, recargar }: { p: Persona; recargar: () => void }) 
           ))}
         </ul>
       )}
+      <div className="space-y-2">
+        <input
+          aria-label="Buscar máquina"
+          className={`${entrada} w-72`}
+          placeholder="Buscar máquina por código, tipo, placa u obra"
+          value={buscar}
+          onChange={(e) => setBuscar(e.target.value)}
+        />
+        <div className="max-h-56 overflow-y-auto rounded-md border bg-white">
+          {equipos.isLoading ? (
+            <p className="px-3 py-2 text-sm text-slate-500">Cargando máquinas…</p>
+          ) : libres.length === 0 ? (
+            <p className="px-3 py-2 text-sm text-slate-500">No hay más máquinas para escoger.</p>
+          ) : (
+            <ul className="divide-y">
+              {libres.map((e) => (
+                <li key={e.id}>
+                  <label className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm hover:bg-slate-50">
+                    <input type="checkbox" checked={elegidas.has(e.id)} onChange={() => alternarMaquina(e.id)} />
+                    <span className="w-20 font-mono font-medium">{e.codigo}</span>
+                    <span className="flex-1">{e.tipoNombre}{e.placa ? ` · ${e.placa}` : ''}</span>
+                    <span className="text-xs text-slate-500">{e.obra ?? 'Sin obra fija'}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
       <div className="flex flex-wrap items-end gap-2">
-        <label className="text-sm">
-          Obra
-          <select aria-label="Obra para tanquear" className={`${entrada} w-56`} value={obraId} onChange={(e) => (setError(null), setObraId(e.target.value))}>
-            <option value="">Escoja la obra</option>
-            {libres.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.nombre}
-              </option>
-            ))}
-          </select>
-        </label>
         <label className="text-sm">
           Hasta (opcional)
           <input aria-label="Hasta" type="date" className={`${entrada} w-44`} value={hasta} onChange={(e) => (setError(null), setHasta(e.target.value))} />
         </label>
-        <button type="button" className={`${botonPrincipal} ml-auto`} disabled={dar.isPending || !obraId} onClick={() => dar.mutate()}>
-          {dar.isPending ? 'Guardando' : 'Dar permiso'}
+        <button type="button" className={`${botonPrincipal} ml-auto w-44`} disabled={dar.isPending || elegidas.size === 0} onClick={() => dar.mutate()}>
+          {dar.isPending ? 'Guardando' : `Dar permiso${elegidas.size > 0 ? ` (${elegidas.size})` : ''}`}
         </button>
       </div>
       {error && <p className="text-right text-sm text-red-600">{error}</p>}
@@ -282,7 +313,7 @@ function FilaPersona({
         <td className="py-2 pr-3">
           {[p.equipo, p.obra].filter(Boolean).join(' · ') || '—'}
           {p.permisos.length > 0 && (
-            <span className="block text-xs text-slate-500">Tanquea en: {p.permisos.map((x) => x.obra).join(', ')}</span>
+            <span className="block text-xs text-slate-500">Tanquea: {p.permisos.map((x) => x.equipo).join(', ')}</span>
           )}
         </td>
         <td className="py-2 pr-3">{p.activo ? 'Activa' : 'Desactivada'}</td>
