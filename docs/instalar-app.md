@@ -4,7 +4,16 @@
 
 > **Para quien reparte la app:** envíe siempre el archivo que termina en `arm64-v8a-prod-release.apk`. Sirve en casi todos los celulares. El `armeabi-v7a` (32 bits) solo es para celulares viejos que no acepten el primero: en uno nuevo funciona, pero Android avisa "no es compatible". El `x86_64` es para emuladores.
 
-## Instalar
+## Instalar desde Google Play (lo normal)
+
+1. Abra en el celular el enlace que le enviaron.
+2. Entre con la cuenta de Google del celular y pulse **Aceptar**.
+3. Pulse **Descargar en Google Play** y luego **Instalar**.
+4. Pulse **Abrir**.
+
+La Play Store la actualiza sola.
+
+## Instalar desde un archivo APK
 
 1. Abra en su celular el archivo que le enviaron. Termina en `.apk`.
 2. Si el celular lo pide, pulse **Configuración** y active **Permitir de esta fuente**. Vuelva atrás.
@@ -44,4 +53,4 @@ El reporte no se pierde.
 
 ## Actualizar
 
-Abra el archivo nuevo y pulse **Actualizar**. **No desinstale antes**: perdería los reportes sin enviar.
+Si la instaló desde Google Play, se actualiza sola. Si la instaló con un APK: abra el archivo nuevo y pulse **Actualizar**. **No desinstale antes**: perdería los reportes sin enviar.

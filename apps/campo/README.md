@@ -58,6 +58,8 @@ gh secret set ANDROID_KEY_PASSWORD        # pide el valor
 
 Con los secretos, cada push a `main` que toque la app publica los artefactos `campo-apk-dev` y `campo-apk-prod`. Sin ellos, el APK de dev sale con la clave de depuración y el job falla al llegar a prod. Guía para instalar: [`../../docs/instalar-app.md`](../../docs/instalar-app.md).
 
+**Google Play.** La app de prod se reparte por la prueba interna de Play: el workflow `publicar-play.yml` sube el AAB cuando sube la `version` de `pubspec.yaml` en `main`. Pasos y secreto `PLAY_SERVICE_ACCOUNT_JSON`: [`../../docs/publicar-play.md`](../../docs/publicar-play.md).
+
 ## Piso de Android
 
 `android/app/build.gradle.kts` deja `minSdk = flutter.minSdkVersion` (no un número fijo) a propósito:
