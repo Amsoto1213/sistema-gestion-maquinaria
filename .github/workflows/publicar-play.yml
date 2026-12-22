@@ -1,0 +1,134 @@
+name: Publicar en Google Play
+
+# Sube el AAB de PROD (Supabase prod) a la pista de prueba interna de Play.
+# Corre solo cuando sube la `version` de apps/campo/pubspec.yaml en main, o a
+# mano desde la pestaña Actions. Play rechaza un número de versión repetido:
+# por eso no corre en cada push.
+#
+# Secretos del repo (nunca en el código):
+#   ANDROID_KEYSTORE_B64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS,
+#   ANDROID_KEY_PASSWORD   la misma clave del CI; para Play es la "clave de subida"
+#   PLAY_SERVICE_ACCOUNT_JSON  JSON de la cuenta de servicio con acceso a la app
+# Sin PLAY_SERVICE_ACCOUNT_JSON el job avisa y termina sin subir nada.
+
+on:
+  push:
+    branches: [main]
+    paths: ['apps/campo/pubspec.yaml']
+  workflow_dispatch:
+    inputs:
+      pista:
+        description: 'Pista de Play'
+        type: choice
+        options: [internal, alpha]
+        default: internal
+      estado:
+        description: 'completed = sale a los testers; draft = queda en borrador en Play Console'
+        type: choice
+        options: [completed, draft]
+        default: completed
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publicar-play
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/campo
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: ¿Hay algo que subir?
+        id: revisar
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          ANTES: ${{ github.event.before }}
+        run: |
+          if [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
+            echo "::warning::Falta el secreto PLAY_SERVICE_ACCOUNT_JSON: no se sube nada a Play"
+            echo "subir=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          version=$(grep -E '^version:' pubspec.yaml | awk '{print $2}')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" = "push" ]; then
+            anterior=$(git show "$ANTES:apps/campo/pubspec.yaml" 2>/dev/null | grep -E '^version:' | awk '{print $2}' || true)
+            if [ "$anterior" = "$version" ]; then
+              echo "La versión sigue en $version: nada que subir"
+              echo "subir=false" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+          fi
+          echo "subir=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v4
+        if: steps.revisar.outputs.subir == 'true'
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        if: steps.revisar.outputs.subir == 'true'
+        with:
+          flutter-version: '3.47.7'
+          channel: 'stable'
+      - uses: actions/cache@v4
+        if: steps.revisar.outputs.subir == 'true'
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            /usr/local/lib/android/sdk/ndk
+          key: gradle-ndk-${{ runner.os }}-${{ hashFiles('apps/campo/android/gradle/wrapper/gradle-wrapper.properties', 'apps/campo/pubspec.lock') }}
+
+      # Nunca con la clave de depuración: Play no aceptaría las siguientes
+      # versiones firmadas con la clave real.
+      - name: Preparar firma
+        if: steps.revisar.outputs.subir == 'true'
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_B64" ]; then
+            echo "::error::Faltan los secretos ANDROID_* para firmar el AAB"
+            exit 1
+          fi
+          echo "$ANDROID_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/campo.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/campo.jks"
+            echo "storePassword=$ANDROID_KEYSTORE_PASSWORD"
+            echo "keyAlias=$ANDROID_KEY_ALIAS"
+            echo "keyPassword=$ANDROID_KEY_PASSWORD"
+          } > android/key.properties
+
+      - name: Construir AAB (prod)
+        if: steps.revisar.outputs.subir == 'true'
+        run: |
+          flutter pub get
+          flutter build appbundle --release --flavor prod --dart-define-from-file=dart_defines.prod.json
+
+      - uses: actions/upload-artifact@v4
+        if: steps.revisar.outputs.subir == 'true'
+        with:
+          name: campo-aab-prod-${{ steps.revisar.outputs.version }}
+          path: apps/campo/build/app/outputs/bundle/prodRelease/app-prod-release.aab
+          retention-days: 30
+
+      - name: Subir a Google Play
+        if: steps.revisar.outputs.subir == 'true'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: co.hyn.campo
+          releaseFiles: apps/campo/build/app/outputs/bundle/prodRelease/app-prod-release.aab
+          track: ${{ inputs.pista || 'internal' }}
+          status: ${{ inputs.estado || 'completed' }}
+          releaseName: ${{ steps.revisar.outputs.version }}
+          whatsNewDirectory: apps/campo/distribution/whatsnew
