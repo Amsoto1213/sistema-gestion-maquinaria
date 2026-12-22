@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
+import { traerCatalogos } from '../reportes/consulta';
 import {
   CAMPO_NUEVO,
   consultaCampos,
@@ -20,10 +21,14 @@ const botonSecundario =
   'shrink-0 rounded-md border border-slate-300 px-3 py-1 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-40';
 const boton = 'w-28 shrink-0 rounded-md bg-indigo-600 px-3 py-1 text-sm text-white disabled:opacity-40';
 
+const consultaCatalogos = { queryKey: ['catalogos'], queryFn: traerCatalogos, staleTime: 5 * 60_000 };
+
 /** El mismo formulario para crear y para editar un ítem. */
 function FormItem({ formulario, campo, cerrar }: { formulario: Formulario; campo: Campo | null; cerrar: () => void }) {
   const cliente = useQueryClient();
   const tipos = useQuery({ queryKey: ['tipos-equipo'], queryFn: traerTiposEquipo, staleTime: 5 * 60_000 });
+  const catalogos = useQuery(consultaCatalogos);
+  const maquinas = catalogos.data?.equipos ?? [];
   const [d, setD] = useState<DatosCampo>(() => (campo ? datosDeCampo(campo) : CAMPO_NUEVO));
   const [error, setError] = useState<string | null>(null);
   const m = useMutation({
@@ -70,7 +75,7 @@ function FormItem({ formulario, campo, cerrar }: { formulario: Formulario; campo
           </label>
         )}
         <fieldset className="text-sm sm:col-span-2">
-          <legend>Para qué máquinas (sin marcar ninguna, sale en todas)</legend>
+          <legend>Para qué tipos de máquina (sin tipos ni máquinas, sale en todas)</legend>
           {tipos.isError && <p className="text-red-600">{tipos.error.message}</p>}
           <div className="mt-1 grid grid-cols-2 gap-x-3 gap-y-1 md:grid-cols-4">
             {(tipos.data ?? []).map((t) => (
@@ -91,6 +96,42 @@ function FormItem({ formulario, campo, cerrar }: { formulario: Formulario; campo
             ))}
           </div>
         </fieldset>
+        <div className="text-sm sm:col-span-2">
+          <label>
+            Para máquinas específicas
+            <select
+              className={`${entrada} block sm:w-80`}
+              value=""
+              onChange={(e) => e.target.value && poner({ equipos: [...d.equipos, e.target.value] })}
+            >
+              <option value="">Agregar una máquina…</option>
+              {maquinas.filter((x) => !d.equipos.includes(x.id)).map((x) => (
+                <option key={x.id} value={x.id}>{x.etiqueta}</option>
+              ))}
+            </select>
+          </label>
+          {catalogos.isError && <p className="text-red-600">No se pudieron cargar las máquinas. Revise la conexión.</p>}
+          {d.equipos.length > 0 && (
+            <ul className="mt-2 flex flex-wrap gap-2">
+              {d.equipos.map((id) => {
+                const nombre = maquinas.find((x) => x.id === id)?.etiqueta ?? 'Máquina';
+                return (
+                  <li key={id} className="flex items-center gap-2 rounded-md border border-slate-300 bg-white px-2 py-1">
+                    {nombre}
+                    <button
+                      type="button"
+                      aria-label={`Quitar ${nombre}`}
+                      className="text-xs text-red-600 hover:underline"
+                      onClick={() => poner({ equipos: d.equipos.filter((x) => x !== id) })}
+                    >
+                      Quitar
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
       </div>
       <div className="mt-3 flex justify-end gap-2">
         <button type="button" className={botonSecundario} onClick={cerrar}>
@@ -146,6 +187,8 @@ export function FormulariosPage() {
   const suyos = (campos.data ?? []).filter((c) => c.formulario === formulario);
   const vigentes = suyos.filter((c) => c.activo);
   const quitados = suyos.filter((c) => !c.activo);
+  const catalogos = useQuery(consultaCatalogos);
+  const codigoMaquina = (id: string) => catalogos.data?.equipos.find((e) => e.id === id)?.etiqueta.split(' · ')[0] ?? 'Máquina';
   const nombreTipo = (codigo: string) => tipos.data?.find((t) => t.codigo === codigo)?.nombre ?? codigo;
 
   const fila = (c: Campo, i: number) => {
@@ -165,7 +208,7 @@ export function FormulariosPage() {
           <td className="py-2 pr-3">{TIPOS_ITEM[c.tipo] ?? c.tipo}</td>
           <td className="py-2 pr-3">{c.obligatorio ? 'Sí' : 'No'}</td>
           <td className="py-2 pr-3">{c.llena === 'panel' ? 'Panel' : 'Celular'}</td>
-          <td className="py-2 pr-3">{c.tipos_equipo.length === 0 ? 'Todas' : c.tipos_equipo.map(nombreTipo).join(', ')}</td>
+          <td className="py-2 pr-3">{[...c.tipos_equipo.map(nombreTipo), ...c.equipos.map(codigoMaquina)].join(', ') || 'Todas'}</td>
           <td className="py-2">
             <div className="flex justify-end gap-1">
               {c.activo && (

@@ -135,7 +135,8 @@ class DatosCombustible {
   final Map<String, dynamic>? datos;
 
   /// Ítems configurables que se piden al tanquear [e] (HU-33).
-  List<CampoFormulario> camposDe(EquipoTanqueo e) => CampoFormulario.de(datos, CampoFormulario.tanqueo, e.tipo);
+  List<CampoFormulario> camposDe(EquipoTanqueo e) =>
+      CampoFormulario.de(datos, CampoFormulario.tanqueo, e.tipo, equipoId: e.id);
 
   /// Solo el encargado lleva combustible a bodega: la obra es la suya.
   EquipoTanqueo? get bodega => obraId == null ? null : EquipoTanqueo.bodega(obraId: obraId);

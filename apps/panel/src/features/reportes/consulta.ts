@@ -13,7 +13,7 @@ const COLUMNAS = `
   novedades, novedad_otro, observaciones, estado, motivo_revision,
   firmado_en, capturado_en, recibido_en, actividad_otra, recibo, datos_extra,
   actividad:actividades(nombre),
-  equipo:equipos(codigo, tipo, marca, linea, unidad, tarifa:tarifas_equipo(tarifa_hora)),
+  equipo:equipos(id, codigo, tipo, marca, linea, unidad, tarifa:tarifas_equipo(tarifa_hora)),
   obra:obras(nombre, responsable, contratista),
   operador:perfiles!reportes_diarios_operador_id_fkey(nombre, usuario)
 `;

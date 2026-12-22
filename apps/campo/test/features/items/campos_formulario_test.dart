@@ -4,11 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Map<String, dynamic> item(String id, String tipo,
-        {String formulario = 'tanqueo', List<String> tipos = const [], bool obligatorio = false}) =>
+        {String formulario = 'tanqueo', List<String> tipos = const [], List<String>? equipos, bool obligatorio = false}) =>
     {
       'id': id, 'formulario': formulario, 'etiqueta': 'Ítem $id', 'tipo': tipo,
       'opciones': tipo == 'lista' ? ['Mahates', 'Turbaco'] : <String>[],
-      'obligatorio': obligatorio, 'tipos_equipo': tipos,
+      'obligatorio': obligatorio, 'tipos_equipo': tipos, 'equipos': ?equipos,
     };
 
 void main() {
@@ -22,12 +22,28 @@ void main() {
         'basura',
       ],
     };
-    List<String> ids(String f, String? t) => [for (final c in CampoFormulario.de(datos, f, t)) c.id];
+    List<String> ids(String f, String? t) => [for (final c in CampoFormulario.de(datos, f, t, equipoId: 'e1')) c.id];
     expect(ids('tanqueo', 'VOLQUETA'), ['b', 'a']);
     expect(ids('tanqueo', 'EXCAVADORA'), ['b']);
     expect(ids('viaje', null), ['c']);
-    expect(CampoFormulario.de(const {}, 'viaje', null), isEmpty, reason: 'servidor sin la migración');
-    expect(CampoFormulario.de(null, 'viaje', null), isEmpty);
+    expect(CampoFormulario.de(const {}, 'viaje', null, equipoId: null), isEmpty, reason: 'servidor sin la migración');
+    expect(CampoFormulario.de(null, 'viaje', null, equipoId: null), isEmpty);
+  });
+
+  test('un ítem puede ser de una máquina concreta', () {
+    final datos = {
+      'campos_formulario': [
+        item('todas', 'texto'), // sin la clave equipos: caché de antes
+        item('exc02', 'texto', equipos: ['exc-02']),
+        item('mixto', 'texto', equipos: ['exc-02'], tipos: ['VOLQUETA']),
+      ],
+    };
+    List<String> ids(String? tipo, String? id) =>
+        [for (final c in CampoFormulario.de(datos, 'tanqueo', tipo, equipoId: id)) c.id];
+    expect(ids('EXCAVADORA', 'exc-02'), ['todas', 'exc02', 'mixto']);
+    expect(ids('EXCAVADORA', 'exc-01'), ['todas']);
+    expect(ids('VOLQUETA', 'vol-01'), ['todas', 'mixto']);
+    expect(ids(null, null), ['todas'], reason: 'bodega no es una máquina');
   });
 
   group('RespuestasExtra', () {
@@ -68,7 +84,7 @@ void main() {
   testWidgets('responde lista y sí o no, y se puede quitar la respuesta', (tester) async {
     final campos = CampoFormulario.de({
       'campos_formulario': [item('l', 'lista', obligatorio: true), item('s', 'si_no'), item('n', 'numero')],
-    }, 'tanqueo', null);
+    }, 'tanqueo', null, equipoId: null);
     final r = RespuestasExtra();
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(

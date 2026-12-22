@@ -98,7 +98,12 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
     if (!mounted) return;
     setState(() {
       _asignacion = asignacion;
-      _campos = CampoFormulario.de(datos, CampoFormulario.controlDiario, asignacion?.equipoTipo);
+      _campos = CampoFormulario.de(
+        datos,
+        CampoFormulario.controlDiario,
+        asignacion?.equipoTipo,
+        equipoId: asignacion?.equipoId,
+      );
       _reporte = reporte;
       _anteriores = anteriores;
       _llevaPreop = PlantillaPreop.desde(datos) != null;

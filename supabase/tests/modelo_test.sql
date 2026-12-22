@@ -1261,6 +1261,36 @@ select public._afirmar((select jsonb_agg(x ->> 'etiqueta') = '["Metros"]' from j
                          where x ->> 'formulario' = 'control_diario'),
   'el operador baja los ítems del control diario');
 reset role;
+-- Ítems para una máquina concreta: la del operador, otra, y otra más todo su tipo.
+create temp table _maq as select e.id, e.tipo, (select o.id from public.equipos o where o.tipo <> e.tipo order by o.codigo limit 1) otra
+  from public.asignaciones a join public.equipos e on e.id = a.equipo_id
+ where a.perfil_id = '00000000-0000-0000-0000-000000000001' and a.vigencia @> now();
+grant select on _maq to authenticated;
+select public._como('admin');
+set local role authenticated;
+create temp table _im as select
+  public.guardar_campo_formulario(jsonb_build_object('formulario', 'control_diario', 'tipo', 'texto', 'etiqueta', 'Solo la suya', 'equipos', jsonb_build_array(id))) suya,
+  public.guardar_campo_formulario(jsonb_build_object('formulario', 'control_diario', 'tipo', 'texto', 'etiqueta', 'Solo la otra', 'equipos', jsonb_build_array(otra))) otra,
+  public.guardar_campo_formulario(jsonb_build_object('formulario', 'control_diario', 'tipo', 'texto', 'etiqueta', 'Otra y su tipo', 'equipos', jsonb_build_array(otra), 'tipos_equipo', jsonb_build_array(tipo))) mixta
+  from _maq;
+do $$ begin
+  perform public.guardar_campo_formulario(jsonb_build_object('formulario', 'viaje', 'tipo', 'texto', 'etiqueta', 'X', 'equipos', jsonb_build_array(gen_random_uuid())));
+  raise exception 'FALLÓ: ítem para una máquina que no existe';
+exception when others then
+  perform public._afirmar(sqlerrm = 'Hay una máquina que no existe', 'un ítem solo se limita a máquinas que existen');
+end $$;
+select public.guardar_campo_formulario(jsonb_build_object('id', suya, 'etiqueta', 'Solo la suya', 'tipo', 'texto')) from _im;
+select public._afirmar((select equipos = array[(select id from _maq)] from public.campos_formulario where id = (select suya from _im)),
+  'editar sin mandar las máquinas no las borra');
+reset role;
+select public._como('op1');
+set local role authenticated;
+select public._afirmar((select array_agg(x ->> 'etiqueta' order by x ->> 'etiqueta') = array['Metros', 'Otra y su tipo', 'Solo la suya']
+                          from jsonb_array_elements(public.datos_campo() -> 'campos_formulario') x
+                         where x ->> 'formulario' = 'control_diario'),
+  'el operador baja los de su máquina y los de su tipo, no los de otra máquina');
+reset role;
+delete from public.campos_formulario where etiqueta in ('Solo la suya', 'Solo la otra', 'Otra y su tipo');
 
 select public._como('admin');
 set local role authenticated;

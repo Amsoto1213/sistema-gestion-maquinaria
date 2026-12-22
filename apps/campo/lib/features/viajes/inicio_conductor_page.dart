@@ -107,7 +107,7 @@ class _InicioConductorPageState extends ConsumerState<InicioConductorPage> {
         asignacion: a,
         materiales: _materiales,
         canteras: canterasDe(_datos),
-        campos: CampoFormulario.de(_datos, CampoFormulario.viaje, a.equipoTipo),
+        campos: CampoFormulario.de(_datos, CampoFormulario.viaje, a.equipoTipo, equipoId: a.equipoId),
         borrador: _borrador,
       ),
     ));

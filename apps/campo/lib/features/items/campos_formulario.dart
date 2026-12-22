@@ -28,12 +28,23 @@ class CampoFormulario {
     'texto': TipoCampo.texto,
   };
 
-  /// Los ítems de [formulario] que aplican a [tipoEquipo], en su orden. Sin la
-  /// clave (servidor o caché viejo) o con un tipo desconocido, no se piden.
-  static List<CampoFormulario> de(Map<String, dynamic>? datos, String formulario, String? tipoEquipo) {
+  /// Los ítems de [formulario] que aplican a la máquina, en su orden: los de
+  /// todas, los de su tipo y los de ella sola ([equipoId]). Sin la clave
+  /// (servidor o caché viejo) o con un tipo desconocido, no se piden.
+  static List<CampoFormulario> de(
+    Map<String, dynamic>? datos,
+    String formulario,
+    String? tipoEquipo, {
+    required String? equipoId,
+  }) {
     final lista = datos?['campos_formulario'];
     if (lista is! List) return const [];
     List<String> textos(Object? v) => [if (v is List) for (final x in v) if (x is String) x];
+    bool aplica(Map<String, dynamic> c) {
+      final tipos = textos(c['tipos_equipo']), equipos = textos(c['equipos']);
+      return (tipos.isEmpty && equipos.isEmpty) || tipos.contains(tipoEquipo) || equipos.contains(equipoId);
+    }
+
     return [
       for (final c in lista)
         if (c is Map<String, dynamic> &&
@@ -41,7 +52,7 @@ class CampoFormulario {
             c['id'] is String &&
             c['etiqueta'] is String &&
             _tipos[c['tipo']] != null &&
-            (textos(c['tipos_equipo']).isEmpty || textos(c['tipos_equipo']).contains(tipoEquipo)))
+            aplica(c))
           CampoFormulario(
             id: c['id'] as String,
             etiqueta: c['etiqueta'] as String,
