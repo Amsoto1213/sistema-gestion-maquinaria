@@ -54,6 +54,14 @@ void main() {
     ));
   }
 
+  /// La firma queda abajo en la lista: se baja hasta verla, como en el celular.
+  Future<void> firmar(WidgetTester tester) async {
+    await tester.scrollUntilVisible(find.byKey(const Key('firmar')), 200, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.byKey(const Key('firmar')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('firmar')));
+  }
+
   String error(WidgetTester tester) => tester.widget<Text>(find.byKey(const Key('error'))).data ?? '';
 
   testWidgets('equipo mayor: exige horómetro y galones; prellena el operador', (tester) async {
@@ -74,7 +82,7 @@ void main() {
     await tester.tap(find.byKey(const Key('guardar')));
     await tester.pump();
     expect(error(tester), 'Falta la firma de quien recibe.');
-    await tester.tap(find.byKey(const Key('firmar')));
+    await firmar(tester);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('guardar')));
     await tester.pumpAndSettle();
@@ -83,6 +91,28 @@ void main() {
     expect(p['galones'], 35.5);
     expect(p['entregado_a_id'], 'op-1');
     expect(p['precio_galon'], 10880);
+    expect(p.containsKey('pagado_hyn'), isFalse, reason: 'sin marcar no se manda');
+  });
+
+  testWidgets('quién pagó: se marca, se quita y viaja en el tanqueo', (tester) async {
+    await abrir(tester, rana);
+    await tester.enterText(find.byKey(const Key('galones')), '2');
+    await tester.enterText(find.byKey(const Key('precio')), '15000');
+    await tester.enterText(find.byKey(const Key('recibe')), 'Pedro');
+    await tester.ensureVisible(find.byKey(const Key('quien-pago')));
+    await tester.tap(find.text('H&N'));
+    await tester.pump();
+    await tester.tap(find.text('H&N'));
+    await tester.pump();
+    expect(tester.widget<SegmentedButton<bool>>(find.byKey(const Key('quien-pago'))).selected, isEmpty);
+    await tester.tap(find.text('Lo cobran después'));
+    await tester.pump();
+    await firmar(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('guardar')));
+    await tester.pumpAndSettle();
+    final p = jsonDecode((await cola.pendientes()).single.payload) as Map<String, dynamic>;
+    expect(p['pagado_hyn'], false);
   });
 
   testWidgets('horómetro dañado: guarda sin lectura (el servidor lo deja a revisar)', (tester) async {
@@ -92,7 +122,7 @@ void main() {
     expect(find.byKey(const Key('lectura')), findsNothing);
     await tester.enterText(find.byKey(const Key('galones')), '20');
     await tester.enterText(find.byKey(const Key('precio')), '10880');
-    await tester.tap(find.byKey(const Key('firmar')));
+    await firmar(tester);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('guardar')));
     await tester.pumpAndSettle();
@@ -125,7 +155,7 @@ void main() {
     await tester.pump();
     expect(find.text('Valor: \$599.999 (galones × precio)'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('recibo')), '140');
-    await tester.tap(find.byKey(const Key('firmar')));
+    await firmar(tester);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('guardar')));
     await tester.pumpAndSettle();

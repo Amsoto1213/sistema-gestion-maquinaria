@@ -140,6 +140,17 @@ export function CorreccionReporte({
                 <option value="si">Sí</option>
                 <option value="no">No</option>
               </select>
+            ) : c.tipo === "pago" ? (
+              <select
+                className={entrada}
+                disabled={anulado}
+                value={valores[c.campo]}
+                onChange={(e) => poner(c.campo, e.target.value)}
+              >
+                <option value="">Sin marcar</option>
+                <option value="si">H&N</option>
+                <option value="no">Por cobrar</option>
+              </select>
             ) : (
               <input
                 className={entrada}

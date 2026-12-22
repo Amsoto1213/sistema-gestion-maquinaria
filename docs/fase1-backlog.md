@@ -63,7 +63,7 @@ Diez épicas entran al MVP y release 1.0; tres quedan para después, con el mode
 
 ## 4. Product Backlog
 
-El backlog tiene 35 ítems y 148 puntos: 137 entran en los 6 sprints del plan y 11 quedan para después. Prioridad MoSCoW (M = Must, S = Should, C = Could). Puntos en escala Fibonacci, a recalibrar con la velocidad real del Sprint 1.
+El backlog tiene 35 ítems y 148 puntos: 137 entran en los 6 sprints del plan y 11 quedan para después. El 22-dic-2026 se sumó el Sprint 7 (HU-32 a HU-36, 29 puntos; ver `sprints/S7.md`). Prioridad MoSCoW (M = Must, S = Should, C = Could). Puntos en escala Fibonacci, a recalibrar con la velocidad real del Sprint 1.
 
 ### E1. Acceso y roles
 
@@ -105,6 +105,7 @@ El backlog tiene 35 ítems y 148 puntos: 137 entran en los 6 sprints del plan y 
 | HU-13 | Como encargado de combustible quiero registrar cada tanqueo en segundos para no llenar talonarios | Obra automática (un encargado por obra), fecha y hora automáticas. Dos pestañas: Equipos y Equipos menores, con buscador por código o placa. Horómetro o km actual obligatorio en mayores, opcional en menores. ACPM o gasolina, galones exactos (obligatorio, con un decimal), valor. Despachado por = él. Entregado a = operador asignado (prellenado, editable). Firma de quien recibe. Hasta 4 fotos | M | 8 | S4 |
 | HU-14 | Como encargado quiero ver las solicitudes de combustible pendientes para atenderlas en orden | Lista por antigüedad. Al registrar el tanqueo del equipo la solicitud se cierra | C | 3 | S4 |
 | HU-31 | Como administradora quiero autorizar a un operador (o a un encargado) para tanquear las máquinas que yo elija, para cubrir obras sin encargado | Permiso por persona y máquina (una o varias; por obra hasta el 21-dic-2026, cuando Amilcar pidió que fuera por máquina y que los permisos por obra se cerraran), con desde y hasta, que solo da la administradora desde la ficha de la persona (HU-02). El operador autorizado ve sus dos pantallas en dos pestañas abajo: la de su máquina (Control diario o Viajes) y "Tanquear", la del encargado con sus máquinas autorizadas y sus pedidos (pestaña desde el 18-dic, a pedido de Amilcar; antes era un botón arriba). La obra sigue saliendo de la máquina. Un tanqueo de una máquina no autorizada no se rechaza: llega a revisar con motivo. Tanquear su propia máquina (despachado por = entregado a) también llega a revisar. Sirve también para un encargado que atiende máquinas de otras obras: todo lo de su obra más las máquinas de sus permisos; lo demás, a revisar. Migraciones `permisos_tanqueo` y `permiso_tanqueo_por_maquina`, prueba SQL y `modelo-datos.md` | S | 5 | S4 |
+| HU-32 | Como administradora quiero saber quién pagó cada tanqueo para descontar lo que ya pagó H&N | El celular pregunta quién pagó (H&N o Lo cobran después), sin obligar. Se cambia en uno, con motivo, o en varios a la vez. Lista y Excel con galones y valor por quién pagó | M | 3 | S7 |
 
 ### E6. Materiales (volquetas)
 
@@ -290,6 +291,7 @@ Seis sprints de 2 semanas llevan a la release 1.0 el 22 de enero de 2027, con un
 | S4 | Combustible y volquetas | HU-13, HU-15, HU-16, HU-14, HU-02, HU-03, HU-31 | 31 | Tanqueo de equipo menor con firma; viaje con solicitud de combustible atendida |
 | S5 | Tablero y rendimiento | HU-22, HU-24, HU-29, HU-04, HU-05 | 26 | Tablero del día y tabla gal/h con datos del piloto; la administradora oculta un resumen y cambia el corte semanal |
 | S6 | Cierre y salida a toda la flota | HU-23, HU-12, HU-06, HU-28, HU-30 | 17 | Admin crea un usuario, restablece una clave y reasigna un equipo; corrección auditada; novedad cerrada con orden de trabajo; capacitación del resto de la flota |
+| S7 | Ítems configurables y cuentas de cobro | HU-32, HU-33, HU-34, HU-35, HU-36 | 29 | La administradora agrega un ítem y sale en el celular; reporte general de una obra y su cuenta de cobro |
 
 El 16-dic-2026 Amilcar adelantó al S4 la gestión de usuarios y claves (HU-02, HU-03), porque el piloto necesita crear a los encargados de combustible y entregar claves, y el permiso de tanqueo nuevo (HU-31), que va en la misma ficha de la persona. S4 queda en 31 puntos, S5 en 26 y S6 en 17. Antes, S5 y S6 quedaban en 26 y 24 puntos, por encima de los 21 del resto. Si la velocidad real de S1 no alcanza, HU-30 es el primer recorte y pasa a una R1.1 después del 22 de enero.
 

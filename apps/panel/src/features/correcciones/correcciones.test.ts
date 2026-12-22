@@ -25,6 +25,16 @@ describe('HU-23: corregir un reporte', () => {
     expect(armarCambios('tanqueos', t, { ...v, galones: 'doce' })).toEqual({ ok: false, error: 'Revise galones.' });
     expect(armarCambios('tanqueos', t, { ...v, precio_galon: '-1' })).toEqual({ ok: false, error: 'Revise precio del galón.' });
   });
+  it('quién pagó: sin marcar no es "por cobrar"', () => {
+    const t = { id: 't1', estado: 'enviado', lectura: null, galones: 12, precio_galon: null, valor_cop: null, recibo: null, pagado_hyn: null };
+    const v = valoresDe('tanqueos', t);
+    expect(v.pagado_hyn).toBe('');
+    expect(armarCambios('tanqueos', t, v)).toEqual({ ok: true, cambios: {} });
+    expect(armarCambios('tanqueos', t, { ...v, pagado_hyn: 'no' })).toEqual({ ok: true, cambios: { pagado_hyn: false } });
+    expect(armarCambios('tanqueos', { ...t, pagado_hyn: true }, v)).toEqual({ ok: true, cambios: { pagado_hyn: null } });
+    expect(textoValor('pagado_hyn', null)).toBe('Sin marcar');
+    expect(textoValor('pagado_hyn', false)).toBe('Por cobrar');
+  });
   it('el motivo es obligatorio', () => {
     expect(validarMotivo('  ')).not.toBeNull();
     expect(validarMotivo('Confirmado por teléfono')).toBeNull();

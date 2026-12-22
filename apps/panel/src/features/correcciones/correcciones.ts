@@ -2,7 +2,7 @@ import { supabase } from "../../lib/supabase";
 
 /** HU-23: lo que la administradora puede corregir de cada reporte, con motivo. */
 export type TablaReporte = "reportes_diarios" | "tanqueos" | "viajes_material";
-export type TipoCampo = "numero" | "texto" | "si_no";
+export type TipoCampo = "numero" | "texto" | "si_no" | "pago";
 export type Campo = { campo: string; etiqueta: string; tipo: TipoCampo };
 
 export const CAMPOS: Record<TablaReporte, Campo[]> = {
@@ -17,6 +17,7 @@ export const CAMPOS: Record<TablaReporte, Campo[]> = {
     { campo: "precio_galon", etiqueta: "Precio del galón", tipo: "numero" },
     { campo: "valor_cop", etiqueta: "Valor", tipo: "numero" },
     { campo: "recibo", etiqueta: "Recibo", tipo: "texto" },
+    { campo: "pagado_hyn", etiqueta: "Quién pagó", tipo: "pago" },
   ],
   viajes_material: [
     { campo: "m3", etiqueta: "m³", tipo: "numero" },
@@ -53,6 +54,9 @@ export function valoresDe(tabla: TablaReporte, r: Original): Valores {
     CAMPOS[tabla].map((c) => {
       const v = r[c.campo];
       if (c.tipo === "si_no") return [c.campo, v ? "si" : "no"];
+      // Quién pagó tiene tres respuestas: vacío es "sin marcar", no "no".
+      if (c.tipo === "pago")
+        return [c.campo, v === true ? "si" : v === false ? "no" : ""];
       return [c.campo, v === null || v === undefined ? "" : String(v)];
     }),
   );
@@ -75,6 +79,7 @@ export function armarCambios(
     const texto = (valores[c.campo] ?? "").trim();
     let nuevo: unknown;
     if (c.tipo === "si_no") nuevo = texto === "si";
+    else if (c.tipo === "pago") nuevo = texto === "" ? null : texto === "si";
     else if (c.tipo === "texto") nuevo = texto === "" ? null : texto;
     else if (texto === "") nuevo = null;
     else {
@@ -146,6 +151,8 @@ export async function traerCambios(
 
 /** Un valor del historial en palabras. */
 export function textoValor(campo: string, v: unknown): string {
+  if (campo === "pagado_hyn")
+    return v === true ? "H&N" : v === false ? "Por cobrar" : "Sin marcar";
   if (v === null || v === undefined || v === "") return "vacío";
   if (campo === "estado") return ESTADOS[String(v)] ?? String(v);
   if (typeof v === "boolean") return v ? "Sí" : "No";

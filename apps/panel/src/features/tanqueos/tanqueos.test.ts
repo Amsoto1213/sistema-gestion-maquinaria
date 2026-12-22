@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { haceCuanto, textoReceptor } from './consulta';
+import { haceCuanto, textoReceptor, totalesPago } from './consulta';
 import { filasTanqueosParaExcel } from './excel';
 
 describe('tanqueos', () => {
@@ -20,7 +20,7 @@ describe('tanqueos', () => {
     const [fila] = filasTanqueosParaExcel([
       {
         id: '1', client_id: 'c', fecha: '2026-12-16', lectura: 1008.5, combustible: 'gasolina', galones: 55.147,
-        precio_galon: 10880, valor_cop: 600000, recibo: '140', entregado_a_nombre: null, estado: 'enviado', motivo_revision: null,
+        precio_galon: 10880, valor_cop: 600000, recibo: '140', pagado_hyn: true, entregado_a_nombre: null, estado: 'enviado', motivo_revision: null,
         capturado_en: '2026-12-16T15:00:00Z', recibido_en: '2026-12-16T15:00:01Z',
         equipo: { codigo: 'EXC-1', tipo: 'EXCAVADORA', placa: null, unidad: 'h' },
         obra: { nombre: 'Obra Prueba' }, despachador: { nombre: 'Encargado' }, receptor: { nombre: 'Fredy' },
@@ -30,5 +30,22 @@ describe('tanqueos', () => {
       '16/12/2026', '140', 'Obra Prueba', 'EXC-1', 'EXCAVADORA', '', 1008.5, 'h', 'Gasolina', 55.147, 10880, 600000,
       'Encargado', 'Fredy',
     ]);
+    expect(fila.at(-1)).toBe('H&N');
+  });
+
+  it('totales por quién pagó: sin anulados y con galones × precio si no hay valor', () => {
+    const f = (pagado_hyn: boolean | null, galones: number, valor_cop: number | null, precio_galon: number | null = 10840, estado = 'enviado') =>
+      ({ pagado_hyn, galones, valor_cop, precio_galon, estado }) as Parameters<typeof totalesPago>[0][number];
+    const t = totalesPago([
+      f(true, 25, 271000),
+      f(true, 20, null),
+      f(false, 10, 108400),
+      f(null, 5, null, null),
+      f(true, 99, 999999, 10840, 'anulado'),
+    ]);
+    expect(t.hyn).toEqual({ tanqueos: 2, galones: 45, valor: 487800, sinValor: 0 });
+    expect(t.porCobrar).toEqual({ tanqueos: 1, galones: 10, valor: 108400, sinValor: 0 });
+    expect(t.sinMarcar).toEqual({ tanqueos: 1, galones: 5, valor: 0, sinValor: 1 });
+    expect(t.total).toEqual({ tanqueos: 4, galones: 60, valor: 596200, sinValor: 1 });
   });
 });

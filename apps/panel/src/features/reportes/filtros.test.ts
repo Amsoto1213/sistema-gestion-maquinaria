@@ -14,6 +14,7 @@ describe('filtrosDesdeUrl', () => {
       desde: undefined,
       hasta: undefined,
       vobo: undefined,
+      pago: undefined,
     });
   });
 
@@ -86,6 +87,12 @@ describe('filtrado automático', () => {
     expect(urlDelFormulario({ tipo: 'control_diario', vobo: 'pendiente' }).toString()).toBe('');
     expect(cambiaronFiltros({ tipo: 'control_diario', vobo: 'pendiente' }, vacio)).toBe(false);
     expect(urlDelFormulario({ tipo: 'preoperacional', vobo: 'pendiente' }).toString()).toBe('tipo=preoperacional&vobo=pendiente');
+  });
+
+  it('quién pagó solo cuenta en los tanqueos', () => {
+    expect(urlDelFormulario({ tipo: 'tanqueos', pago: 'sin_marcar' }).toString()).toBe('tipo=tanqueos&pago=sin_marcar');
+    expect(urlDelFormulario({ tipo: 'viajes', pago: 'hyn' }).toString()).toBe('tipo=viajes');
+    expect(filtrosDesdeUrl(new URLSearchParams('tipo=tanqueos&pago=otro')).pago).toBeUndefined();
   });
 
   it('fechas al revés se intercambian igual que en la URL', () => {
