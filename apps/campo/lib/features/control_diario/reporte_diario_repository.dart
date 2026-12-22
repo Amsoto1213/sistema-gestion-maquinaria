@@ -115,6 +115,7 @@ class ReporteDiarioRepository {
     required String observaciones,
     int? actividadId,
     String actividadOtra = '',
+    String recibo = '',
     Map<String, Object> datosExtra = const {},
   }) async {
     final instante = _ahora();
@@ -135,6 +136,7 @@ class ReporteDiarioRepository {
       'observaciones': obs.isEmpty ? null : obs,
       'actividad_id': actividadId,
       'actividad_otra': actividadOtra.trim().isEmpty ? null : actividadOtra.trim(),
+      if (recibo.trim().isNotEmpty) 'recibo': recibo.trim(),
       if (datosExtra.isNotEmpty) 'datos_extra': datosExtra,
     };
     await cola.encolar(

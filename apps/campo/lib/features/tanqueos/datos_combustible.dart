@@ -16,6 +16,21 @@ class EquipoTanqueo {
     required this.obraId,
   });
 
+  /// Combustible que el encargado lleva a la bodega de su obra (HU-34): no es
+  /// una máquina, así que no lleva horómetro ni operador.
+  const EquipoTanqueo.bodega({required this.obraId})
+      : id = '',
+        codigo = 'Bodega',
+        tipo = '',
+        esMenor = true,
+        placa = null,
+        unidad = 'ninguna',
+        ultimaLectura = null,
+        operadorId = null,
+        operadorNombre = null;
+
+  bool get esBodega => id.isEmpty;
+
   final String id;
   final String codigo;
   final String tipo;
@@ -121,6 +136,9 @@ class DatosCombustible {
 
   /// Ítems configurables que se piden al tanquear [e] (HU-33).
   List<CampoFormulario> camposDe(EquipoTanqueo e) => CampoFormulario.de(datos, CampoFormulario.tanqueo, e.tipo);
+
+  /// Solo el encargado lleva combustible a bodega: la obra es la suya.
+  EquipoTanqueo? get bodega => obraId == null ? null : EquipoTanqueo.bodega(obraId: obraId);
 
   /// Primero los de su obra y sus máquinas autorizadas; los demás salen al buscar.
   List<EquipoTanqueo> deMiObra() {

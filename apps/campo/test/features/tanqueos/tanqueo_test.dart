@@ -32,6 +32,12 @@ Map<String, dynamic> datos() => {
 
 void main() {
   group('DatosCombustible', () {
+    test('solo el encargado puede tanquear a bodega', () {
+      expect(DatosCombustible.desde(datos())!.bodega?.obraId, 'o1');
+      final operador = datos()..['perfil'] = {'id': 'op-1', 'rol': 'operador'};
+      expect(DatosCombustible.desde(operador)!.bodega, isNull);
+    });
+
     test('lee obra, equipos y pedidos por antigüedad', () {
       final d = DatosCombustible.desde(datos())!;
       expect(d.perfilId, 'comb-1');

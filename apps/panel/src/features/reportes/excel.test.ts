@@ -22,6 +22,7 @@ const base: ReporteDiarioFila = {
   capturado_en: '2026-11-03T15:00:00Z',
   recibido_en: '2026-11-03T15:05:00Z',
   actividad_otra: null,
+  recibo: '3094',
   datos_extra: {},
   actividad: { nombre: 'Excavación' },
   equipo: { codigo: 'EXC-1', tipo: 'Excavadora', marca: 'HITACHI', linea: 'ZX210', unidad: 'h', tarifa: { tarifa_hora: 140000 } },
@@ -51,6 +52,7 @@ describe('filasParaExcel', () => {
     expect(celda('Contratista')).toBe('UT SLG 23');
     expect(celda('Tarifa hora')).toBe(140000);
     expect(celda('Valor horas')).toBe(1190000);
+    expect(celda('Recibo')).toBe('3094');
     expect(celda('Estado')).toBe('A revisar');
     expect(celda('Firmado')).toBe('Pendiente');
     // 15:05 UTC = 10:05 en Colombia

@@ -4,7 +4,7 @@ import { CorreccionReporte } from '../correcciones/CorreccionReporte';
 import { EvidenciasReporte } from '../evidencias/EvidenciasReporte';
 import { ESTADOS, fechaCorta, horaColombia } from '../reportes/formato';
 import type { Filtros } from '../reportes/filtros';
-import { marcarPago, textoPago, textoReceptor, totalesPago, traerTodoTanqueos, type TanqueoFila, type TotalPago } from './consulta';
+import { marcarPago, textoDestino, textoPago, textoReceptor, totalesPago, traerTodoTanqueos, type TanqueoFila, type TotalPago } from './consulta';
 
 const num = (v: number | null, dec = 1) => (v === null ? '—' : Number(v).toLocaleString('es-CO', { maximumFractionDigits: dec }));
 const COLUMNAS = ['Fecha', 'Recibo', 'Obra', 'Equipo', 'Lectura', 'Combustible', 'Galones', 'Precio galón', 'Valor', 'Quién pagó', 'Despachó', 'Recibió', 'Estado', 'Hora'];
@@ -140,7 +140,7 @@ export function TablaTanqueos({ filas, filtros, atenuada }: { filas: TanqueoFila
                 <td className="px-3 py-2">
                   <input
                     type="checkbox"
-                    aria-label={`Elegir el tanqueo de ${t.equipo?.codigo ?? 'equipo'} del ${fechaCorta(t.fecha)}`}
+                    aria-label={`Elegir el tanqueo de ${textoDestino(t)} del ${fechaCorta(t.fecha)}`}
                     checked={elegidos.has(t.id) && t.estado !== 'anulado'}
                     disabled={t.estado === 'anulado'}
                     onChange={() => alternar(t.id)}
@@ -159,9 +159,9 @@ export function TablaTanqueos({ filas, filtros, atenuada }: { filas: TanqueoFila
                 <td className="px-3 py-2 whitespace-nowrap">{fechaCorta(t.fecha)}</td>
                 <td className="px-3 py-2 whitespace-nowrap text-slate-600">{t.recibo ?? '—'}</td>
                 <td className="px-3 py-2">{t.obra?.nombre ?? '—'}</td>
-                <td className="px-3 py-2 whitespace-nowrap" title={t.equipo?.tipo}>{t.equipo?.codigo}</td>
+                <td className="px-3 py-2 whitespace-nowrap" title={t.equipo?.tipo}>{textoDestino(t)}</td>
                 <td className="px-3 py-2 text-right">
-                  {num(t.lectura)} {t.lectura !== null && t.equipo?.unidad !== 'ninguna' && t.equipo?.unidad}
+                  {num(t.lectura)} {t.lectura !== null && t.equipo && t.equipo.unidad !== 'ninguna' && t.equipo?.unidad}
                 </td>
                 <td className="px-3 py-2">{t.combustible === 'gasolina' ? 'Gasolina' : 'ACPM'}</td>
                 <td className="px-3 py-2 text-right">{num(t.galones, 3)}</td>

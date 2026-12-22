@@ -54,6 +54,17 @@ class _ElegirEquipoPageState extends State<ElegirEquipoPage> {
                 onChanged: (_) => setState(() {}),
               ),
             ),
+            if (widget.datos.bodega case final bodega?)
+              ListTile(
+                key: const Key('bodega'),
+                minVerticalPadding: 14,
+                leading: const Icon(Icons.warehouse_outlined, size: 32),
+                title: const Text('Bodega', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                subtitle: const Text('Combustible para guardar, sin máquina'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).pop(bodega),
+              ),
+            const Divider(height: 1),
             Expanded(
               child: TabBarView(children: [_Lista(equipos: _lista(false)), _Lista(equipos: _lista(true))]),
             ),

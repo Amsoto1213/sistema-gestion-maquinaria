@@ -76,7 +76,9 @@ class TanqueoDeHoy {
 
   final String clientId;
   final DateTime capturadoEn;
-  final String equipoId;
+
+  /// Null = Bodega.
+  final String? equipoId;
   final double galones;
   final bool enviado;
   final bool fallido;
@@ -121,7 +123,8 @@ class TanqueoRepository {
     final payload = <String, dynamic>{
       'client_id': clientId,
       'despachado_por': despachadoPor,
-      'equipo_id': t.equipo.id,
+      // Vacío = Bodega (HU-34).
+      'equipo_id': t.equipo.esBodega ? null : t.equipo.id,
       'obra_id': t.equipo.obraId,
       'fecha': fechaColombia(instante),
       'capturado_en': instante.toUtc().toIso8601String(),
@@ -181,7 +184,7 @@ class TanqueoRepository {
           return TanqueoDeHoy(
             clientId: f.clientId,
             capturadoEn: f.capturadoEn,
-            equipoId: p['equipo_id'] as String,
+            equipoId: p['equipo_id'] as String?,
             galones: (p['galones'] as num).toDouble(),
             enviado: f.estado == 'enviado',
             fallido: f.estado == 'fallido',
