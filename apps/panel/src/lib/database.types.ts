@@ -157,6 +157,38 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"cuentas_cobro": {
+                  Row: {
+                    "anulada_en": string | null,"cobrar_a": string,"combustible": NonNullable<Json>,"creada_en": string,"creada_por": string,"desde": string,"equipo_id": string | null,"hasta": string,"id": string,"motivo_anulacion": string | null,"nit": string | null,"notas": string | null,"numero": number,"obra_id": string | null,"renglones": NonNullable<Json>,"total": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "anulada_en"?: string | null,"cobrar_a": string,"combustible": NonNullable<Json>,"creada_en"?: string,"creada_por": string,"desde": string,"equipo_id"?: string | null,"hasta": string,"id": string,"motivo_anulacion"?: string | null,"nit"?: string | null,"notas"?: string | null,"numero": number,"obra_id"?: string | null,"renglones": NonNullable<Json>,"total": number
+                  }
+                  Update: {
+                    "anulada_en"?: string | null,"cobrar_a"?: string,"combustible"?: NonNullable<Json>,"creada_en"?: string,"creada_por"?: string,"desde"?: string,"equipo_id"?: string | null,"hasta"?: string,"id"?: string,"motivo_anulacion"?: string | null,"nit"?: string | null,"notas"?: string | null,"numero"?: number,"obra_id"?: string | null,"renglones"?: NonNullable<Json>,"total"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "cuentas_cobro_creada_por_fkey"
+      columns: ["creada_por"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "cuentas_cobro_equipo_id_fkey"
+      columns: ["equipo_id"]
+isOneToOne: false
+      referencedRelation: "equipos"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "cuentas_cobro_obra_id_fkey"
+      columns: ["obra_id"]
+isOneToOne: false
+      referencedRelation: "obras"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"envios_fallidos": {
                   Row: {
                     "capturado_en": string,"client_id": string,"datos": NonNullable<Json>,"detenido": boolean,"equipo_id": string | null,"error": string,"intentos": number,"obra_id": string | null,"perfil_id": string,"primer_aviso_en": string,"tipo": string,"ultimo_aviso_en": string
@@ -511,14 +543,14 @@ isOneToOne: false
                   ]
                 },"reportes_diarios": {
                   Row: {
-                    "actividad_id": number | null,"actividad_otra": string | null,"capturado_en": string,"client_id": string,"datos_extra": NonNullable<Json>,"equipo_id": string,"estado": Database["public"]['Enums']["estado_reporte"],"fecha": string,"firma_id": string | null,"firmado_en": string | null,"firmado_por": string | null,"hubo_standby": boolean,"id": string,"lectura_final": number,"lectura_inicial": number | null,"motivo_revision": string | null,"novedad_otro": string | null,"novedades": (Database["public"]['Enums']["novedad_diaria"])[],"obra_id": string | null,"observaciones": string | null,"operador_id": string,"preoperacional_id": string | null,"recibido_en": string,"recibo": string | null,"trabajado": number | null
+                    "actividad_id": number | null,"actividad_otra": string | null,"capturado_en": string,"client_id": string,"cuenta_id": string | null,"datos_extra": NonNullable<Json>,"equipo_id": string,"estado": Database["public"]['Enums']["estado_reporte"],"fecha": string,"firma_id": string | null,"firmado_en": string | null,"firmado_por": string | null,"hubo_standby": boolean,"id": string,"lectura_final": number,"lectura_inicial": number | null,"motivo_revision": string | null,"novedad_otro": string | null,"novedades": (Database["public"]['Enums']["novedad_diaria"])[],"obra_id": string | null,"observaciones": string | null,"operador_id": string,"preoperacional_id": string | null,"recibido_en": string,"recibo": string | null,"trabajado": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "actividad_id"?: number | null,"actividad_otra"?: string | null,"capturado_en": string,"client_id": string,"datos_extra"?: NonNullable<Json>,"equipo_id": string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha": string,"firma_id"?: string | null,"firmado_en"?: string | null,"firmado_por"?: string | null,"hubo_standby"?: boolean,"id"?: string,"lectura_final": number,"lectura_inicial"?: number | null,"motivo_revision"?: string | null,"novedad_otro"?: string | null,"novedades"?: (Database["public"]['Enums']["novedad_diaria"])[],"obra_id"?: string | null,"observaciones"?: string | null,"operador_id": string,"preoperacional_id"?: string | null,"recibido_en"?: string,"recibo"?: string | null,"trabajado"?: never
+                    "actividad_id"?: number | null,"actividad_otra"?: string | null,"capturado_en": string,"client_id": string,"cuenta_id"?: string | null,"datos_extra"?: NonNullable<Json>,"equipo_id": string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha": string,"firma_id"?: string | null,"firmado_en"?: string | null,"firmado_por"?: string | null,"hubo_standby"?: boolean,"id"?: string,"lectura_final": number,"lectura_inicial"?: number | null,"motivo_revision"?: string | null,"novedad_otro"?: string | null,"novedades"?: (Database["public"]['Enums']["novedad_diaria"])[],"obra_id"?: string | null,"observaciones"?: string | null,"operador_id": string,"preoperacional_id"?: string | null,"recibido_en"?: string,"recibo"?: string | null,"trabajado"?: never
                   }
                   Update: {
-                    "actividad_id"?: number | null,"actividad_otra"?: string | null,"capturado_en"?: string,"client_id"?: string,"datos_extra"?: NonNullable<Json>,"equipo_id"?: string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha"?: string,"firma_id"?: string | null,"firmado_en"?: string | null,"firmado_por"?: string | null,"hubo_standby"?: boolean,"id"?: string,"lectura_final"?: number,"lectura_inicial"?: number | null,"motivo_revision"?: string | null,"novedad_otro"?: string | null,"novedades"?: (Database["public"]['Enums']["novedad_diaria"])[],"obra_id"?: string | null,"observaciones"?: string | null,"operador_id"?: string,"preoperacional_id"?: string | null,"recibido_en"?: string,"recibo"?: string | null,"trabajado"?: never
+                    "actividad_id"?: number | null,"actividad_otra"?: string | null,"capturado_en"?: string,"client_id"?: string,"cuenta_id"?: string | null,"datos_extra"?: NonNullable<Json>,"equipo_id"?: string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha"?: string,"firma_id"?: string | null,"firmado_en"?: string | null,"firmado_por"?: string | null,"hubo_standby"?: boolean,"id"?: string,"lectura_final"?: number,"lectura_inicial"?: number | null,"motivo_revision"?: string | null,"novedad_otro"?: string | null,"novedades"?: (Database["public"]['Enums']["novedad_diaria"])[],"obra_id"?: string | null,"observaciones"?: string | null,"operador_id"?: string,"preoperacional_id"?: string | null,"recibido_en"?: string,"recibo"?: string | null,"trabajado"?: never
                   }
                   Relationships: [
                     {
@@ -526,6 +558,12 @@ isOneToOne: false
       columns: ["actividad_id"]
 isOneToOne: false
       referencedRelation: "actividades"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reportes_diarios_cuenta_id_fkey"
+      columns: ["cuenta_id"]
+isOneToOne: false
+      referencedRelation: "cuentas_cobro"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "reportes_diarios_equipo_id_fkey"
@@ -675,6 +713,20 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"tarifas_viaje": {
+                  Row: {
+                    "actualizado_en": string,"destino": string,"id": string,"origen": string,"valor": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"destino": string,"id"?: string,"origen": string,"valor": number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"destino"?: string,"id"?: string,"origen"?: string,"valor"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"tipos_equipo": {
                   Row: {
                     "clase": Database["public"]['Enums']["clase_equipo"],"codigo": string,"familia": Database["public"]['Enums']["familia_formato"] | null,"nombre": string,"prefijo_codigo": string | null,"unidad": Database["public"]['Enums']["unidad_lectura"]
@@ -723,14 +775,14 @@ isOneToOne: false
                   ]
                 },"viajes_material": {
                   Row: {
-                    "cantera": string | null,"capturado_en": string,"client_id": string,"conductor_id": string,"datos_extra": NonNullable<Json>,"equipo_id": string,"estado": Database["public"]['Enums']["estado_reporte"],"fecha": string,"hora_cargue": string | null,"hora_descargue": string | null,"id": string,"m3": number,"material_id": number | null,"material_otro": string | null,"motivo_revision": string | null,"obra_id": string | null,"observaciones": string | null,"punto_cargue": string | null,"punto_descargue": string | null,"receptor_nombre": string | null,"recibido_en": string,"recibo": string | null
+                    "cantera": string | null,"capturado_en": string,"client_id": string,"conductor_id": string,"cuenta_id": string | null,"datos_extra": NonNullable<Json>,"equipo_id": string,"estado": Database["public"]['Enums']["estado_reporte"],"fecha": string,"hora_cargue": string | null,"hora_descargue": string | null,"id": string,"m3": number,"material_id": number | null,"material_otro": string | null,"motivo_revision": string | null,"obra_id": string | null,"observaciones": string | null,"punto_cargue": string | null,"punto_descargue": string | null,"receptor_nombre": string | null,"recibido_en": string,"recibo": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "cantera"?: string | null,"capturado_en": string,"client_id": string,"conductor_id": string,"datos_extra"?: NonNullable<Json>,"equipo_id": string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha": string,"hora_cargue"?: string | null,"hora_descargue"?: string | null,"id"?: string,"m3": number,"material_id"?: number | null,"material_otro"?: string | null,"motivo_revision"?: string | null,"obra_id"?: string | null,"observaciones"?: string | null,"punto_cargue"?: string | null,"punto_descargue"?: string | null,"receptor_nombre"?: string | null,"recibido_en"?: string,"recibo"?: string | null
+                    "cantera"?: string | null,"capturado_en": string,"client_id": string,"conductor_id": string,"cuenta_id"?: string | null,"datos_extra"?: NonNullable<Json>,"equipo_id": string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha": string,"hora_cargue"?: string | null,"hora_descargue"?: string | null,"id"?: string,"m3": number,"material_id"?: number | null,"material_otro"?: string | null,"motivo_revision"?: string | null,"obra_id"?: string | null,"observaciones"?: string | null,"punto_cargue"?: string | null,"punto_descargue"?: string | null,"receptor_nombre"?: string | null,"recibido_en"?: string,"recibo"?: string | null
                   }
                   Update: {
-                    "cantera"?: string | null,"capturado_en"?: string,"client_id"?: string,"conductor_id"?: string,"datos_extra"?: NonNullable<Json>,"equipo_id"?: string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha"?: string,"hora_cargue"?: string | null,"hora_descargue"?: string | null,"id"?: string,"m3"?: number,"material_id"?: number | null,"material_otro"?: string | null,"motivo_revision"?: string | null,"obra_id"?: string | null,"observaciones"?: string | null,"punto_cargue"?: string | null,"punto_descargue"?: string | null,"receptor_nombre"?: string | null,"recibido_en"?: string,"recibo"?: string | null
+                    "cantera"?: string | null,"capturado_en"?: string,"client_id"?: string,"conductor_id"?: string,"cuenta_id"?: string | null,"datos_extra"?: NonNullable<Json>,"equipo_id"?: string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha"?: string,"hora_cargue"?: string | null,"hora_descargue"?: string | null,"id"?: string,"m3"?: number,"material_id"?: number | null,"material_otro"?: string | null,"motivo_revision"?: string | null,"obra_id"?: string | null,"observaciones"?: string | null,"punto_cargue"?: string | null,"punto_descargue"?: string | null,"receptor_nombre"?: string | null,"recibido_en"?: string,"recibo"?: string | null
                   }
                   Relationships: [
                     {
@@ -738,6 +790,12 @@ isOneToOne: false
       columns: ["conductor_id"]
 isOneToOne: false
       referencedRelation: "perfiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "viajes_material_cuenta_id_fkey"
+      columns: ["cuenta_id"]
+isOneToOne: false
+      referencedRelation: "cuentas_cobro"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "viajes_material_equipo_id_fkey"
@@ -788,10 +846,39 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"viajes_por_cobrar": {
+                  Row: {
+                    "capturado_en": string | null,"cuenta_id": string | null,"destino": string | null,"equipo_id": string | null,"estado": Database["public"]['Enums']["estado_reporte"] | null,"fecha": string | null,"id": string | null,"m3": number | null,"material": string | null,"obra_id": string | null,"origen": string | null,"recibo": string | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "viajes_material_cuenta_id_fkey"
+      columns: ["cuenta_id"]
+isOneToOne: false
+      referencedRelation: "cuentas_cobro"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "viajes_material_equipo_id_fkey"
+      columns: ["equipo_id"]
+isOneToOne: false
+      referencedRelation: "equipos"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "viajes_material_obra_id_fkey"
+      columns: ["obra_id"]
+isOneToOne: false
+      referencedRelation: "obras"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Functions: {
-            "asignar":
+            "anular_cuenta_cobro":
+{ Args: { "p_id": string,"p_motivo": string }; Returns: undefined
+                           },
+"asignar":
 { Args: { "p_desde"?: string,"p_equipo"?: string,"p_obra": string,"p_perfil": string }; Returns: string
                            },
 "asignar_operador":
@@ -808,8 +895,17 @@ isOneToOne: false
 "cerrar_novedad":
 { Args: { "p_corregida_en"?: string,"p_id": string,"p_mecanico_id"?: string,"p_mecanico_nombre": string,"p_orden_trabajo": string }; Returns: undefined
                            },
+"cobro_pendiente":
+{ Args: { "p_desde": string,"p_equipo"?: string,"p_hasta": string,"p_obra"?: string }; Returns: Json
+                           },
+"combustible_cuenta":
+{ Args: { "p_desde": string,"p_equipo": string,"p_hasta": string,"p_obra": string }; Returns: Json
+                           },
 "corregir_reporte":
 { Args: { "p_cambios": Json,"p_id": string,"p_motivo": string,"p_tabla": string }; Returns: undefined
+                           },
+"crear_cuenta_cobro":
+{ Args: { "p": Json }; Returns: string
                            },
 "dar_vobo_preoperacionales":
 { Args: { "p_autorizado_en"?: string,"p_ids": (string)[] }; Returns: number
@@ -888,6 +984,9 @@ isOneToOne: false
                            },
 "liberar_equipo":
 { Args: { "p_corregida_en"?: string,"p_equipo": string,"p_mecanico_nombre": string,"p_orden_trabajo": string }; Returns: number
+                           },
+"lugar_normal":
+{ Args: { "p": string }; Returns: string
                            },
 "marcar_novedades_vencidas":
 { Args: Record<PropertyKey, never>; Returns: number

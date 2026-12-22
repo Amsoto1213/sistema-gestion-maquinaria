@@ -6,6 +6,9 @@ import { FormulariosPage } from './features/formularios/FormulariosPage';
 import { EquiposPage } from './features/equipos/EquiposPage';
 import { GeneralPage } from './features/general/GeneralPage';
 import { HoyPage } from './features/hoy/HoyPage';
+import { CuentaPage } from './features/cobros/CuentaPage';
+import { CuentasPage } from './features/cobros/CuentasPage';
+import { NuevaCuentaPage } from './features/cobros/NuevaCuentaPage';
 import { FirmaPage } from './features/firma/FirmaPage';
 import { Marco } from './features/marco/Marco';
 import { NovedadesPage } from './features/novedades/NovedadesPage';
@@ -25,6 +28,9 @@ const rutas = createBrowserRouter([
           { path: '/', element: <HoyPage /> },
           { path: '/reportes', element: <ReportesPage /> },
           { path: '/general', element: <GeneralPage /> },
+          { path: '/cuentas', element: <CuentasPage /> },
+          { path: '/cuentas/nueva', element: <NuevaCuentaPage /> },
+          { path: '/cuentas/:id', element: <CuentaPage /> },
           { path: '/novedades', element: <NovedadesPage /> },
           { path: '/rendimiento', element: <RendimientoPage /> },
           { path: '/resumenes', element: <ResumenesPage /> },

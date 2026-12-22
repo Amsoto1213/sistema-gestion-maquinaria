@@ -4,14 +4,20 @@ import type { HojaGeneral } from './general';
 const FORMATOS = { pesos: '"$"#,##0', numero: '#,##0.###' } as const;
 const GRIS = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } } as const;
 
-/** Un .xlsx con las mismas hojas de la pantalla, encabezado y firmas, como los que H&N ya entrega. */
-export async function descargarGeneral(hojas: HojaGeneral[], subtitulo: string, nombreArchivo: string) {
+/** Un .xlsx con las mismas hojas de la pantalla, encabezado y firmas en la primera, como los que H&N ya entrega. */
+export async function descargarBloques(
+  hojas: HojaGeneral[],
+  titulo: (hoja: string) => string,
+  subtitulo: string,
+  nombreArchivo: string,
+  firmas: string[],
+) {
   const { default: ExcelJS } = await import('exceljs');
   const libro = new ExcelJS.Workbook();
   for (const h of hojas) {
     const hoja = libro.addWorksheet(h.nombre, { pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
     const anchos: number[] = [];
-    hoja.addRow([`Reporte general: ${h.nombre}`]).font = { bold: true, size: 14 };
+    hoja.addRow([titulo(h.nombre)]).font = { bold: true, size: 14 };
     hoja.addRow([subtitulo]);
     for (const b of h.bloques) {
       hoja.addRow([]);
@@ -35,11 +41,11 @@ export async function descargarGeneral(hojas: HojaGeneral[], subtitulo: string, 
       b.columnas.forEach((c, i) => (anchos[i] = Math.max(anchos[i] ?? 0, c.ancho ?? 12)));
     }
     anchos.forEach((a, i) => (hoja.getColumn(i + 1).width = a));
-    if (h.nombre === 'Resumen') {
+    if (h === hojas[0]) {
       hoja.addRow([]);
       hoja.addRow([]);
-      hoja.addRow(['____________________', '', '', '____________________']);
-      hoja.addRow(['Elaboró:', '', '', 'Revisó:']);
+      hoja.addRow(firmas.flatMap(() => ['____________________', '', '']));
+      hoja.addRow(firmas.flatMap((f) => [`${f}:`, '', '']));
     }
   }
   await bajarLibro(libro, nombreArchivo);

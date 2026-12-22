@@ -158,7 +158,9 @@ export async function traerCambios(
     ).flatMap(([campo, v]) =>
       campo === "datos_extra"
         ? cambiosDeItems(v.antes, v.despues)
-        : [{ campo, antes: v.antes, despues: v.despues }],
+        : campo === "cuenta_id"
+          ? [] // El motivo ya dice en qué cuenta de cobro va.
+          : [{ campo, antes: v.antes, despues: v.despues }],
     ),
   }));
 }
