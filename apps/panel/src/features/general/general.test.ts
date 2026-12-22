@@ -65,7 +65,7 @@ describe('HU-35: los mismos totales de los archivos de H&N', () => {
       ['VOL-02', 'QJZ862', 11, 32, 480, 221.4, 2399976, 6.92, 1160, 6.99],
     ]);
     expect(g.origenes.map((o) => [o.origen, o.material, o.viajes])).toEqual([
-      ['ARROYO HONDO', 'CRUDO', 12], ['ARROYO HONDO', 'SUB BASE', 10], ['OBRA', 'CEMENTO', 8], ['OBRA', 'RESIDUO DE EXCAVACION', 2],
+      ['ARROYO HONDO', 'CRUDO', 12], ['ARROYO HONDO', 'SUB BASE', 10], ['Obra Mahates', 'CEMENTO', 8], ['Obra Mahates', 'RESIDUO DE EXCAVACION', 2],
     ]);
   });
 
