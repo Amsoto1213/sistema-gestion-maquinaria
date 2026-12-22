@@ -479,6 +479,46 @@ select public.corregir_reporte('tanqueos', (select id from public.tanqueos where
 select public._afirmar((select recibo = '141' from public.tanqueos where client_id = '00000000-0000-0000-0000-0000000000d3'),
   'la administradora corrige recibo y precio con motivo');
 
+-- 13b. HU-32: quién pagó el tanqueo --------------------------------------------------------------
+reset role;
+select public._como('comb');
+set local role authenticated;
+insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones,
+                             precio_galon, pagado_hyn, capturado_en)
+values ('00000000-0000-0000-0000-0000000032a1', auth.uid(), public._eq('VOL-01'), current_date, 9516, 'ACPM', 10, 10840, true, now()),
+       ('00000000-0000-0000-0000-0000000032a2', auth.uid(), public._eq('VOL-01'), current_date, 9517, 'ACPM', 10, 10840, null, now()),
+       ('00000000-0000-0000-0000-0000000032a3', auth.uid(), public._eq('VOL-01'), current_date, 9518, 'ACPM', 10, 10840, null, now());
+do $$ begin
+  perform public.marcar_pago_tanqueos(array[]::uuid[], true);
+  raise exception 'FALLÓ: el encargado marcó pagos en lote';
+exception when insufficient_privilege then raise notice 'ok  solo la administradora marca pagos en lote'; end $$;
+reset role;
+select public._afirmar((select pagado_hyn from public.tanqueos where client_id = '00000000-0000-0000-0000-0000000032a1')
+                   and (select b.pagado_hyn is null and b.estado = a.estado
+                               and b.motivo_revision is not distinct from a.motivo_revision
+                          from public.tanqueos a, public.tanqueos b
+                         where a.client_id = '00000000-0000-0000-0000-0000000032a1'
+                           and b.client_id = '00000000-0000-0000-0000-0000000032a2'),
+  'el tanqueo guarda quién pagó; sin marcar llega igual y no queda a revisar por eso');
+update public.tanqueos set estado = 'anulado' where client_id = '00000000-0000-0000-0000-0000000032a3';
+select public._como('admin');
+set local role authenticated;
+select public._afirmar(public.marcar_pago_tanqueos(
+    (select array_agg(id) from public.tanqueos where client_id::text like '%0032a_'), true) = 1,
+  'marcar en lote cambia solo los que faltan y no toca los anulados');
+select public._afirmar((select c.motivo = 'Se marcó quién pagó el tanqueo'
+                          from public.cambios_reporte('tanqueos', (select id from public.tanqueos where client_id = '00000000-0000-0000-0000-0000000032a2')) c
+                         limit 1),
+  'el pago marcado en lote queda en el historial del tanqueo');
+select public.corregir_reporte('tanqueos', (select id from public.tanqueos where client_id = '00000000-0000-0000-0000-0000000032a1'),
+                               '{"pagado_hyn": false}'::jsonb, 'Lo cobró la estación');
+select public._afirmar((select pagado_hyn = false from public.tanqueos where client_id = '00000000-0000-0000-0000-0000000032a1'),
+  'quién pagó se corrige con motivo');
+reset role;
+-- No cuentan en los totales que revisan las pruebas de más abajo
+delete from public.tanqueos where client_id::text like '%0032a_';
+select public._como('admin');
+
 -- 14. Control diario según MTO-PRC-003: actividad, lluvia y sin acceso, ingeniero, tarifa ------
 select public._como('op1');
 set local role authenticated;

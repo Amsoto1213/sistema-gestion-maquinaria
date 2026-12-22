@@ -30,6 +30,7 @@ class NuevoTanqueo {
     required this.entregadoA,
     this.precioGalon,
     this.recibo,
+    this.pagadoHyn,
     this.firma,
     this.fotos = const [],
   });
@@ -46,6 +47,9 @@ class NuevoTanqueo {
 
   /// Número del recibo en papel, si lo hay.
   final String? recibo;
+
+  /// true = lo pagó H&N; false = lo cobran después; null = no lo marcó (HU-32).
+  final bool? pagadoHyn;
 
   /// Nombre de quien recibe. Si es el operador asignado, va su id.
   final String entregadoA;
@@ -123,6 +127,7 @@ class TanqueoRepository {
       'precio_galon': t.precioGalon,
       'valor_cop': t.valorCop ?? valorCalculado(t.galones, t.precioGalon),
       'recibo': (t.recibo ?? '').trim().isEmpty ? null : t.recibo!.trim(),
+      if (t.pagadoHyn != null) 'pagado_hyn': t.pagadoHyn,
       'entregado_a_id': esOperador ? t.equipo.operadorId : null,
       'entregado_a_nombre': t.firma == null ? '${recibe ?? nombre} $notaSinFirma'.trim() : recibe,
     };

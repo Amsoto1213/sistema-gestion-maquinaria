@@ -21,7 +21,7 @@ import { TIPOS_REPORTE, cambiaronFiltros, filtrosAUrl, filtrosDesdeUrl, urlDelFo
 /** Espera tras el último cambio antes de filtrar (las fechas se escriben por partes). */
 const ESPERA_FILTRO_MS = 400;
 
-type FormFiltros = Pick<Filtros, 'tipo'> & Record<'obra' | 'equipo' | 'persona' | 'desde' | 'hasta' | 'vobo', string>;
+type FormFiltros = Pick<Filtros, 'tipo'> & Record<'obra' | 'equipo' | 'persona' | 'desde' | 'hasta' | 'vobo' | 'pago', string>;
 
 function aFormulario(f: Filtros): FormFiltros {
   return {
@@ -32,6 +32,7 @@ function aFormulario(f: Filtros): FormFiltros {
     desde: f.desde ?? '',
     hasta: f.hasta ?? '',
     vobo: f.vobo ?? '',
+    pago: f.pago ?? '',
   };
 }
 
@@ -155,6 +156,16 @@ export function ReportesPage() {
                 </select>
               </Campo>
             )}
+            {tipoElegido === 'tanqueos' && (
+              <Campo etiqueta="Quién pagó">
+                <select {...register('pago')} className={entrada}>
+                  <option value="">Todos</option>
+                  <option value="hyn">H&N</option>
+                  <option value="por_cobrar">Por cobrar</option>
+                  <option value="sin_marcar">Sin marcar</option>
+                </select>
+              </Campo>
+            )}
           </div>
           <div className="flex shrink-0 flex-col items-end gap-1 pt-6">
             <div className="flex items-center gap-2">
@@ -193,7 +204,7 @@ export function ReportesPage() {
               atenuada={pagina.isPlaceholderData}
             />
           ) : esTanqueos ? (
-            <TablaTanqueos filas={pagina.data.filas as TanqueoFila[]} atenuada={pagina.isPlaceholderData} />
+            <TablaTanqueos key={claveUrl} filas={pagina.data.filas as TanqueoFila[]} filtros={filtros} atenuada={pagina.isPlaceholderData} />
           ) : esViajes ? (
             <TablaViajes filas={pagina.data.filas as ViajeFila[]} filtros={filtros} atenuada={pagina.isPlaceholderData} />
           ) : (

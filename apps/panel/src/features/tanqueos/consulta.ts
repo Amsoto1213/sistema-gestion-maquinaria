@@ -4,7 +4,7 @@ import type { Filtros } from '../reportes/filtros';
 
 // Dos FK van a perfiles (despachado_por y entregado_a_id): cada embed nombra la suya.
 const COLUMNAS = `
-  id, client_id, fecha, lectura, combustible, galones, precio_galon, valor_cop, recibo, entregado_a_nombre,
+  id, client_id, fecha, lectura, combustible, galones, precio_galon, valor_cop, recibo, pagado_hyn, entregado_a_nombre,
   estado, motivo_revision, capturado_en, recibido_en,
   equipo:equipos(codigo, tipo, placa, unidad),
   obra:obras(nombre),
@@ -20,6 +20,8 @@ function consultaBase(f: Filtros) {
   if (f.persona) q = q.eq('despachado_por', f.persona);
   if (f.desde) q = q.gte('fecha', f.desde);
   if (f.hasta) q = q.lte('fecha', f.hasta);
+  if (f.pago === 'sin_marcar') q = q.is('pagado_hyn', null);
+  else if (f.pago) q = q.eq('pagado_hyn', f.pago === 'hyn');
   return q.order('fecha', { ascending: false }).order('capturado_en', { ascending: false });
 }
 
@@ -54,6 +56,45 @@ export async function traerTodoTanqueos(f: Filtros): Promise<TanqueoFila[]> {
 /** Quién recibió: el operador registrado o el nombre escrito. */
 export function textoReceptor(t: Pick<TanqueoFila, 'receptor' | 'entregado_a_nombre'>): string {
   return t.entregado_a_nombre ?? t.receptor?.nombre ?? '—';
+}
+
+/** Quién pagó el tanqueo (HU-32). */
+export function textoPago(pagado: boolean | null): string {
+  return pagado === null ? 'Sin marcar' : pagado ? 'H&N' : 'Por cobrar';
+}
+
+export type TotalPago = { tanqueos: number; galones: number; valor: number; sinValor: number };
+type FilaPago = Pick<TanqueoFila, 'estado' | 'galones' | 'precio_galon' | 'valor_cop' | 'pagado_hyn'>;
+
+/**
+ * Galones y valor separados por quién pagó, sin anulados. Sin valor escrito se
+ * usa galones × precio; si tampoco hay precio, se cuenta en `sinValor`.
+ */
+export function totalesPago(filas: FilaPago[]) {
+  const nuevo = (): TotalPago => ({ tanqueos: 0, galones: 0, valor: 0, sinValor: 0 });
+  const t = { total: nuevo(), hyn: nuevo(), porCobrar: nuevo(), sinMarcar: nuevo() };
+  for (const f of filas) {
+    if (f.estado === 'anulado') continue;
+    const galones = Number(f.galones);
+    const valor =
+      f.valor_cop !== null ? Number(f.valor_cop) : f.precio_galon !== null ? galones * Number(f.precio_galon) : null;
+    const grupo = f.pagado_hyn === null ? t.sinMarcar : f.pagado_hyn ? t.hyn : t.porCobrar;
+    for (const g of [t.total, grupo]) {
+      g.tanqueos += 1;
+      g.galones += galones;
+      if (valor === null) g.sinValor += 1;
+      else g.valor += valor;
+    }
+  }
+  return t;
+}
+
+/** HU-32: marca quién pagó varios tanqueos a la vez. Devuelve cuántos cambiaron. */
+export async function marcarPago(ids: string[], pagado: boolean | null): Promise<number> {
+  // El generador de tipos no sabe que p_pagado acepta null (= sin marcar).
+  const { data, error } = await supabase.rpc('marcar_pago_tanqueos', { p_ids: ids, p_pagado: pagado as boolean });
+  if (error) throw new Error(error.message || 'No se pudo marcar quién pagó.');
+  return data;
 }
 
 /** Pedidos de combustible pendientes (HU-14/HU-16), el más viejo primero. */

@@ -29,6 +29,9 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
   final _recibo = TextEditingController();
   late final TextEditingController _recibe;
   Combustible _combustible = Combustible.acpm;
+
+  /// Quién pagó (HU-32). Vacío = sin marcar: la oficina lo marca después.
+  bool? _pagadoHyn;
   String? _firma;
   bool _sinFirma = false;
 
@@ -111,6 +114,7 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
             valorCop: valor.isEmpty ? null : int.parse(valor),
             precioGalon: leerNumero(_precio.text),
             recibo: _recibo.text,
+            pagadoHyn: _pagadoHyn,
             entregadoA: _recibe.text,
             firma: _sinFirma ? null : _firma,
             fotos: List.of(_fotos),
@@ -201,6 +205,19 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
             ),
           const SizedBox(height: 12),
           _campo(_recibo, 'Recibo N.º (opcional)', key: 'recibo', numero: true),
+          const SizedBox(height: 16),
+          const Text('¿Quién pagó? (opcional)', style: TextStyle(fontSize: 16)),
+          const SizedBox(height: 8),
+          SegmentedButton<bool>(
+            key: const Key('quien-pago'),
+            emptySelectionAllowed: true,
+            segments: const [
+              ButtonSegment(value: true, label: Text('H&N', style: TextStyle(fontSize: 18))),
+              ButtonSegment(value: false, label: Text('Lo cobran después', style: TextStyle(fontSize: 18))),
+            ],
+            selected: {?_pagadoHyn},
+            onSelectionChanged: (s) => setState(() => _pagadoHyn = s.isEmpty ? null : s.first),
+          ),
           const SizedBox(height: 20),
           _campo(_recibe, 'Entregado a', key: 'recibe'),
           const SizedBox(height: 8),
