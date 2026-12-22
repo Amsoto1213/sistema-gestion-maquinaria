@@ -1,4 +1,5 @@
 import { itemsParaExcel, type Campo } from '../formularios/formularios';
+import type { Workbook } from 'exceljs';
 import type { ReporteDiarioFila } from './consulta';
 import { ESTADOS, fechaCorta, horaColombia, textoActividad, textoNovedades, valorHoras } from './formato';
 
@@ -70,7 +71,11 @@ export async function descargarLibro(hojas: Hoja[], nombreArchivo: string) {
     hoja.views = [{ state: 'frozen', ySplit: 1 }];
     hoja.addRows(h.filas);
   }
+  await bajarLibro(libro, nombreArchivo);
+}
 
+/** Entrega el libro como descarga del navegador. */
+export async function bajarLibro(libro: Workbook, nombreArchivo: string) {
   const buffer = await libro.xlsx.writeBuffer();
   const enlace = document.createElement('a');
   enlace.href = URL.createObjectURL(

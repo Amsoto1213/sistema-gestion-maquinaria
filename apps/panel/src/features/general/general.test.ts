@@ -1,0 +1,124 @@
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('../../lib/supabase', () => ({ supabase: {} }));
+
+import type { ReporteDiarioFila } from '../reportes/consulta';
+import type { TanqueoFila } from '../tanqueos/consulta';
+import type { ViajeFila } from '../viajes/consulta';
+import { errorFiltros } from './consulta';
+import { CONTROLES, TANQUEOS, VIAJES } from './datos-hyn';
+import { descanso, diaCorto, festivos } from './festivos';
+import { calcular, hojasGeneral, type DatosGeneral } from './general';
+
+const comun = { client_id: 'c', estado: 'enviado' as const, motivo_revision: null, datos_extra: {}, recibido_en: '2026-12-22T00:00:00Z' };
+const tanqueos: TanqueoFila[] = TANQUEOS.map(([fecha, recibo, codigo, galones, precio, valor, lectura, hyn], i) => ({
+  ...comun, id: `t${i}`, fecha, recibo, galones, precio_galon: precio, valor_cop: Math.round(valor), lectura,
+  pagado_hyn: hyn ? true : null, combustible: 'ACPM', entregado_a_nombre: 'X', capturado_en: `${fecha}T15:00:00Z`,
+  equipo: codigo ? { codigo, tipo: 'T', placa: null, unidad: 'h' } : null, obra: { nombre: 'Mahates' }, despachador: null as never, receptor: null,
+}));
+const viajes: ViajeFila[] = VIAJES.map(([fecha, recibo, cantera, material], i) => ({
+  ...comun, id: `v${i}`, fecha, recibo, cantera, m3: 15, material: { nombre: material }, material_otro: null, hora_cargue: null,
+  hora_descargue: null, punto_cargue: null, punto_descargue: null, receptor_nombre: null, observaciones: null,
+  capturado_en: `${fecha}T15:00:00Z`, equipo: { codigo: 'VOL-02', tipo: 'VOLQUETA', placa: 'QJZ862' }, obra: { nombre: 'Mahates' },
+  conductor: { nombre: 'X', usuario: 'x' },
+}));
+const controles: ReporteDiarioFila[] = CONTROLES.map(([fecha, recibo, ini, fin, horas, standby], i) => ({
+  ...comun, id: `r${i}`, fecha, recibo, lectura_inicial: ini, lectura_final: fin, trabajado: horas, hubo_standby: standby,
+  novedades: [], novedad_otro: null, observaciones: null, firmado_en: null, actividad: null, actividad_otra: null,
+  capturado_en: `${fecha}T15:00:00Z`, obra: { nombre: 'San Jacinto', responsable: null, contratista: null },
+  equipo: { codigo: 'CP-01', tipo: 'VIBROCOMPACTADOR', marca: null, linea: null, unidad: 'h', tarifa: null },
+  operador: { nombre: 'X', usuario: 'x' },
+}));
+const datos = (d: Partial<DatosGeneral>): DatosGeneral => ({
+  desde: '2026-12-02', hasta: '2026-12-21', controles: [], tanqueos: [], viajes: [], campos: [], maquina: null, ...d,
+});
+const HOY = '2026-12-22';
+
+describe('HU-35: los mismos totales de los archivos de H&N', () => {
+  it('Mahates, tanqueos: 27, 803,776 galones, $8.752.532 y $7.343.332 sin lo pagado por H&N', () => {
+    const d = datos({ tanqueos });
+    const g = calcular(d, HOY);
+    const hojas = hojasGeneral(d, g);
+    const combustible = hojas[0].bloques.find((b) => b.titulo === 'Combustible por equipo')!;
+    expect(combustible.totales).toEqual([['Total', '', 27, 803.776, 8752532, 1409200, 7343332]]);
+    expect(combustible.filas.map((f) => [f[0], ...f.slice(2)])).toEqual([
+      ['CP-02', 4, 95, 1043000, 271000, 772000],
+      ['MN-04', 7, 107.8, 1175152, 216800, 958352],
+      ['MN-05', 3, 40, 433600, 216800, 216800],
+      ['MT-01', 5, 171, 1860240, 487800, 1372440],
+      ['VOL-02', 4, 221.4, 2399976, 0, 2399976],
+      ['—', 4, 168.576, 1840564, 216800, 1623764],
+    ]);
+    expect(hojas[0].bloques.find((b) => b.titulo === 'Galones por precio')!.filas).toEqual([[10840, 23, 683.776], [11170, 4, 120]]);
+    const hoja = hojas.find((h) => h.nombre === 'Combustible')!.bloques[0];
+    expect(hoja.filas).toHaveLength(27);
+    // Cada renglón, también los de totales, tiene una celda por columna.
+    for (const f of [...hoja.filas, ...hoja.totales!]) expect(f).toHaveLength(hoja.columnas.length);
+    expect(String(hoja.totales![1][9]).replace('Recibos: ', '').split(', ').sort()).toEqual(['189', '190', '191', '192', '193']);
+  });
+
+  it('Mahates, volqueta: 32 viajes en 11 días, 1.160 km y 6,99 km por galón', () => {
+    const d = datos({ hasta: '2026-12-20', viajes, tanqueos: tanqueos.filter((t) => t.equipo?.codigo === 'VOL-02') });
+    const g = calcular(d, HOY);
+    const bloques = hojasGeneral(d, g)[0].bloques;
+    expect(bloques.find((b) => b.titulo === 'Viajes por volqueta')!.filas).toEqual([
+      ['VOL-02', 'QJZ862', 11, 32, 480, 221.4, 2399976, 6.92, 1160, 6.99],
+    ]);
+    expect(g.origenes.map((o) => [o.origen, o.material, o.viajes])).toEqual([
+      ['ARROYO HONDO', 'CRUDO', 12], ['ARROYO HONDO', 'SUB BASE', 10], ['OBRA', 'CEMENTO', 8], ['OBRA', 'RESIDUO DE EXCAVACION', 2],
+    ]);
+  });
+
+  it('San Jacinto, CP-01: 7 recibos, 1,4 horas y los 7 días por buscar', () => {
+    const d = datos({ desde: '2026-12-07', hasta: '2026-12-20', controles, maquina: { codigo: 'CP-01', tipo: 'VIBROCOMPACTADOR', vehiculo: false } });
+    const g = calcular(d, HOY);
+    expect(g.maquinas[0]).toMatchObject({ diasConRegistro: 7, diasConHoras: 1, trabajado: 1.4, inicial: 496.8, final: 498.2 });
+    expect(g.buscar.map((b) => [b.fecha.slice(8), b.tipo])).toEqual([
+      ['08', 'Confirmar'], ['13', 'Confirmar'], ['16', 'Recibo de horas'], ['17', 'Recibo de horas'],
+      ['18', 'Recibo de horas'], ['19', 'Recibo de horas'], ['20', 'Confirmar'],
+    ]);
+    expect(g.buscar[0].que).toBe('Recibo de horas del 08/12 (Festivo: Inmaculada Concepción)');
+    expect(g.buscar[0].pista).toBe('Anterior 3094 (07/12, final 496,8); siguiente 3095 (09/12, inicial 496,8)');
+    expect(hojasGeneral(d, g).map((h) => h.nombre)).toEqual(['Resumen', 'Horas máquina', 'Recibos por buscar']);
+  });
+});
+
+describe('reglas del reporte general', () => {
+  it('los anulados no cuentan, y lo dudoso o sin número va a recibos por buscar', () => {
+    const [a, b, c] = tanqueos;
+    const g = calcular(datos({ tanqueos: [{ ...a, estado: 'anulado' }, { ...b, recibo: null }, { ...c, estado: 'a_revisar', motivo_revision: 'recibo repetido' }] }), HOY);
+    expect(g.pago.total.tanqueos).toBe(2);
+    expect(g.buscar.map((x) => x.tipo).sort()).toEqual(['Dato por revisar', 'Número de recibo']);
+  });
+
+  it('no pide recibos de días que no han llegado ni de los que estuvo en otra obra', () => {
+    const d = datos({ desde: '2026-12-07', hasta: '2026-12-31', controles, enOtraObra: new Map([['CP-01|2026-12-16', 'Mahates']]) });
+    const g = calcular(d, '2026-12-17');
+    expect(g.buscar.map((b) => b.fecha)).toEqual(['2026-12-08', '2026-12-13', '2026-12-17']);
+    const filas = hojasGeneral(d, g).find((h) => h.nombre === 'Horas máquina')!.bloques[0].filas;
+    expect(filas.find((f) => f[0] === '16/12/2026')![7]).toBe('En otra obra: Mahates');
+  });
+
+  it('a una volqueta elegida sin reportes no se le piden recibos de horas', () => {
+    expect(calcular(datos({ maquina: { codigo: 'VOL-01', tipo: 'VOLQUETA', vehiculo: true } }), HOY).buscar).toEqual([]);
+  });
+
+  it('pide obra o máquina y máximo tres meses', () => {
+    const f = { desde: '2026-12-01', hasta: '2026-12-21', obra: '', equipo: '' };
+    expect(errorFiltros(f)).toBe('Elija una obra o una máquina.');
+    expect(errorFiltros({ ...f, obra: 'x' })).toBeNull();
+    expect(errorFiltros({ ...f, obra: 'x', desde: '2026-01-01' })).not.toBeNull();
+  });
+});
+
+describe('festivos de Colombia', () => {
+  it('fijos, de lunes y de Semana Santa', () => {
+    const f = festivos(2026);
+    expect(f.size).toBe(18);
+    for (const x of ['2026-01-12', '2026-04-02', '2026-04-03', '2026-05-18', '2026-06-08', '2026-06-15', '2026-11-16', '2026-12-08'])
+      expect(f.has(x), x).toBe(true);
+    expect(descanso('2026-12-13')).toBe('Domingo');
+    expect(descanso('2026-12-14')).toBeNull();
+    expect(diaCorto('2026-12-16')).toBe('MIÉ');
+  });
+});
