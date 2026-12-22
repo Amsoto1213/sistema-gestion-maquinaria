@@ -540,7 +540,7 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
         BotonFirma(
           key: const Key('firmar-obra'),
           firmado: _representante != null,
-          texto: 'Firma del representante de la obra',
+          texto: 'Firma de la obra',
           onPressed: _firmarRepresentante,
         ),
         if (_representante != null)
