@@ -2,8 +2,10 @@ import 'dart:convert';
 
 import 'package:uuid/uuid.dart';
 
+import '../../core/adjuntos/adjuntos_repository.dart';
 import '../../core/cola/cola_salida_repository.dart';
 import '../../core/datos_campo/asignacion_campo.dart';
+import '../firma_obra/firma_obra_repository.dart';
 import 'control_diario_form.dart';
 import 'fecha_colombia.dart';
 
@@ -40,7 +42,7 @@ class ReporteDeHoy {
   /// false: está en el celular esperando señal.
   final bool enviado;
 
-  /// La administradora ya lo firmó en el panel.
+  /// Ya tiene la firma del representante de la obra (HU-37).
   final bool firmado;
 
   /// El servidor lo marcó "a revisar" (no se rechaza; se revisa).
@@ -82,6 +84,7 @@ class ReporteDiarioRepository {
     required this.cola,
     required this.vaciarCola,
     required this.consultarRemoto,
+    this.adjuntos,
     this.programarEnvio,
     this.pedirCorreccionRemoto,
     DateTime Function()? ahora,
@@ -94,6 +97,9 @@ class ReporteDiarioRepository {
   final ColaSalidaRepository cola;
   final VaciarCola vaciarCola;
   final ConsultarRemoto consultarRemoto;
+
+  /// Cola de imágenes: por ahí suben las firmas.
+  final AdjuntosRepository? adjuntos;
 
   /// Deja a Android encargado del envío por si la app se cierra sin señal.
   final ProgramarEnvio? programarEnvio;
@@ -117,11 +123,14 @@ class ReporteDiarioRepository {
     String actividadOtra = '',
     String recibo = '',
     Map<String, Object> datosExtra = const {},
+    String? firmaOperario,
+    FirmaRepresentante? representante,
   }) async {
     final instante = _ahora();
     final clientId = _uuid.v4();
     final otro = novedades.contains(NovedadDiaria.otro) ? novedadOtro.trim() : '';
     final obs = observaciones.trim();
+    final cedula = representante?.cedula.trim() ?? '';
     final payload = <String, dynamic>{
       'client_id': clientId,
       'operador_id': asignacion.operadorId,
@@ -138,6 +147,11 @@ class ReporteDiarioRepository {
       'actividad_otra': actividadOtra.trim().isEmpty ? null : actividadOtra.trim(),
       if (recibo.trim().isNotEmpty) 'recibo': recibo.trim(),
       if (datosExtra.isNotEmpty) 'datos_extra': datosExtra,
+      if (representante != null) ...{
+        'representante_nombre': representante.nombre.trim(),
+        'representante_cedula': cedula.isEmpty ? null : cedula,
+        'representante_firmado_en': instante.toUtc().toIso8601String(),
+      },
     };
     await cola.encolar(
       clientId: clientId,
@@ -145,6 +159,18 @@ class ReporteDiarioRepository {
       payloadJson: jsonEncode(payload),
       capturadoEn: instante,
     );
+    await adjuntos?.registrar(clientId, [
+      if (firmaOperario != null)
+        NuevoAdjunto(
+          entidad: tipo,
+          entidadClientId: clientId,
+          categoria: 'firma',
+          ruta: firmaOperario,
+          mime: 'image/png',
+          orden: FirmaObraRepository.ordenOperario,
+        ),
+      if (representante != null) FirmaObraRepository.adjuntoRepresentante(clientId, representante.ruta),
+    ]);
     await programarEnvio?.call();
     await intentarEnviar();
     return clientId;
@@ -187,15 +213,17 @@ class ReporteDiarioRepository {
   Future<ReporteDeHoy?> reporteDeHoy() async {
     final hoy = fechaColombia(_ahora());
     final locales = await cola.deTipo(tipo);
+    final firmadosAqui = await FirmaObraRepository.firmadosAqui(cola);
     for (final fila in locales) {
       if (fechaColombia(fila.capturadoEn) != hoy) continue;
       final payload = jsonDecode(fila.payload) as Map<String, dynamic>;
       if (fila.estado == 'enviado') {
         final remoto = await _intentarRemoto(hoy);
-        if (remoto != null) return _desdeFila(remoto);
+        if (remoto != null) return _desdeFila(remoto, firmadosAqui);
       }
       return _desdePayload(
         payload,
+        firmado: payload['representante_firmado_en'] != null || firmadosAqui.contains(fila.clientId),
         enviado: fila.estado == 'enviado',
         fallido: fila.estado == 'fallido',
         rechazos: fila.intentos,
@@ -203,7 +231,7 @@ class ReporteDiarioRepository {
       );
     }
     final remoto = await _intentarRemoto(hoy);
-    return remoto == null ? null : _desdeFila(remoto);
+    return remoto == null ? null : _desdeFila(remoto, firmadosAqui);
   }
 
   /// Reportes de otros días que quedaron en `fallido`. La pantalla solo
@@ -212,9 +240,10 @@ class ReporteDiarioRepository {
   Future<int> fallidosDeOtrosDias() async {
     final hoy = fechaColombia(_ahora());
     final locales = await cola.deTipo(tipo);
-    return locales
-        .where((f) => f.estado == 'fallido' && fechaColombia(f.capturadoEn) != hoy)
-        .length;
+    // Una firma de la obra detenida tampoco se ve en el reporte de hoy.
+    final firmas = await cola.deTipo(FirmaObraRepository.tipo);
+    return locales.where((f) => f.estado == 'fallido' && fechaColombia(f.capturadoEn) != hoy).length +
+        firmas.where((f) => f.estado == 'fallido').length;
   }
 
   Future<Map<String, dynamic>?> _intentarRemoto(String fecha) async {
@@ -227,6 +256,7 @@ class ReporteDiarioRepository {
 
   ReporteDeHoy _desdePayload(
     Map<String, dynamic> p, {
+    required bool firmado,
     required bool enviado,
     required bool fallido,
     required int rechazos,
@@ -239,7 +269,7 @@ class ReporteDiarioRepository {
       novedadOtro: p['novedad_otro'] as String?,
       observaciones: p['observaciones'] as String?,
       enviado: enviado,
-      firmado: false,
+      firmado: firmado,
       aRevisar: false,
       fallido: fallido,
       rechazos: rechazos,
@@ -248,7 +278,7 @@ class ReporteDiarioRepository {
     );
   }
 
-  ReporteDeHoy _desdeFila(Map<String, dynamic> f) {
+  ReporteDeHoy _desdeFila(Map<String, dynamic> f, Set<String> firmadosAqui) {
     return ReporteDeHoy(
       lecturaFinal: (f['lectura_final'] as num?)?.toDouble(),
       huboStandby: f['hubo_standby'] as bool? ?? false,
@@ -256,7 +286,7 @@ class ReporteDiarioRepository {
       novedadOtro: f['novedad_otro'] as String?,
       observaciones: f['observaciones'] as String?,
       enviado: true,
-      firmado: f['firmado_en'] != null,
+      firmado: f['representante_firmado_en'] != null || firmadosAqui.contains(f['client_id']),
       aRevisar: f['estado'] == 'a_revisar',
       clientId: f['client_id'] as String?,
       correccionPedida: f['estado'] == 'a_revisar' &&

@@ -1,4 +1,5 @@
 import { supabase } from "../../lib/supabase";
+import { horaColombia } from "../reportes/formato";
 
 /** HU-23: lo que la administradora puede corregir de cada reporte, con motivo. */
 export type TablaReporte = "reportes_diarios" | "tanqueos" | "viajes_material";
@@ -31,6 +32,9 @@ export const CAMPOS: Record<TablaReporte, Campo[]> = {
 const OTRAS_ETIQUETAS: Record<string, string> = {
   estado: "Estado",
   motivo_revision: "Motivo de revisión",
+  representante_nombre: "Firmó por la obra",
+  representante_cedula: "Cédula de quien firmó",
+  representante_firmado_en: "Fecha de la firma",
 };
 const ESTADOS: Record<string, string> = {
   enviado: "Enviado",
@@ -170,6 +174,7 @@ export function textoValor(campo: string, v: unknown): string {
   if (campo === "pagado_hyn")
     return v === true ? "H&N" : v === false ? "Por cobrar" : "Sin marcar";
   if (v === null || v === undefined || v === "") return "vacío";
+  if (campo === "representante_firmado_en") return horaColombia(String(v));
   if (campo === "estado") return ESTADOS[String(v)] ?? String(v);
   if (typeof v === "boolean") return v ? "Sí" : "No";
   if (Array.isArray(v)) return v.length ? v.join(", ") : "ninguna";

@@ -7,7 +7,7 @@ export type ErrorFirma = Error & { sinFirma?: boolean };
 
 export type Resultado = { ok: boolean; texto: string; sinFirma?: boolean };
 
-/** Convierte el error de una RPC que firma (Vo.Bo., firmar controles) en un mensaje para la pantalla. */
+/** Convierte el error de una RPC que firma (Vo.Bo.) en un mensaje para la pantalla. */
 export function errorAlFirmar(error: { code?: string }, respaldo: string): ErrorFirma {
   if (error.code === 'P0002') return Object.assign(new Error(SIN_FIRMA), { sinFirma: true });
   return new Error(respaldo);

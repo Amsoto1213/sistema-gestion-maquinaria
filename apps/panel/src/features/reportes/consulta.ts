@@ -1,5 +1,4 @@
 import { supabase } from '../../lib/supabase';
-import { errorAlFirmar } from '../firma/firma';
 import type { Filtros } from './filtros';
 
 export const POR_PAGINA = 50;
@@ -9,9 +8,9 @@ export const MAX_EXPORTAR = 10_000;
 
 // Dos FK van a perfiles (operador y firmado_por): el embed nombra la del operador.
 const COLUMNAS = `
-  id, fecha, lectura_inicial, lectura_final, trabajado, hubo_standby,
+  id, client_id, fecha, lectura_inicial, lectura_final, trabajado, hubo_standby,
   novedades, novedad_otro, observaciones, estado, motivo_revision,
-  firmado_en, capturado_en, recibido_en, actividad_otra, recibo, datos_extra,
+  firmado_en, representante_nombre, representante_cedula, representante_firmado_en, capturado_en, recibido_en, actividad_otra, recibo, datos_extra,
   actividad:actividades(nombre),
   equipo:equipos(id, codigo, tipo, marca, linea, unidad, tarifa:tarifas_equipo(tarifa_hora)),
   obra:obras(nombre, responsable, contratista),
@@ -76,11 +75,4 @@ export async function traerCatalogos(): Promise<{ obras: Opcion[]; equipos: Opci
     equipos: (equipos.data ?? []).map((e) => ({ id: e.id, etiqueta: `${e.codigo} · ${e.tipo}` })),
     personas: (personas.data ?? []).map((p) => ({ id: p.id, etiqueta: p.nombre })),
   };
-}
-
-/** Firma en lote los controles diarios con la firma vigente de la administradora. */
-export async function firmarReportes(ids: string[]): Promise<number> {
-  const { data, error } = await supabase.rpc('firmar_reportes_diarios', { p_ids: ids });
-  if (error) throw errorAlFirmar(error, 'No se pudieron firmar los controles. Revise la conexión e intente de nuevo.');
-  return data ?? 0;
 }

@@ -198,12 +198,12 @@ export function HoyPage() {
               )}
             </Bloque>
 
-            <Bloque titulo="Controles diarios sin firma" enlace={{ a: '/reportes', texto: 'Ir a firmar' }}>
+            <Bloque titulo="Controles diarios sin firma de la obra" enlace={{ a: '/reportes', texto: 'Ver reportes' }}>
               {t.data.firma_pendientes.total === 0 ? (
-                <Vacio texto="Todos los controles diarios están firmados." />
+                <Vacio texto="Todos los controles diarios tienen la firma de la obra." />
               ) : (
                 <p className="text-sm">
-                  <strong>{t.data.firma_pendientes.total}</strong> esperan su firma
+                  <strong>{t.data.firma_pendientes.total}</strong> {t.data.firma_pendientes.total === 1 ? 'espera' : 'esperan'} la firma del representante
                   {t.data.firma_pendientes.mas_viejo && `; el más viejo es del ${fechaCorta.format(new Date(t.data.firma_pendientes.mas_viejo))}`}.
                 </p>
               )}

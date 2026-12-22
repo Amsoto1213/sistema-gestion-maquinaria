@@ -6,8 +6,8 @@ import { guardarFirma, traerFirmaVigente } from './firma';
 import { PadFirma, type PadFirmaHandle } from './PadFirma';
 
 /**
- * La firma con la que la administradora da Vo.Bo. a preoperacionales y firma
- * controles diarios. Guardar una nueva deja la anterior sin vigencia; lo ya
+ * La firma con la que la administradora da Vo.Bo. a preoperacionales.
+ * El control diario lo firma la obra en el celular (HU-37). Guardar una nueva deja la anterior sin vigencia; lo ya
  * firmado conserva la firma con la que se firmó.
  */
 export function FirmaPage() {
@@ -31,7 +31,7 @@ export function FirmaPage() {
       await guardarFirma(png);
     },
     onSuccess: () => {
-      setMensaje({ ok: true, texto: 'Firma guardada. Desde ahora se usa para el Vo.Bo. y para firmar controles.' });
+      setMensaje({ ok: true, texto: 'Firma guardada. Desde ahora se usa para el Vo.Bo. de los preoperacionales.' });
       pad.current?.borrar();
       void cliente.invalidateQueries({ queryKey: ['firma', perfil.id] });
     },
@@ -48,7 +48,7 @@ export function FirmaPage() {
           <p className="mt-2 text-sm text-red-600">No se pudo cargar la firma. Revise la conexión.</p>
         ) : !vigente.data ? (
           <p className="mt-2 text-sm text-amber-800">
-            Aún no tiene firma guardada. Sin ella no puede dar Vo.Bo. ni firmar controles diarios.
+            Aún no tiene firma guardada. Sin ella no puede dar Vo.Bo. a los preoperacionales.
           </p>
         ) : (
           <div className="mt-3">

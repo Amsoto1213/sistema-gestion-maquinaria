@@ -147,6 +147,7 @@ class EnviadorCola {
     'solicitud_combustible': 'solicitudes_combustible',
     'viaje_material': 'viajes_material',
     'tanqueo': 'tanqueos',
+    'firma_obra': '${prefijoRpc}firmar_por_obra',
   };
 
   static const prefijoRpc = 'rpc:';

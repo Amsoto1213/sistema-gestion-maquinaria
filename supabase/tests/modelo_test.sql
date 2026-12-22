@@ -1479,5 +1479,70 @@ exception when insufficient_privilege then
 end $$;
 reset role;
 
+-- HU-37: el control diario lo firman el operario y el representante de la obra.
+select public._como('op1');
+set local role authenticated;
+insert into public.reportes_diarios (client_id, operador_id, equipo_id, fecha, lectura_final, capturado_en,
+                                     representante_nombre, representante_cedula, representante_firmado_en)
+values ('00000000-0000-0000-0000-000000003701', auth.uid(), public._eq('EXC-01'), current_date, 9000, now() - interval '40 days', '  Ing. Mejía ', ' 123 ', now() + interval '1 day'),
+       ('00000000-0000-0000-0000-000000003702', auth.uid(), public._eq('EXC-01'), current_date, 9008, now() - interval '39 days', '', null, null),
+       ('00000000-0000-0000-0000-000000003703', auth.uid(), public._eq('EXC-01'), current_date, 9016, now() - interval '38 days', ' ', null, now());
+select public._afirmar((select representante_nombre = 'Ing. Mejía' and representante_cedula = '123' and representante_firmado_en <= now()
+                          from public.reportes_diarios where client_id = '00000000-0000-0000-0000-000000003701'),
+  'el control diario llega firmado por el representante de la obra');
+select public._afirmar((select representante_nombre is null from public.reportes_diarios where client_id = '00000000-0000-0000-0000-000000003702')
+                   and (select representante_nombre = 'Sin nombre' from public.reportes_diarios where client_id = '00000000-0000-0000-0000-000000003703'),
+  'sin firma, o con firma sin nombre, el control diario entra igual');
+select public._afirmar((select jsonb_path_exists(d, '$.firmas_pendientes[*] ? (@.client_id == "00000000-0000-0000-0000-000000003702")')
+                           and not jsonb_path_exists(d, '$.firmas_pendientes[*] ? (@.client_id == "00000000-0000-0000-0000-000000003701")')
+                          from public.datos_campo() d),
+  'el celular recibe solo los controles sin firma de la obra');
+select public._afirmar(public.firmar_por_obra(jsonb_build_object('client_id', '00000000-0000-0000-0000-000000003710', 'nombre', 'Otra persona',
+    'cedula', '', 'firmado_en', now(), 'reportes', jsonb_build_array('00000000-0000-0000-0000-000000003701', '00000000-0000-0000-0000-000000003702',
+    '00000000-0000-0000-0000-000000003704'))) = '{"duplicado": false, "firmados": 1}',
+  'firmar varios días de una vez no reemplaza una firma que ya estaba');
+select public._afirmar((public.firmar_por_obra('{"client_id": "00000000-0000-0000-0000-000000003710", "nombre": "X", "reportes": []}') ->> 'duplicado')::boolean,
+  'reenviar la misma firma no la duplica');
+insert into public.reportes_diarios (client_id, operador_id, equipo_id, fecha, lectura_final, capturado_en)
+values ('00000000-0000-0000-0000-000000003704', auth.uid(), public._eq('EXC-01'), current_date, 9024, now() - interval '37 days');
+select public._afirmar((select representante_nombre = 'Otra persona' and representante_cedula is null
+                          from public.reportes_diarios where client_id = '00000000-0000-0000-0000-000000003704'),
+  'un control que llega después de su firma queda firmado');
+do $$ begin
+  insert into public.firmas_obra (client_id, operador_id, nombre, firmado_en, reportes) values (gen_random_uuid(), auth.uid(), 'x', now(), '{}');
+  raise exception 'FALLÓ: se escribió directo en firmas_obra';
+exception when insufficient_privilege then
+  perform public._afirmar(true, 'la firma de la obra solo entra por firmar_por_obra');
+end $$;
+reset role;
+select public._como('op2');
+set local role authenticated;
+select public.firmar_por_obra('{"client_id": "00000000-0000-0000-0000-000000003711", "nombre": "Intruso", "reportes": ["00000000-0000-0000-0000-000000003705"]}');
+select public._afirmar((select count(*) = 0 from public.firmas_obra where operador_id <> auth.uid()), 'un operador no ve las firmas de otro');
+reset role;
+select public._como('op1');
+set local role authenticated;
+insert into public.reportes_diarios (client_id, operador_id, equipo_id, fecha, lectura_final, capturado_en)
+values ('00000000-0000-0000-0000-000000003705', auth.uid(), public._eq('EXC-01'), current_date, 9032, now() - interval '36 days');
+select public._afirmar((select representante_firmado_en is null from public.reportes_diarios where client_id = '00000000-0000-0000-0000-000000003705'),
+  'nadie firma los controles de otra persona');
+reset role;
+select public._como('admin');
+set local role authenticated;
+create temp table _antes as select (public.tablero_hoy() -> 'firma_pendientes' ->> 'total')::int as n;
+select public.firmar_reportes_diarios(array(select id from public.reportes_diarios where client_id = '00000000-0000-0000-0000-000000003705'));
+select public._afirmar((select (public.tablero_hoy() -> 'firma_pendientes' ->> 'total')::int = n
+                               and n = (select count(*) from public.reportes_diarios where representante_firmado_en is null and estado <> 'anulado') from _antes),
+  'la firma de la administradora ya no cuenta: Hoy espera la del representante');
+select public._afirmar((select bool_or(c.motivo = 'Firma del representante de la obra')
+                          from public.reportes_diarios r, public.cambios_reporte('reportes_diarios', r.id) c
+                         where r.client_id = '00000000-0000-0000-0000-000000003702'),
+  'la firma hecha después queda en el historial del reporte');
+select public._afirmar((select sum((x ->> 'controles_sin_firma')::int) = (select count(*) from public.reportes_diarios
+                                 where representante_firmado_en is null and estado <> 'anulado' and fecha between current_date - 45 and current_date)
+                          from jsonb_array_elements(public.ejecutar_resumen('r6_disciplina_vobo', current_date - 45, current_date)) x),
+  'R6 cuenta los controles sin la firma del representante');
+reset role;
+
 \echo 'TODAS LAS PRUEBAS PASARON'
 rollback;
