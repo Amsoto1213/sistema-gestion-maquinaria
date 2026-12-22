@@ -17,6 +17,8 @@ class BotonPedirCombustible extends ConsumerWidget {
     return TextButton.icon(
       key: const Key('pedir-combustible'),
       onPressed: () => _abrir(context, ref),
+      // Va en la barra superior: toma el color de sus textos (blanco sobre marino).
+      style: TextButton.styleFrom(foregroundColor: Theme.of(context).appBarTheme.foregroundColor),
       icon: const Icon(Icons.local_gas_station),
       label: const Text('Combustible'),
     );

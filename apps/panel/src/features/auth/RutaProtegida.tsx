@@ -26,7 +26,7 @@ export function RutaProtegida() {
         <button
           type="button"
           onClick={() => supabase.auth.signOut()}
-          className="mt-6 rounded-md bg-slate-800 px-4 py-2 text-white hover:bg-slate-700"
+          className="mt-6 rounded-md bg-indigo-700 px-4 py-2 text-white hover:bg-indigo-600"
         >
           Salir
         </button>
