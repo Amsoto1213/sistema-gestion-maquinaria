@@ -18,7 +18,8 @@ class _CapturaFalsa extends CapturaAdjuntos {
   @override
   Future<String?> foto() async => '/falsa/foto.jpg';
   @override
-  Future<String?> firma(BuildContext context, {required String titulo}) async => '/falsa/firma.png';
+  Future<String?> firma(BuildContext context, {required String titulo}) async =>
+      titulo == 'Su firma' ? '/falsa/conductor.png' : '/falsa/firma.png';
   @override
   Future<void> descartar(String? ruta) async {}
 }
@@ -130,6 +131,12 @@ void main() {
     await tester.tap(find.byKey(const Key('firmar')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('guardar')));
+    await tester.pump();
+    expect(error(tester), 'Falta su firma.');
+    await tester.ensureVisible(find.byKey(const Key('firmar-propia')));
+    await tester.tap(find.byKey(const Key('firmar-propia')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('guardar')));
     await tester.pumpAndSettle();
 
     expect(resultado, SalidaViaje.enviado);
@@ -141,7 +148,8 @@ void main() {
     expect(p['recibo'], '2040');
     expect(p['obra_id'], 'o1');
     final adj = await db.select(db.adjuntosPendientes).get();
-    expect(adj.single.categoria, 'firma');
+    expect({for (final a in adj) '${a.categoria} ${a.orden}': a.ruta},
+        {'firma 1': '/falsa/firma.png', 'firma 2': '/falsa/conductor.png'});
   });
 
   testWidgets('Guardar y seguir deja el cargue en el celular sin enviarlo', (tester) async {

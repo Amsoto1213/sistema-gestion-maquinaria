@@ -41,6 +41,9 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
   String? _firma;
   bool _sinFirma = false;
 
+  /// La firma de quien reporta (HU-38).
+  String? _firmaPropia;
+
   /// El horómetro u odómetro está dañado: guarda sin lectura y el servidor
   /// lo deja "a revisar" (nunca se pierde el tanqueo, regla 3).
   bool _lecturaDanada = false;
@@ -96,6 +99,7 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
     }
     if (_recibe.text.trim().isEmpty) return 'Escriba quién recibe.';
     if (_firma == null && !_sinFirma) return 'Falta la firma de quien recibe.';
+    if (_firmaPropia == null) return 'Falta su firma.';
     return _respuestas.revisar(widget.campos);
   }
 
@@ -124,11 +128,23 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
             datosExtra: _respuestas.leer(widget.campos),
             entregadoA: _recibe.text,
             firma: _sinFirma ? null : _firma,
+            firmaEncargado: _firmaPropia,
             fotos: List.of(_fotos),
           ),
         );
     if (!mounted) return;
     Navigator.of(context).pop(true);
+  }
+
+  Future<void> _firmarPropia() async {
+    final ruta = await ref.read(capturaAdjuntosProvider).firma(context, titulo: 'Su firma');
+    if (ruta == null) return;
+    final anterior = _firmaPropia;
+    setState(() {
+      _firmaPropia = ruta;
+      _error = null;
+    });
+    await ref.read(capturaAdjuntosProvider).descartar(anterior);
   }
 
   Future<void> _firmar() async {
@@ -250,6 +266,16 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
               }),
               title: const Text('No pudo firmar'),
             ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: (_firmaPropia == null ? OutlinedButton.icon : FilledButton.tonalIcon)(
+              key: const Key('firmar-propia'),
+              onPressed: _firmarPropia,
+              icon: Icon(_firmaPropia == null ? Icons.draw : Icons.check),
+              label: Text(_firmaPropia == null ? 'Su firma' : 'Su firma está lista (cambiar)'),
+            ),
+          ),
           const SizedBox(height: 12),
           Text('Fotos (${_fotos.length} de ${TanqueoRepository.maxFotos})', style: const TextStyle(fontSize: 16)),
           const SizedBox(height: 8),

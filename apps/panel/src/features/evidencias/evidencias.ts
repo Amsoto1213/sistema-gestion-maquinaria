@@ -30,8 +30,12 @@ export function indexarEvidencias(evidencias: Evidencia[]): Map<string, Evidenci
   return new Map(evidencias.map((e) => [`${e.entidadClientId}:${e.categoria}`, e]));
 }
 
-/** Firmas del control diario (HU-37): 1 la del operario, 2 la del representante de la obra. */
-const ORDEN_FIRMA = { operario: 1, representante: 2 } as const;
+/**
+ * Cada reporte lleva hasta dos firmas. Control diario (HU-37): 1 el operario, 2 el
+ * representante de la obra. Viajes y tanqueos: 1 quien recibe, 2 el conductor o el
+ * encargado que lo reporta (HU-38).
+ */
+const ORDEN_FIRMA = { operario: 1, representante: 2, recibe: 1, reporta: 2 } as const;
 
 export function firmaDe(evidencias: Evidencia[], quien: keyof typeof ORDEN_FIRMA): string | null {
   return evidencias.find((e) => e.categoria === 'firma' && e.orden === ORDEN_FIRMA[quien])?.url ?? null;

@@ -60,6 +60,9 @@ class _ViajeFormPageState extends ConsumerState<ViajeFormPage> {
   DateTime? _descargue;
   String? _firma;
   bool _sinFirma = false;
+
+  /// La firma de quien reporta (HU-38).
+  String? _firmaPropia;
   final _fotos = <String>[];
   String? _error;
   bool _guardando = false;
@@ -82,6 +85,7 @@ class _ViajeFormPageState extends ConsumerState<ViajeFormPage> {
       _obsCtrl.text = b.observaciones;
       _reciboCtrl.text = b.recibo;
       _firma = b.firma;
+      _firmaPropia = b.firmaConductor;
       _fotos.addAll(b.fotos);
     }
   }
@@ -100,6 +104,7 @@ class _ViajeFormPageState extends ConsumerState<ViajeFormPage> {
         recibo: _reciboCtrl.text,
         datosExtra: _respuestas.leer(widget.campos),
         firma: _sinFirma ? null : _firma,
+        firmaConductor: _firmaPropia,
         fotos: List.of(_fotos),
       );
 
@@ -130,6 +135,7 @@ class _ViajeFormPageState extends ConsumerState<ViajeFormPage> {
     }
     if (_receptorCtrl.text.trim().isEmpty) return 'Escriba quién recibe.';
     if (_firma == null && !_sinFirma) return 'Falta la firma de quien recibe.';
+    if (_firmaPropia == null) return 'Falta su firma.';
     return _respuestas.revisar(widget.campos);
   }
 
@@ -180,7 +186,7 @@ class _ViajeFormPageState extends ConsumerState<ViajeFormPage> {
     );
     if (ok != true) return;
     final captura = ref.read(capturaAdjuntosProvider);
-    for (final r in [_firma, ..._fotos]) {
+    for (final r in [_firma, _firmaPropia, ..._fotos]) {
       await captura.descartar(r);
     }
     await ref.read(viajeRepositoryProvider).descartarBorrador(b);
@@ -212,6 +218,17 @@ class _ViajeFormPageState extends ConsumerState<ViajeFormPage> {
   Future<void> _quitarFoto(String ruta) async {
     setState(() => _fotos.remove(ruta));
     await ref.read(capturaAdjuntosProvider).descartar(ruta);
+  }
+
+  Future<void> _firmarPropia() async {
+    final ruta = await ref.read(capturaAdjuntosProvider).firma(context, titulo: 'Su firma');
+    if (ruta == null) return;
+    final anterior = _firmaPropia;
+    setState(() {
+      _firmaPropia = ruta;
+      _error = null;
+    });
+    await ref.read(capturaAdjuntosProvider).descartar(anterior);
   }
 
   Future<void> _firmar() async {
@@ -340,6 +357,16 @@ class _ViajeFormPageState extends ConsumerState<ViajeFormPage> {
               }),
               title: const Text('No pudo firmar'),
             ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: (_firmaPropia == null ? OutlinedButton.icon : FilledButton.tonalIcon)(
+              key: const Key('firmar-propia'),
+              onPressed: _firmarPropia,
+              icon: Icon(_firmaPropia == null ? Icons.draw : Icons.check),
+              label: Text(_firmaPropia == null ? 'Su firma' : 'Su firma está lista (cambiar)'),
+            ),
+          ),
           const SizedBox(height: 12),
           Text('Fotos (${_fotos.length} de ${ViajeRepository.maxFotos})', style: const TextStyle(fontSize: 16)),
           const SizedBox(height: 8),

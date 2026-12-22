@@ -146,7 +146,7 @@ export function GeneralPage() {
             <Kpi titulo="Galones" valor={num(g.pago.total.galones, 3)} nota={g.pago.total.sinValor > 0 ? `${g.pago.total.tanqueos} tanqueos, ${g.pago.total.sinValor} sin precio` : `${g.pago.total.tanqueos} tanqueos`} />
             <Kpi titulo="Combustible" valor={pesos(g.pago.total.valor)} nota={`${pesos(g.pago.total.valor - g.pago.hyn.valor)} sin lo pagado por H&N`} />
             <Kpi titulo="Viajes" valor={num(g.viajes.length, 0)} />
-            <Kpi titulo="Recibos por buscar" valor={num(g.buscar.length, 0)} nota="Días sin registro, sin número o por revisar" />
+            <Kpi titulo="Recibos por buscar" valor={num(g.buscar.length, 0)} nota="Días sin registro o por revisar" />
           </div>
           {vacio && <p className="text-sm text-slate-500">No hay reportes en ese periodo.</p>}
           <section className="rounded-lg bg-white p-5 shadow-sm">

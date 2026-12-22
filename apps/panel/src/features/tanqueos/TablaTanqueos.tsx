@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
 import { CorreccionReporte } from '../correcciones/CorreccionReporte';
 import { EvidenciasReporte } from '../evidencias/EvidenciasReporte';
-import { ESTADOS, fechaCorta, horaColombia } from '../reportes/formato';
+import { ESTADOS, fechaCorta, horaColombia, textoRecibo } from '../reportes/formato';
 import type { Filtros } from '../reportes/filtros';
 import { marcarPago, textoDestino, textoPago, textoReceptor, totalesPago, traerTodoTanqueos, type TanqueoFila, type TotalPago } from './consulta';
 
@@ -157,7 +157,7 @@ export function TablaTanqueos({ filas, filtros, atenuada }: { filas: TanqueoFila
                   </button>
                 </td>
                 <td className="px-3 py-2 whitespace-nowrap">{fechaCorta(t.fecha)}</td>
-                <td className="px-3 py-2 whitespace-nowrap text-slate-600">{t.recibo ?? '—'}</td>
+                <td className="px-3 py-2 whitespace-nowrap text-slate-600">{textoRecibo('tanqueo', t)}</td>
                 <td className="px-3 py-2">{t.obra?.nombre ?? '—'}</td>
                 <td className="px-3 py-2 whitespace-nowrap" title={t.equipo?.tipo}>{textoDestino(t)}</td>
                 <td className="px-3 py-2 text-right">
@@ -185,7 +185,7 @@ export function TablaTanqueos({ filas, filtros, atenuada }: { filas: TanqueoFila
                 <tr className="border-b bg-slate-50">
                   <td colSpan={2} />
                   <td colSpan={COLUMNAS.length} className="space-y-3 px-3 py-3">
-                    <EvidenciasReporte clientId={t.client_id} etiquetaFirma="Firma de quien recibe" />
+                    <EvidenciasReporte clientId={t.client_id} quienReporta="Firma de quien despachó" />
                     <CorreccionReporte tabla="tanqueos" reporte={t} />
                   </td>
                 </tr>

@@ -52,6 +52,7 @@ describe('filasViajesParaExcel', () => {
         punto_descargue: null,
         receptor_nombre: 'Pedro',
         recibo: 'R-2040',
+        numero: 1,
         observaciones: null,
         estado: 'enviado',
         motivo_revision: null,

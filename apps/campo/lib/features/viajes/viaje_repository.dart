@@ -49,6 +49,7 @@ class NuevoViaje {
     this.recibo = '',
     this.datosExtra = const {},
     this.firma,
+    this.firmaConductor,
     this.fotos = const [],
   });
 
@@ -73,6 +74,9 @@ class NuevoViaje {
   /// Ruta de la firma de quien recibe; null = "Sin firma".
   final String? firma;
 
+  /// Ruta de la firma del conductor (HU-38); va con orden [ViajeRepository.ordenConductor].
+  final String? firmaConductor;
+
   /// Hasta [ViajeRepository.maxFotos].
   final List<String> fotos;
 
@@ -91,6 +95,7 @@ class NuevoViaje {
         'recibo': recibo,
         'datos_extra': datosExtra,
         'firma': firma,
+        'firma_conductor': firmaConductor,
         'fotos': fotos,
       };
 
@@ -113,6 +118,7 @@ class NuevoViaje {
           for (final MapEntry(:key, :value) in extra.entries) key: ?(value as Object?),
       },
       firma: j['firma'] as String?,
+      firmaConductor: j['firma_conductor'] as String?,
       fotos: [for (final f in (j['fotos'] as List? ?? const [])) f as String],
     );
   }
@@ -163,6 +169,9 @@ class ViajeRepository {
 
   static const tipo = 'viaje_material';
   static const maxFotos = 4;
+
+  /// La firma de quien recibe va con orden 1 y la del conductor con 2.
+  static const ordenConductor = 2;
 
   /// Va en observaciones cuando quien recibe no firmó: la administradora lo
   /// ve, y el viaje llega igual (regla 3).
@@ -251,6 +260,15 @@ class ViajeRepository {
           categoria: 'firma',
           ruta: viaje.firma!,
           mime: 'image/png',
+        ),
+      if (viaje.firmaConductor != null)
+        NuevoAdjunto(
+          entidad: tipo,
+          entidadClientId: clientId,
+          categoria: 'firma',
+          ruta: viaje.firmaConductor!,
+          mime: 'image/png',
+          orden: ordenConductor,
         ),
       for (var i = 0; i < viaje.fotos.length && i < maxFotos; i++)
         NuevoAdjunto(

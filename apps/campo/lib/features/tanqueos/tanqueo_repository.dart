@@ -33,6 +33,7 @@ class NuevoTanqueo {
     this.pagadoHyn,
     this.datosExtra = const {},
     this.firma,
+    this.firmaEncargado,
     this.fotos = const [],
   });
 
@@ -60,6 +61,9 @@ class NuevoTanqueo {
 
   /// Ruta de la firma; null = no pudo firmar.
   final String? firma;
+
+  /// Ruta de la firma de quien despacha (HU-38); va con orden [TanqueoRepository.ordenEncargado].
+  final String? firmaEncargado;
   final List<String> fotos;
 }
 
@@ -102,6 +106,9 @@ class TanqueoRepository {
 
   static const tipo = 'tanqueo';
   static const maxFotos = 4;
+
+  /// La firma de quien recibe va con orden 1 y la de quien despacha con 2.
+  static const ordenEncargado = 2;
   static const notaSinFirma = '(sin firma de quien recibe)';
 
   final ColaSalidaRepository cola;
@@ -148,6 +155,15 @@ class TanqueoRepository {
     await adjuntos?.registrar(clientId, [
       if (t.firma != null)
         NuevoAdjunto(entidad: tipo, entidadClientId: clientId, categoria: 'firma', ruta: t.firma!, mime: 'image/png'),
+      if (t.firmaEncargado != null)
+        NuevoAdjunto(
+          entidad: tipo,
+          entidadClientId: clientId,
+          categoria: 'firma',
+          ruta: t.firmaEncargado!,
+          mime: 'image/png',
+          orden: ordenEncargado,
+        ),
       for (var i = 0; i < t.fotos.length && i < maxFotos; i++)
         NuevoAdjunto(
           entidad: tipo,

@@ -8,7 +8,7 @@ export const MAX_EXPORTAR = 10_000;
 
 // Dos FK van a perfiles (operador y firmado_por): el embed nombra la del operador.
 const COLUMNAS = `
-  id, client_id, fecha, lectura_inicial, lectura_final, trabajado, hubo_standby,
+  id, client_id, fecha, lectura_inicial, lectura_final, trabajado, hubo_standby, horas_standby, numero,
   novedades, novedad_otro, observaciones, estado, motivo_revision,
   firmado_en, representante_nombre, representante_cedula, representante_firmado_en, capturado_en, recibido_en, actividad_otra, recibo, datos_extra,
   actividad:actividades(nombre),

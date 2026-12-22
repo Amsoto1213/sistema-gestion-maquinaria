@@ -5,7 +5,7 @@ vi.mock('../../lib/supabase', () => ({ supabase: {} }));
 
 import type { ReporteDiarioFila } from './consulta';
 import { COLUMNAS_EXCEL, filasParaExcel } from './excel';
-import { faltaFirmaObra } from './formato';
+import { faltaFirmaObra, textoRecibo, textoStandby } from './formato';
 
 const base: ReporteDiarioFila = {
   id: 'r-1',
@@ -15,6 +15,8 @@ const base: ReporteDiarioFila = {
   lectura_final: 1008.5,
   trabajado: 8.5,
   hubo_standby: true,
+  horas_standby: 2.5,
+  numero: 12,
   novedades: ['pinchado', 'otro'],
   novedad_otro: 'Manguera suelta',
   observaciones: null,
@@ -34,6 +36,21 @@ const base: ReporteDiarioFila = {
   obra: { nombre: 'Obra Prueba', responsable: 'Ing. Pérez', contratista: 'UT SLG 23' },
   operador: { nombre: 'Fredy', usuario: 'fredy' },
 };
+
+describe('número propio y standby (HU-38)', () => {
+  it('manda el recibo en papel; si no hay, el número del servidor', () => {
+    expect(textoRecibo('control', base)).toBe('3094');
+    expect(textoRecibo('control', { ...base, recibo: null })).toBe('H-0012');
+    expect(textoRecibo('viaje', { recibo: '', numero: 12345 })).toBe('V-12345');
+    // Una cuenta guardada antes de la HU-38 no trae número.
+    expect(textoRecibo('viaje', { recibo: null })).toBe('—');
+  });
+  it('las horas solo si las escribieron', () => {
+    expect(textoStandby(base)).toBe('Sí (2,5 h)');
+    expect(textoStandby({ hubo_standby: true, horas_standby: null })).toBe('Sí');
+    expect(textoStandby({ hubo_standby: false, horas_standby: null })).toBe('No');
+  });
+});
 
 describe('filasParaExcel', () => {
   it('una fila con tantas celdas como columnas', () => {
@@ -58,6 +75,7 @@ describe('filasParaExcel', () => {
     expect(celda('Tarifa hora')).toBe(140000);
     expect(celda('Valor horas')).toBe(1190000);
     expect(celda('Recibo')).toBe('3094');
+    expect(celda('Horas de standby')).toBe(2.5);
     expect(celda('Estado')).toBe('A revisar');
     expect(celda('Firmó por la obra')).toBe('Sin firma');
     // 15:05 UTC = 10:05 en Colombia

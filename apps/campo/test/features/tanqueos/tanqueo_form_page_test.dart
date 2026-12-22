@@ -55,12 +55,21 @@ void main() {
     ));
   }
 
+  Future<void> firmarPropia(WidgetTester tester) async {
+    await tester.scrollUntilVisible(find.byKey(const Key('firmar-propia')), 200, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.byKey(const Key('firmar-propia')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('firmar-propia')));
+  }
+
   /// La firma queda abajo en la lista: se baja hasta verla, como en el celular.
   Future<void> firmar(WidgetTester tester) async {
     await tester.scrollUntilVisible(find.byKey(const Key('firmar')), 200, scrollable: find.byType(Scrollable).first);
     await tester.ensureVisible(find.byKey(const Key('firmar')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('firmar')));
+    await tester.pumpAndSettle();
+    await firmarPropia(tester);
   }
 
   String error(WidgetTester tester) => tester.widget<Text>(find.byKey(const Key('error'))).data ?? '';
@@ -186,7 +195,14 @@ void main() {
     await tester.tap(find.byKey(const Key('sin-firma')));
     await tester.pump();
     await tester.tap(find.byKey(const Key('guardar')));
+    await tester.pump();
+    expect(error(tester), 'Falta su firma.');
+    await firmarPropia(tester);
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('guardar')));
+    await tester.pumpAndSettle();
+    final adj = await db.select(db.adjuntosPendientes).get();
+    expect(adj.single.orden, TanqueoRepository.ordenEncargado, reason: 'sin quien recibe, la del encargado no toma su lugar');
     final p = jsonDecode((await cola.pendientes()).single.payload) as Map<String, dynamic>;
     expect(p['lectura'], isNull);
     expect(p['equipo_id'], 'e3');

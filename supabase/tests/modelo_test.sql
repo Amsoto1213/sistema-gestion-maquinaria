@@ -1543,6 +1543,51 @@ select public._afirmar((select sum((x ->> 'controles_sin_firma')::int) = (select
                           from jsonb_array_elements(public.ejecutar_resumen('r6_disciplina_vobo', current_date - 45, current_date)) x),
   'R6 cuenta los controles sin la firma del representante');
 reset role;
+-- HU-38: número propio y horas de standby ---------------------------------------------------
+select public._como('op1');
+set local role authenticated;
+insert into public.reportes_diarios (client_id, operador_id, equipo_id, fecha, lectura_final, capturado_en, hubo_standby, horas_standby, numero)
+values ('00000000-0000-0000-0000-000000003801', auth.uid(), public._eq('EXC-01'), current_date, 9100, now() - interval '36 days', true, 2.5, 1),
+       ('00000000-0000-0000-0000-000000003802', auth.uid(), public._eq('EXC-01'), current_date, 9101, now() - interval '35 days', true, 300, null),
+       ('00000000-0000-0000-0000-000000003803', auth.uid(), public._eq('EXC-01'), current_date, 9102, now() - interval '34 days', false, 4, null);
+create temp table _num as select client_id, numero from public.reportes_diarios where client_id::text like '%0000000380_';
+insert into public.reportes_diarios (client_id, operador_id, equipo_id, fecha, lectura_final, capturado_en)
+values ('00000000-0000-0000-0000-000000003801', auth.uid(), public._eq('EXC-01'), current_date, 9100, now() - interval '36 days')
+on conflict (client_id) do nothing;
+insert into public.reportes_diarios (client_id, operador_id, equipo_id, fecha, lectura_final, capturado_en)
+values ('00000000-0000-0000-0000-000000003804', auth.uid(), public._eq('EXC-01'), current_date, 9103, now() - interval '33 days');
+select public._afirmar((select max(numero) - min(numero) = 3 and count(distinct numero) = 4 and min(numero) > 1 from public.reportes_diarios
+                         where client_id::text like '%0000000380_'),
+  'cada control recibe un número seguido, el celular no lo elige y reenviar no gasta números');
+select public._afirmar((select bool_and(case right(client_id::text, 1) when '1' then horas_standby = 2.5
+                                          when '2' then horas_standby is null and estado = 'a_revisar' and motivo_revision like '%horas de standby: 300%'
+                                          else horas_standby is null end)
+                          from public.reportes_diarios where client_id in (select client_id from _num)),
+  'las horas de standby se guardan; un valor imposible llega a revisar');
+reset role;
+select public._como('admin');
+set local role authenticated;
+update public.reportes_diarios set numero = 999999 where client_id = '00000000-0000-0000-0000-000000003801';
+select public.corregir_reporte('reportes_diarios', (select id from public.reportes_diarios where client_id = '00000000-0000-0000-0000-000000003801'),
+                               '{"horas_standby": 3}', 'Eran tres');
+select public._afirmar((select r.numero = n.numero and r.horas_standby = 3 from public.reportes_diarios r join _num n using (client_id)
+                         where client_id = '00000000-0000-0000-0000-000000003801'),
+  'el número no cambia aunque el reporte se corrija');
+do $$ begin
+  perform public.corregir_reporte('reportes_diarios', (select id from public.reportes_diarios where client_id = '00000000-0000-0000-0000-000000003801'),
+                                  '{"horas_standby": 30}', 'x');
+  raise exception 'FALLÓ: dejó corregir a más de 24 horas de standby';
+exception when raise_exception then
+  if sqlerrm like 'FALLÓ%' then raise; end if;
+end $$;
+select public.corregir_reporte('reportes_diarios', (select id from public.reportes_diarios where client_id = '00000000-0000-0000-0000-000000003801'),
+                               '{"hubo_standby": false}', 'No hubo');
+reset role;
+select public._afirmar((select horas_standby is null from public.reportes_diarios where client_id = '00000000-0000-0000-0000-000000003801')
+                   and not exists (select 1 from public.viajes_material where numero is null)
+                   and (select count(*) = count(distinct numero) from public.tanqueos)
+                   and (select bool_and(numero is not null) from public.viajes_por_cobrar),
+  'sin standby no quedan horas, y viajes y tanqueos también tienen número');
 -- Permisos: sin sesión no se llama ninguna función, tampoco las que se creen después.
 create function public._nueva() returns int language sql as 'select 1';
 select public._afirmar((select coalesce(string_agg(p.proname, ', '), '') = '' from pg_proc p

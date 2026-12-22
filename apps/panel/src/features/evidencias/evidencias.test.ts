@@ -18,5 +18,7 @@ describe('firmaDe (HU-37)', () => {
     const solo = [{ entidadClientId: 'r', categoria: 'firma', orden: 2, url: 'obra' }];
     expect(firmaDe(solo, 'operario')).toBeNull();
     expect(firmaDe(solo, 'representante')).toBe('obra');
+    expect(firmaDe(solo, 'recibe')).toBeNull();
+    expect(firmaDe(solo, 'reporta')).toBe('obra');
   });
 });

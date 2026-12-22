@@ -72,6 +72,8 @@ ResultadoControl validarControlDiario({
   int? actividadId,
   bool actividadOtra = false,
   String actividadOtraTexto = '',
+  bool huboStandby = false,
+  String horasStandbyTexto = '',
 }) {
   if (lecturaTexto.trim().isEmpty) {
     return const ResultadoControl.error('Escriba la lectura final.');
@@ -93,6 +95,14 @@ ResultadoControl validarControlDiario({
         'Son más de ${maxHoras.toStringAsFixed(0)} h desde la anterior. Revísela.',
       );
     }
+  }
+  // HU-38: el recibo de horas lleva cuántas fueron de standby.
+  if (huboStandby) {
+    final horas = leerLectura(horasStandbyTexto);
+    if (horas == null || horas <= 0) {
+      return const ResultadoControl.error('Escriba cuántas horas de standby. Ejemplo: 2,5');
+    }
+    if (horas > 24) return const ResultadoControl.error('Las horas de standby no pasan de 24.');
   }
   // Con el preoperacional de hoy en NO APTO el equipo no debió trabajar:
   // el día solo se reporta como varado o en mantenimiento (HU-11, regla

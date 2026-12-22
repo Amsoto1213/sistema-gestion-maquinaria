@@ -44,6 +44,7 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
   final _observacionesCtrl = TextEditingController();
   final _actividadOtraCtrl = TextEditingController();
   final _reciboCtrl = TextEditingController();
+  final _horasStandbyCtrl = TextEditingController();
   final _novedades = <NovedadDiaria>{};
   int? _actividadId;
   bool _actividadOtra = false;
@@ -93,6 +94,7 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
     _observacionesCtrl.dispose();
     _actividadOtraCtrl.dispose();
     _reciboCtrl.dispose();
+    _horasStandbyCtrl.dispose();
     super.dispose();
   }
 
@@ -199,6 +201,8 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
       actividadId: _actividadId,
       actividadOtra: _actividadOtra,
       actividadOtraTexto: _actividadOtraCtrl.text,
+      huboStandby: _standby,
+      horasStandbyTexto: _horasStandbyCtrl.text,
     );
     final error = resultado.error ?? _respuestas.revisar(_campos);
     if (error != null) {
@@ -245,7 +249,7 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
         '${fechaColombiaLegible(DateTime.now())} · ${asignacion.equipoCodigo}',
         '$_etiquetaLectura: ${formatoLectura(lectura)}',
         ?_textoTrabajado,
-        'Standby: ${_standby ? 'Sí' : 'No'}',
+        'Standby: ${_standby ? '${formatoLectura(leerLectura(_horasStandbyCtrl.text)!)} h' : 'No'}',
       ]),
     ));
     if (firma == null || !mounted) return;
@@ -290,6 +294,7 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
       asignacion: asignacion,
       lecturaFinal: lectura,
       huboStandby: _standby,
+      horasStandby: _standby ? leerLectura(_horasStandbyCtrl.text) : null,
       novedades: _novedades,
       novedadOtro: _otroCtrl.text,
       observaciones: _observacionesCtrl.text,
@@ -473,6 +478,14 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
             _cambio();
           },
         ),
+        if (_standby)
+          TextField(
+            key: const Key('horas-standby'),
+            controller: _horasStandbyCtrl,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(labelText: 'Horas de standby'),
+            onChanged: (_) => _cambio(),
+          ),
         const SizedBox(height: 8),
         const Text('Novedades', style: TextStyle(fontSize: 18)),
         Wrap(

@@ -22,7 +22,7 @@ const asignacion = AsignacionCampo(
   maxHoras: 24,
 );
 
-NuevoViaje viaje({int? material = 3, double m3 = 7.5, String? firma = '/tmp/f.png', List<String> fotos = const []}) =>
+NuevoViaje viaje({int? material = 3, double m3 = 7.5, String? firma = '/tmp/f.png', String? conductor, List<String> fotos = const []}) =>
     NuevoViaje(
       materialId: material,
       materialOtro: material == null ? ' Recebo ' : 'no va',
@@ -35,6 +35,7 @@ NuevoViaje viaje({int? material = 3, double m3 = 7.5, String? firma = '/tmp/f.pn
       receptorNombre: ' Pedro ',
       observaciones: '',
       firma: firma,
+      firmaConductor: conductor,
       fotos: fotos,
     );
 
@@ -182,9 +183,10 @@ void main() {
     expect(b.viaje.m3, 7.5);
     expect(b.viaje.horaCargue, DateTime.utc(2026, 12, 16, 13));
     // Se vuelve a guardar con más datos: mismo borrador.
-    expect(await repo.guardarBorrador(viaje: viaje(firma: '/f.png'), borrador: b), id);
+    expect(await repo.guardarBorrador(viaje: viaje(firma: '/f.png', conductor: '/c.png'), borrador: b), id);
     b = await repo.borrador();
     expect(b!.viaje.firma, '/f.png');
+    expect(b.viaje.firmaConductor, '/c.png');
 
     await repo.enviar(asignacion: asignacion, viaje: b.viaje, borrador: b);
     expect(await repo.borrador(), isNull);

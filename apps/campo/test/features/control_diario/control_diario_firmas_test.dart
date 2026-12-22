@@ -143,6 +143,24 @@ void main() {
     expect(find.byKey(const Key('abrir-sin-firma')), findsNothing);
   });
 
+  testWidgets('con standby pide las horas, las muestra a la obra y viajan', (tester) async {
+    await abrir(tester);
+    await tester.enterText(lectura, '1008');
+    expect(find.byKey(const Key('horas-standby')), findsNothing);
+    await tocar(tester, find.text('¿Hubo standby?'));
+    await tocar(tester, find.byKey(const Key('firmar-operario')));
+    expect(find.text('Escriba cuántas horas de standby. Ejemplo: 2,5'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('horas-standby')), '2,5');
+    await tocar(tester, find.byKey(const Key('firmar-operario')));
+    await tocar(tester, find.byKey(const Key('firmar-obra')));
+    expect(find.text('Standby: 2,5 h'), findsOneWidget);
+    await firmaLaObra(tester);
+    await tocar(tester, enviar);
+    final p = jsonDecode((await cola.deTipo('reporte_diario')).single.payload) as Map<String, dynamic>;
+    expect(p['hubo_standby'], isTrue);
+    expect(p['horas_standby'], 2.5);
+  });
+
   testWidgets('si cambia la lectura, las firmas se borran', (tester) async {
     await abrir(tester);
     await tester.enterText(lectura, '1008');
