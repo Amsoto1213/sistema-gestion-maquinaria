@@ -11,7 +11,7 @@
  * NO APTO, Varado, Exportar…) se leen igual de bien sobre fondo oscuro, y los
  * colores de estado deben seguir siendo los mismos en los dos temas.
  *
- * sin-cambio: text-white bg-indigo-600 bg-indigo-700 hover:bg-indigo-600 bg-red-600 bg-amber-500 bg-emerald-600 hover:bg-emerald-700 bg-slate-500 bg-slate-600 bg-slate-700 bg-slate-800 hover:bg-slate-700 */
+ * sin-cambio: text-white bg-red-600 bg-amber-500 bg-emerald-600 hover:bg-emerald-700 bg-slate-500 bg-slate-600 bg-slate-700 bg-slate-800 hover:bg-slate-700 */
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -81,7 +81,13 @@
   .dark .border-sky-300 { border-color: color-mix(in oklab, var(--color-sky-500) 50%, transparent); }
   .dark .text-sky-900 { color: var(--color-sky-100); }
 
-  /* Enlaces y sección activa (índigo) */
+  /* Botones principales, enlaces y sección activa (azules de H&N, ver index.css).
+     El marino se perdería contra el fondo oscuro: los botones se aclaran. */
+  .dark .bg-indigo-600 { background-color: #3a659f; }
+  .dark .bg-indigo-700 { background-color: #3a659f; }
+  @media (hover: hover) {
+    .dark .hover\:bg-indigo-600:hover { background-color: var(--color-indigo-500); }
+  }
   .dark .bg-indigo-50 { background-color: color-mix(in oklab, var(--color-indigo-500) 20%, transparent); }
   .dark .text-indigo-700 { color: var(--color-indigo-300); }
   .dark .text-indigo-800 { color: var(--color-indigo-200); }

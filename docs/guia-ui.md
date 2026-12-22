@@ -46,3 +46,20 @@ clase de color que no está allí, `tema.test.ts` falla: agréguela al archivo (
 su lista `sin-cambio` si ya se lee bien sobre fondo oscuro). Las insignias de
 estado (APTO, RESTR., NO APTO, Varado…) conservan su color en los dos temas, y
 firmas y recuadro de firma siguen en blanco.
+
+## 5. Colores de H&N (panel, app y página web)
+
+Salen del logo: azul marino `#12223A` y naranja `#E3843A` → `#C25A28`. Están en
+`apps/panel/src/index.css`, `apps/campo/lib/core/tema/tema.dart` y
+`sitio/estilos.css`; si uno cambia, cambian los tres.
+
+- **Marino:** encabezado, barra superior y botón principal, siempre con texto
+  blanco. En modo oscuro el botón del panel se aclara para que no se pierda.
+- **Naranja:** solo adorno de marca (símbolo, franja, sección activa). Nunca en
+  botones, avisos ni estados: el ámbar ya dice "restringido / a revisar" y el
+  rojo "no apto", y se confundirían.
+- **Clases `indigo-*` del panel:** la escala está reemplazada por azules de la
+  marca. Use `bg-indigo-600` para el botón principal y `text-indigo-700` para
+  enlaces; salen con los colores de H&N en los dos temas.
+- **Logo:** solo el símbolo con el texto "H&N". El logo completo que hay dice
+  "CONTRUCTORES", sin la S; no usarlo hasta tener uno corregido.

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/cola/escucha_red.dart';
 import 'core/cola/segundo_plano.dart';
 import 'core/supabase/supabase_config.dart';
+import 'core/tema/tema.dart';
 import 'features/inicio/app_router_gate.dart';
 
 Future<void> main() async {
@@ -26,7 +27,7 @@ class CampoApp extends ConsumerWidget {
     return MaterialApp(
       title: 'H&N Maquinaria',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.indigo),
+      theme: temaHyn(),
       home: const AppRouterGate(),
     );
   }
