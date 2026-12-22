@@ -7,7 +7,7 @@ import type { Filtros } from '../reportes/filtros';
 import { marcarPago, textoDestino, textoPago, textoReceptor, totalesPago, traerTodoTanqueos, type TanqueoFila, type TotalPago } from './consulta';
 
 const num = (v: number | null, dec = 1) => (v === null ? '—' : Number(v).toLocaleString('es-CO', { maximumFractionDigits: dec }));
-const COLUMNAS = ['Fecha', 'Recibo', 'Obra', 'Equipo', 'Lectura', 'Combustible', 'Ciudad', 'Galones', 'Precio galón', 'Valor', 'Quién pagó', 'Despachó', 'Recibió', 'Estado', 'Hora'];
+const COLUMNAS = ['Fecha', 'Recibo', 'Obra', 'Equipo', 'Lectura', 'Combustible', 'Ciudad', 'Galones', 'Precio galón', 'Valor total', 'Quién pagó', 'Despachó', 'Recibió', 'Estado', 'Hora'];
 
 const boton = 'w-28 shrink-0 rounded-md border border-slate-300 px-3 py-1 text-slate-700 hover:bg-slate-50 disabled:opacity-40';
 
@@ -32,7 +32,7 @@ function TotalesPago({ filtros }: { filtros: Filtros }) {
       <table className="text-left">
         <thead className="text-slate-600">
           <tr>
-            {['Quién pagó', 'Tanqueos', 'Galones', 'Valor'].map((x) => (
+            {['Quién pagó', 'Tanqueos', 'Galones', 'Valor total'].map((x) => (
               <th key={x} className="pr-6 font-medium">{x}</th>
             ))}
           </tr>
@@ -187,7 +187,10 @@ export function TablaTanqueos({ filas, filtros, atenuada }: { filas: TanqueoFila
                   <td colSpan={2} />
                   <td colSpan={COLUMNAS.length} className="space-y-3 px-3 py-3">
                     <EvidenciasReporte clientId={t.client_id} quienReporta="Firma de quien despachó" />
-                    <CorreccionReporte tabla="tanqueos" reporte={t} />
+                    <CorreccionReporte
+                      tabla="tanqueos"
+                      reporte={{ ...t, entregado_a_nombre: t.entregado_a_nombre ?? t.receptor?.nombre ?? null }}
+                    />
                   </td>
                 </tr>
               )}

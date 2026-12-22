@@ -3,8 +3,18 @@ import { horaColombia } from "../reportes/formato";
 
 /** HU-23: lo que la administradora puede corregir de cada reporte, con motivo. */
 export type TablaReporte = "reportes_diarios" | "tanqueos" | "viajes_material";
-export type TipoCampo = "numero" | "texto" | "si_no" | "pago";
-export type Campo = { campo: string; etiqueta: string; tipo: TipoCampo; /** No se puede dejar vacío si ya tenía dato. */ obligatorio?: true };
+export type TipoCampo = "numero" | "texto" | "si_no" | "pago" | "lista";
+export type Campo = {
+  campo: string;
+  etiqueta: string;
+  tipo: TipoCampo;
+  /** No se puede dejar vacío si ya tenía dato. */
+  obligatorio?: true;
+  /** Para `lista`: opciones fijas [valor, texto] o el catálogo de donde salen. */
+  opciones?: [string, string][] | "equipos" | "obras";
+  /** Para `lista`: qué significa dejarla vacía. Sin esto no se ofrece. */
+  vacio?: string;
+};
 
 export const CAMPOS: Record<TablaReporte, Campo[]> = {
   reportes_diarios: [
@@ -14,12 +24,16 @@ export const CAMPOS: Record<TablaReporte, Campo[]> = {
     { campo: "observaciones", etiqueta: "Observaciones", tipo: "texto" },
   ],
   tanqueos: [
+    { campo: "equipo_id", etiqueta: "Máquina", tipo: "lista", opciones: "equipos", vacio: "Bodega" },
+    { campo: "obra_id", etiqueta: "Obra", tipo: "lista", opciones: "obras", vacio: "Sin obra" },
     { campo: "lectura", etiqueta: "Lectura", tipo: "numero" },
-    { campo: "galones", etiqueta: "Galones", tipo: "numero" },
+    { campo: "combustible", etiqueta: "Combustible", tipo: "lista", opciones: [["ACPM", "ACPM"], ["gasolina", "Gasolina"]] },
+    { campo: "galones", etiqueta: "Galones", tipo: "numero", obligatorio: true },
     { campo: "precio_galon", etiqueta: "Precio del galón", tipo: "numero", obligatorio: true },
     { campo: "ciudad", etiqueta: "Ciudad", tipo: "texto", obligatorio: true },
-    { campo: "valor_cop", etiqueta: "Valor", tipo: "numero" },
+    { campo: "valor_cop", etiqueta: "Valor total", tipo: "numero" },
     { campo: "recibo", etiqueta: "Recibo", tipo: "texto" },
+    { campo: "entregado_a_nombre", etiqueta: "Quién recibió", tipo: "texto", obligatorio: true },
     { campo: "pagado_hyn", etiqueta: "Quién pagó", tipo: "pago" },
   ],
   viajes_material: [
@@ -72,6 +86,24 @@ export function valoresDe(tabla: TablaReporte, r: Original): Valores {
 const leerNumero = (t: string) =>
   /^\d+([.,]\d+)?$/.test(t.trim()) ? Number(t.trim().replace(",", ".")) : NaN;
 
+const totalTanqueo = (galones: unknown, precio: unknown): number | null => {
+  const [g, p] = [galones, precio].map((v) => leerNumero(String(v ?? "")));
+  return Number.isFinite(g) && Number.isFinite(p) ? Math.round(g * p) : null;
+};
+
+/** El valor total del tanqueo es otro que galones × precio: lo escribió alguien. */
+export function valorAMano(r: Original): boolean {
+  if (r.valor_cop === null || r.valor_cop === undefined) return false;
+  const total = totalTanqueo(r.galones, r.precio_galon);
+  return total === null || Math.abs(Number(r.valor_cop) - total) > 1;
+}
+
+/** Al cambiar galones o precio, el valor total se vuelve a calcular como en el celular. */
+export function conValorTotal(valores: Valores): Valores {
+  const total = totalTanqueo(valores.galones, valores.precio_galon);
+  return total === null ? valores : { ...valores, valor_cop: String(total) };
+}
+
 /** Solo lo que cambió, listo para corregir_reporte. Devuelve el primer error en palabras. */
 export function armarCambios(
   tabla: TablaReporte,
@@ -86,7 +118,7 @@ export function armarCambios(
     let nuevo: unknown;
     if (c.tipo === "si_no") nuevo = texto === "si";
     else if (c.tipo === "pago") nuevo = texto === "" ? null : texto === "si";
-    else if (c.tipo === "texto") nuevo = texto === "" ? null : texto;
+    else if (c.tipo === "texto" || c.tipo === "lista") nuevo = texto === "" ? null : texto;
     else if (texto === "") nuevo = null;
     else {
       const n = leerNumero(texto);
@@ -172,8 +204,19 @@ export async function traerCambios(
   }));
 }
 
-/** Un valor del historial en palabras. */
-export function textoValor(campo: string, v: unknown): string {
+/** Un valor del historial en palabras. `nombres` traduce los ids de máquinas y obras. */
+export function textoValor(
+  campo: string,
+  v: unknown,
+  nombres: ReadonlyMap<string, string> = new Map(),
+): string {
+  if (campo === "equipo_id" || campo === "obra_id")
+    return v
+      ? (nombres.get(String(v)) ?? "otra")
+      : campo === "equipo_id"
+        ? "Bodega"
+        : "Sin obra";
+  if (campo === "combustible") return v === "gasolina" ? "Gasolina" : "ACPM";
   if (campo === "pagado_hyn")
     return v === true ? "H&N" : v === false ? "Por cobrar" : "Sin marcar";
   if (v === null || v === undefined || v === "") return "vacío";

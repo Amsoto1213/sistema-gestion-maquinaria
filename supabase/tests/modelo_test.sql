@@ -514,6 +514,14 @@ select public.corregir_reporte('tanqueos', (select id from public.tanqueos where
                                '{"pagado_hyn": false}'::jsonb, 'Lo cobró la estación');
 select public._afirmar((select pagado_hyn = false from public.tanqueos where client_id = '00000000-0000-0000-0000-0000000032a1'),
   'quién pagó se corrige con motivo');
+select public.corregir_reporte('tanqueos', (select id from public.tanqueos where client_id = '00000000-0000-0000-0000-0000000032a1'),
+                               jsonb_build_object('equipo_id', null, 'obra_id', (select id from public.obras order by nombre limit 1),
+                                                  'combustible', 'gasolina', 'galones', 12, 'valor_cop', 130080, 'entregado_a_nombre', 'Bodeguero'),
+                               'Era para la bodega');
+select public._afirmar((select equipo_id is null and obra_id = (select id from public.obras order by nombre limit 1)
+                               and combustible = 'gasolina' and galones = 12 and valor_cop = 130080 and entregado_a_nombre = 'Bodeguero'
+                          from public.tanqueos where client_id = '00000000-0000-0000-0000-0000000032a1'),
+  'la administradora corrige máquina, obra, combustible, galones, valor total y quién recibió');
 reset role;
 -- No cuentan en los totales que revisan las pruebas de más abajo
 delete from public.tanqueos where client_id::text like '%0032a_';

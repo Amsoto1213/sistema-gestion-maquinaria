@@ -12,7 +12,7 @@ import { calcular, hojasGeneral, type DatosGeneral } from './general';
 
 const comun = { client_id: 'c', estado: 'enviado' as const, motivo_revision: null, datos_extra: {}, recibido_en: '2026-12-22T00:00:00Z' };
 const tanqueos: TanqueoFila[] = TANQUEOS.map(([fecha, recibo, codigo, galones, precio, valor, lectura, hyn], i) => ({
-  ...comun, id: `t${i}`, numero: i + 1, fecha, recibo, galones, precio_galon: precio, ciudad: null, valor_cop: Math.round(valor), lectura,
+  ...comun, equipo_id: null, obra_id: null, id: `t${i}`, numero: i + 1, fecha, recibo, galones, precio_galon: precio, ciudad: null, valor_cop: Math.round(valor), lectura,
   pagado_hyn: hyn ? true : null, combustible: 'ACPM', entregado_a_nombre: 'X', capturado_en: `${fecha}T15:00:00Z`,
   equipo: codigo ? { id: codigo, codigo, tipo: 'T', placa: null, unidad: 'h' } : null, obra: { nombre: 'Mahates' }, despachador: null as never, receptor: null,
 }));

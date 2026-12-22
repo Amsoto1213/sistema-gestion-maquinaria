@@ -70,7 +70,6 @@ class RespuestasExtra {
   RespuestasExtra([Map<String, Object> iniciales = const {}]) : _valores = {...iniciales};
 
   final Map<String, Object> _valores;
-  String? _avisado;
 
   Object? operator [](String id) => _valores[id];
 
@@ -105,8 +104,9 @@ class RespuestasExtra {
   }
 
   /// El problema que hay que mostrar antes de enviar, o null si puede salir.
-  /// Un número mal escrito se corrige; un ítem obligatorio vacío solo se avisa
-  /// una vez: al tocar de nuevo, el reporte sale sin él (regla 3).
+  /// Solo un número mal escrito lo detiene. Un ítem obligatorio vacío se avisa
+  /// en el mismo ítem ([falta]) y el reporte sale con un solo toque: la oficina
+  /// lo ve "Sin responder" (regla 3).
   String? revisar(List<CampoFormulario> campos) {
     for (final c in campos) {
       final v = _valores[c.id];
@@ -114,14 +114,11 @@ class RespuestasExtra {
         return 'Revise ${c.etiqueta}: solo números.';
       }
     }
-    final faltan = [for (final c in campos) if (c.obligatorio && _valores[c.id] == null) c.etiqueta];
-    if (faltan.isEmpty) return null;
-    final clave = faltan.join('|');
-    if (_avisado == clave) return null;
-    _avisado = clave;
-    final cuales = faltan.length == 1 ? faltan.first : '${faltan.first} y ${faltan.length - 1} más';
-    return 'Falta: $cuales. Si no lo tiene, toque otra vez.';
+    return null;
   }
+
+  /// El ítem es obligatorio y todavía no tiene respuesta.
+  bool falta(CampoFormulario c) => c.obligatorio && _valores[c.id] == null;
 
   static double? _numero(String texto) {
     final n = double.tryParse(texto.trim().replaceAll(',', '.'));

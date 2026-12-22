@@ -141,6 +141,7 @@ class _ViajeFormPageState extends ConsumerState<ViajeFormPage> {
   }
 
   Future<void> _guardar() async {
+    if (_guardando) return;
     final error = _validar();
     if (error != null) {
       setState(() => _error = error);
@@ -160,6 +161,7 @@ class _ViajeFormPageState extends ConsumerState<ViajeFormPage> {
   }
 
   Future<void> _guardarBorrador() async {
+    if (_guardando) return;
     final error = _validarCargue();
     if (error != null) {
       setState(() => _error = error);
@@ -420,7 +422,7 @@ class _ViajeFormPageState extends ConsumerState<ViajeFormPage> {
                       height: 52,
                       child: OutlinedButton(
                         key: const Key('borrador'),
-                        onPressed: _guardando ? null : _guardarBorrador,
+                        onPressed: _guardarBorrador,
                         child: const Text('Guardar y seguir', textAlign: TextAlign.center),
                       ),
                     ),
@@ -431,8 +433,9 @@ class _ViajeFormPageState extends ConsumerState<ViajeFormPage> {
                       height: 52,
                       child: FilledButton(
                         key: const Key('guardar'),
-                        onPressed: _guardando ? null : _guardar,
-                        child: const Text('Enviar viaje', style: TextStyle(fontSize: 18)),
+                        // Nunca se apaga: mientras guarda, otro toque no hace nada.
+                        onPressed: _guardar,
+                        child: Text(_guardando ? 'Guardando…' : 'Enviar viaje', style: const TextStyle(fontSize: 18)),
                       ),
                     ),
                   ),

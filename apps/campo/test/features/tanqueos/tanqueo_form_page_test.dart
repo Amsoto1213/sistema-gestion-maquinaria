@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:campo/core/adjuntos/adjuntos_repository.dart';
 import 'package:campo/core/adjuntos/captura.dart';
 import 'package:campo/core/cola/cola_salida_repository.dart';
+import 'package:campo/core/cola/espera_envio.dart';
 import 'package:campo/core/db/app_database.dart';
 import 'package:campo/core/providers.dart';
 import 'package:campo/features/items/campos_formulario.dart';
@@ -41,14 +43,14 @@ void main() {
   });
   tearDown(() => db.close());
 
-  Future<void> abrir(WidgetTester tester, EquipoTanqueo e, {List<CampoFormulario> campos = const []}) async {
+  Future<void> abrir(WidgetTester tester, EquipoTanqueo e, {List<CampoFormulario> campos = const [], Future<void> Function()? vaciar}) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(ProviderScope(
       overrides: [
         tanqueoRepositoryProvider.overrideWithValue(TanqueoRepository(
-            cola: cola, vaciarCola: () async => throw Exception('sin señal'), adjuntos: AdjuntosRepository(db))),
+            cola: cola, vaciarCola: vaciar ?? () async => throw Exception('sin señal'), adjuntos: AdjuntosRepository(db))),
         capturaAdjuntosProvider.overrideWithValue(_CapturaFalsa()),
       ],
       child: MaterialApp(home: TanqueoFormPage(equipo: e, despachadoPor: 'comb-1', campos: campos)),
@@ -131,7 +133,7 @@ void main() {
     expect(p['pagado_hyn'], false);
   });
 
-  testWidgets('ítem obligatorio sin responder: avisa una vez y el tanqueo sale igual', (tester) async {
+  testWidgets('ítem obligatorio sin responder: lo señala y el tanqueo sale con un solo toque', (tester) async {
     await abrir(tester, rana, campos: const [
       CampoFormulario(id: 'i1', etiqueta: 'Bomba', tipo: TipoCampo.texto, obligatorio: true),
       CampoFormulario(id: 'i2', etiqueta: 'Factura', tipo: TipoCampo.numero),
@@ -144,15 +146,11 @@ void main() {
     await tester.enterText(find.byKey(const Key('item-i2')), '140');
     await tester.pumpAndSettle();
     expect(find.text('140'), findsOneWidget);
+    expect(find.text('Falta responder'), findsOneWidget);
     await tester.scrollUntilVisible(find.byKey(const Key('recibe')), 200, scrollable: find.byType(Scrollable).first);
     await tester.enterText(find.byKey(const Key('recibe')), 'Pedro');
     await firmar(tester);
     await tester.pumpAndSettle();
-    final boton = tester.getTopLeft(find.byKey(const Key('guardar')));
-    await tester.tap(find.byKey(const Key('guardar')));
-    await tester.pump();
-    expect(error(tester), startsWith('Falta: Bomba'));
-    expect(tester.getTopLeft(find.byKey(const Key('guardar'))), boton);
     await tester.tap(find.byKey(const Key('guardar')));
     await tester.pumpAndSettle();
     final p = jsonDecode((await cola.pendientes()).single.payload) as Map<String, dynamic>;
@@ -226,7 +224,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('precio')), '10880');
     await tester.enterText(find.byKey(const Key('ciudad')), 'Cartagena');
     await tester.pump();
-    expect(find.text('Valor: \$599.999 (galones × precio)'), findsOneWidget);
+    expect(find.text('Valor total: \$599.999 (galones × precio)'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('recibo')), '140');
     await firmar(tester);
     await tester.pumpAndSettle();
@@ -237,5 +235,24 @@ void main() {
     expect(p['precio_galon'], 10880);
     expect(p['valor_cop'], 599999);
     expect(p['recibo'], '140');
+  });
+
+  testWidgets('red lenta: un toque basta, el botón no se apaga y no se duplica', (tester) async {
+    await abrir(tester, rana, vaciar: () => Completer<void>().future); // la red nunca contesta
+    await tester.enterText(find.byKey(const Key('galones')), '2');
+    await tester.enterText(find.byKey(const Key('precio')), '15000');
+    await tester.enterText(find.byKey(const Key('ciudad')), 'Cartagena');
+    await tester.enterText(find.byKey(const Key('recibe')), 'Pedro');
+    await firmar(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('guardar')));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Guardando…'), findsOneWidget);
+    expect(tester.widget<FilledButton>(find.byKey(const Key('guardar'))).onPressed, isNotNull);
+    await tester.tap(find.byKey(const Key('guardar')));
+    await tester.pump(topeEsperaEnvio);
+    await tester.pumpAndSettle();
+    expect(find.byType(TanqueoFormPage), findsNothing);
+    expect(await cola.pendientes(), hasLength(1));
   });
 }

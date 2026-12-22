@@ -112,6 +112,7 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
   }
 
   Future<void> _guardar() async {
+    if (_guardando) return;
     final error = _validar();
     if (error != null) {
       setState(() => _error = error);
@@ -230,11 +231,11 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
           const SizedBox(height: 12),
           _campo(_ciudad, 'Ciudad del combustible', key: 'ciudad', ayuda: 'Donde tanqueó o de donde viene', maximo: 60),
           const SizedBox(height: 12),
-          _campo(_valor, 'Valor en pesos (opcional)', key: 'valor', numero: true),
+          _campo(_valor, 'Valor total (opcional)', key: 'valor', numero: true),
           if (_valorSugerido != null)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Text('Valor: \$${formatoPesos(_valorSugerido!)} (galones × precio)',
+              child: Text('Valor total: \$${formatoPesos(_valorSugerido!)} (galones × precio)',
                   key: const Key('valor-sugerido'), style: const TextStyle(color: Colors.black54)),
             ),
           const SizedBox(height: 12),
@@ -331,8 +332,9 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
                 height: 52,
                 child: FilledButton(
                   key: const Key('guardar'),
-                  onPressed: _guardando ? null : _guardar,
-                  child: const Text('Guardar tanqueo', style: TextStyle(fontSize: 18)),
+                  // Nunca se apaga: mientras guarda, otro toque no hace nada.
+                  onPressed: _guardar,
+                  child: Text(_guardando ? 'Guardando…' : 'Guardar tanqueo', style: const TextStyle(fontSize: 18)),
                 ),
               ),
             ],

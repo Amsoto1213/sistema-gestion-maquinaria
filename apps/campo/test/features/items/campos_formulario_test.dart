@@ -62,16 +62,19 @@ void main() {
       expect(r.revisar(const [metros]), isNotNull);
     });
 
-    test('un obligatorio vacío se avisa una vez y después sale', () {
+    test('un obligatorio vacío se señala, pero no detiene el envío', () {
       final r = RespuestasExtra();
-      expect(r.revisar(const [bomba]), 'Falta: Bomba. Si no lo tiene, toque otra vez.');
+      expect(r.falta(bomba), isTrue);
+      expect(r.falta(metros), isFalse);
       expect(r.revisar(const [bomba]), isNull);
       expect(r.leer(const [bomba]), isEmpty);
+      r.poner('b', 'Mahates');
+      expect(r.falta(bomba), isFalse);
     });
 
     test('un "No" es una respuesta', () {
       const c = CampoFormulario(id: 's', etiqueta: 'Peaje', tipo: TipoCampo.siNo, obligatorio: true);
-      expect((RespuestasExtra()..poner('s', false)).revisar(const [c]), isNull);
+      expect((RespuestasExtra()..poner('s', false)).falta(c), isFalse);
     });
 
     test('retoma un borrador y conserva el ítem que ya quitaron', () {

@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../core/adjuntos/adjuntos_repository.dart';
 import '../../core/cola/cola_salida_repository.dart';
+import '../../core/cola/espera_envio.dart';
 import '../../core/datos_campo/asignacion_campo.dart';
 import '../control_diario/fecha_colombia.dart';
 
@@ -281,15 +282,11 @@ class ViajeRepository {
         ),
     ]);
     await programarEnvio?.call();
-    await intentarEnviar();
+    await intentarEnviar(tope: topeEsperaEnvio);
     return clientId;
   }
 
-  Future<void> intentarEnviar() async {
-    try {
-      await vaciarCola();
-    } catch (_) {}
-  }
+  Future<void> intentarEnviar({Duration? tope}) => vaciarSinFallar(vaciarCola, tope: tope);
 
   /// Los viajes de hoy (fecha de Colombia) guardados en este celular, el más
   /// reciente primero. Funciona sin señal. [materiales] da el nombre.

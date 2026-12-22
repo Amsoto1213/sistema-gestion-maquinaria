@@ -80,8 +80,13 @@ class _InicioCombustiblePageState extends ConsumerState<InicioCombustiblePage> {
     if (guardado == true && mounted) {
       final ultimo = _hoy.isEmpty ? null : _hoy.first;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(ultimo?.enviado == true ? 'Tanqueo enviado.' : 'Tanqueo guardado. Sale solo cuando haya señal.'),
+        content: Text(ultimo?.enviado == true ? 'Tanqueo enviado.' : 'Tanqueo guardado. Se está enviando; sin señal, sale solo.'),
       ));
+      // Lo que siga subiendo por detrás: al terminar, la lista lo dice.
+      if (ultimo?.enviado != true) {
+        await ref.read(tanqueoRepositoryProvider).intentarEnviar();
+        if (mounted) await _cargar();
+      }
     }
   }
 

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../lib/supabase', () => ({ supabase: {} }));
 
-import { armarCambios, etiquetaCampo, textoValor, validarMotivo, valoresDe } from './correcciones';
+import { armarCambios, conValorTotal, etiquetaCampo, textoValor, validarMotivo, valorAMano, valoresDe } from './correcciones';
 
 describe('HU-23: corregir un reporte', () => {
   const control = { id: 'r1', estado: 'a_revisar', lectura_final: 1040, hubo_standby: false, recibo: null, observaciones: null };
@@ -38,6 +38,25 @@ describe('HU-23: corregir un reporte', () => {
     expect(textoValor('pagado_hyn', null)).toBe('Sin marcar');
     expect(textoValor('pagado_hyn', false)).toBe('Por cobrar');
   });
+  it('la administradora corrige todos los datos del tanqueo', () => {
+    const t = { id: 't1', estado: 'enviado', equipo_id: 'e1', obra_id: 'o1', combustible: 'ACPM', galones: 10, precio_galon: 10000, ciudad: 'Mahates', valor_cop: 100000, entregado_a_nombre: 'Pedro' };
+    const v = valoresDe('tanqueos', t);
+    expect(armarCambios('tanqueos', t, v)).toEqual({ ok: true, cambios: {} });
+    expect(armarCambios('tanqueos', t, { ...v, equipo_id: '', obra_id: 'o2', combustible: 'gasolina', entregado_a_nombre: 'Luis', valor_cop: '99000' })).toEqual({
+      ok: true,
+      cambios: { equipo_id: null, obra_id: 'o2', combustible: 'gasolina', entregado_a_nombre: 'Luis', valor_cop: 99000 },
+    });
+    expect(armarCambios('tanqueos', t, { ...v, galones: '' })).toMatchObject({ ok: false });
+    expect(armarCambios('tanqueos', t, { ...v, entregado_a_nombre: '' })).toMatchObject({ ok: false });
+  });
+  it('el valor total sigue a galones × precio, salvo que lo hayan escrito a mano', () => {
+    expect(valorAMano({ galones: 10, precio_galon: 10000, valor_cop: 100000 })).toBe(false);
+    expect(valorAMano({ galones: 10, precio_galon: 10000, valor_cop: null })).toBe(false);
+    expect(valorAMano({ galones: 10, precio_galon: 10000, valor_cop: 95000 })).toBe(true);
+    expect(valorAMano({ galones: 10, precio_galon: null, valor_cop: 95000 })).toBe(true);
+    expect(conValorTotal({ galones: '12,5', precio_galon: '10000', valor_cop: '100000' }).valor_cop).toBe('125000');
+    expect(conValorTotal({ galones: '', precio_galon: '10000', valor_cop: '100000' }).valor_cop).toBe('100000');
+  });
   it('el motivo es obligatorio', () => {
     expect(validarMotivo('  ')).not.toBeNull();
     expect(validarMotivo('Confirmado por teléfono')).toBeNull();
@@ -48,5 +67,8 @@ describe('HU-23: corregir un reporte', () => {
     expect(textoValor('estado', 'anulado')).toBe('Anulado');
     expect(textoValor('hubo_standby', true)).toBe('Sí');
     expect(textoValor('observaciones', null)).toBe('vacío');
+    expect(textoValor('equipo_id', 'e1', new Map([['e1', 'EXC-02']]))).toBe('EXC-02');
+    expect(textoValor('equipo_id', null)).toBe('Bodega');
+    expect(textoValor('obra_id', null)).toBe('Sin obra');
   });
 });

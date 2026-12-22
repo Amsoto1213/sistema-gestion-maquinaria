@@ -116,11 +116,13 @@ class _InicioConductorPageState extends ConsumerState<InicioConductorPage> {
     final ultimo = _viajes.isEmpty ? null : _viajes.first;
     final texto = switch (salida) {
       SalidaViaje.enviado =>
-        ultimo?.enviado == true ? 'Viaje enviado.' : 'Viaje guardado. Sale solo cuando haya señal.',
+        ultimo?.enviado == true ? 'Viaje enviado.' : 'Viaje guardado. Se está enviando; sin señal, sale solo.',
       SalidaViaje.borrador => 'Viaje guardado en el celular. Termínelo al descargar.',
       SalidaViaje.descartado => 'Viaje descartado.',
     };
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texto)));
+    // Lo que siga subiendo por detrás: al terminar, la lista lo dice.
+    if (salida == SalidaViaje.enviado && ultimo?.enviado != true) await _alVolverLaRed();
   }
 
   @override

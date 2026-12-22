@@ -277,6 +277,7 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
   }
 
   Future<void> _enviar() async {
+    if (_enviando) return;
     final asignacion = _asignacion;
     if (asignacion == null) return;
     final lectura = _revisar(asignacion);
@@ -318,6 +319,8 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
       _sinFirma = sinFirma;
       _enviando = false;
     });
+    // Lo que siga subiendo por detrás: al terminar, la pantalla lo dice.
+    if (reporte?.enviado != true) await _alVolverLaRed();
   }
 
   @override
@@ -560,14 +563,9 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
         SizedBox(
           height: 52,
           child: FilledButton(
-            onPressed: _enviando ? null : _enviar,
-            child: _enviando
-                ? const SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('Enviar', style: TextStyle(fontSize: 18)),
+            // Nunca se apaga: mientras guarda, otro toque no hace nada.
+            onPressed: _enviar,
+            child: Text(_enviando ? 'Guardando…' : 'Enviar', style: const TextStyle(fontSize: 18)),
           ),
         ),
       ],

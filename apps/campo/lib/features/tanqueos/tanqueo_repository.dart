@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../core/adjuntos/adjuntos_repository.dart';
 import '../../core/cola/cola_salida_repository.dart';
+import '../../core/cola/espera_envio.dart';
 import '../control_diario/fecha_colombia.dart';
 import 'datos_combustible.dart';
 
@@ -180,15 +181,11 @@ class TanqueoRepository {
         ),
     ]);
     await programarEnvio?.call();
-    await intentarEnviar();
+    await intentarEnviar(tope: topeEsperaEnvio);
     return clientId;
   }
 
-  Future<void> intentarEnviar() async {
-    try {
-      await vaciarCola();
-    } catch (_) {}
-  }
+  Future<void> intentarEnviar({Duration? tope}) => vaciarSinFallar(vaciarCola, tope: tope);
 
   Future<void> reintentarFallidos() async {
     await cola.reintentarFallidos();
@@ -251,7 +248,7 @@ List<SolicitudPendiente> pendientesSinAtender(List<SolicitudPendiente> pendiente
   ];
 }
 
-/// Valor en pesos = galones × precio, redondeado; null si falta el precio.
+/// Valor total = galones × precio, redondeado; null si falta el precio.
 int? valorCalculado(double galones, double? precio) => precio == null ? null : (galones * precio).round();
 
 /// "55,147", "12,5", "20": hasta tres decimales, sin ceros de sobra, con coma.

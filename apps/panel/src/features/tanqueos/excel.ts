@@ -15,7 +15,7 @@ export const COLUMNAS_EXCEL_TANQUEOS = [
   { titulo: 'Combustible', ancho: 11 },
   { titulo: 'Galones', ancho: 9 },
   { titulo: 'Precio galón', ancho: 11 },
-  { titulo: 'Valor (COP)', ancho: 12 },
+  { titulo: 'Valor total', ancho: 12 },
   { titulo: 'Despachó', ancho: 22 },
   { titulo: 'Recibió', ancho: 22 },
   { titulo: 'Estado', ancho: 10 },

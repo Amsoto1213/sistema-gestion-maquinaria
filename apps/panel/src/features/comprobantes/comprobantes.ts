@@ -118,7 +118,7 @@ export function reciboTanqueo(t: TanqueoFila): Recibo {
       [
         c('Combustible', `ACPM ${marca(t.combustible === 'ACPM')}   Gasolina ${marca(t.combustible === 'gasolina')}`, 5),
         c('Galones', n(t.galones, 3), 2), c('Precio del galón', t.precio_galon === null ? '' : pesos(Number(t.precio_galon)), 2),
-        c('Valor', valor === null ? '' : pesos(valor), 3),
+        c('Valor total', valor === null ? '' : pesos(valor), 3),
       ],
     ],
     firmas: [

@@ -4,7 +4,7 @@ import type { Filtros } from '../reportes/filtros';
 
 // Dos FK van a perfiles (despachado_por y entregado_a_id): cada embed nombra la suya.
 const COLUMNAS = `
-  id, client_id, fecha, lectura, combustible, galones, precio_galon, ciudad, valor_cop, recibo, numero, pagado_hyn, entregado_a_nombre,
+  id, client_id, equipo_id, obra_id, fecha, lectura, combustible, galones, precio_galon, ciudad, valor_cop, recibo, numero, pagado_hyn, entregado_a_nombre,
   estado, motivo_revision, capturado_en, recibido_en, datos_extra,
   equipo:equipos(id, codigo, tipo, placa, unidad),
   obra:obras(nombre),
