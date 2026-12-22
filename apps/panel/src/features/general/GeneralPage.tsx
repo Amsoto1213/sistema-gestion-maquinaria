@@ -1,15 +1,16 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { hoyColombia, num, pesos } from '../rendimiento/rendimiento';
 import { traerCatalogos } from '../reportes/consulta';
-import type { Celda } from '../reportes/excel';
 import { fechaCorta } from '../reportes/formato';
 import { errorFiltros, filtrosGeneral, traerGeneral, type FiltrosGeneral } from './consulta';
-import { descargarGeneral } from './excel';
-import { calcular, hojasGeneral, type Bloque, type Columna } from './general';
+import { descargarBloques } from './excel';
+import { calcular, hojasGeneral } from './general';
+import { TablaBloque } from './TablaBloque';
 
 const entrada = 'rounded-md border border-slate-300 px-2 py-1 text-sm';
+const botonSecundario = 'shrink-0 rounded-md border border-slate-300 px-3 py-1 text-sm text-slate-700 hover:bg-slate-50';
 const botonPrincipal = 'w-40 shrink-0 rounded-md bg-indigo-600 px-3 py-1 text-sm text-white disabled:opacity-40';
 const ESPERA_FILTRO_MS = 400;
 
@@ -19,46 +20,6 @@ function Kpi({ titulo, valor, nota }: { titulo: string; valor: string; nota?: st
       <p className="text-xs text-slate-500">{titulo}</p>
       <p className="mt-1 text-xl font-semibold">{valor}</p>
       {nota && <p className="mt-1 text-xs text-slate-500">{nota}</p>}
-    </div>
-  );
-}
-
-const texto = (v: Celda, c: Columna) =>
-  typeof v === 'number' ? (c.formato === 'pesos' ? pesos(v) : num(v, 3)) : (v ?? '');
-
-/** Un bloque de la hoja, igual en pantalla y en el Excel. */
-function TablaBloque({ b }: { b: Bloque }) {
-  // Las columnas para chulear a mano solo sirven en el papel.
-  const visibles = b.columnas.map((c, i) => ({ c, i })).filter(({ c }) => !c.titulo.includes('✔') && c.titulo !== 'Dato correcto o nota');
-  const fila = (f: Celda[], clave: string, clase: string) => (
-    <tr key={clave} className={clase}>
-      {visibles.map(({ c, i }) => (
-        <td key={c.titulo} className={`py-1.5 pr-4 ${typeof f[i] === 'number' ? 'text-right tabular-nums' : ''}`}>{texto(f[i], c)}</td>
-      ))}
-    </tr>
-  );
-  return (
-    <div>
-      {b.titulo && <h3 className="text-sm font-semibold">{b.titulo}</h3>}
-      {b.filas.length === 0 && b.vacio ? (
-        <p className="mt-1 text-sm text-slate-500">{b.vacio}</p>
-      ) : (
-        <div className="mt-1 overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="border-b text-left text-xs text-slate-500">
-              <tr>
-                {visibles.map(({ c, i }) => (
-                  <th key={c.titulo} className={`py-2 pr-4 font-medium ${b.filas.some((f) => typeof f[i] === 'number') ? 'text-right' : ''}`}>{c.titulo}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {b.filas.map((f, i) => fila(f, String(i), 'border-b'))}
-              {(b.totales ?? []).map((f, i) => fila(f, `t${i}`, 'font-semibold'))}
-            </tbody>
-          </table>
-        </div>
-      )}
     </div>
   );
 }
@@ -109,15 +70,19 @@ export function GeneralPage() {
   const nombreEquipo = catalogos.data?.equipos.find((e) => e.id === filtros.equipo)?.etiqueta;
   const alcance = [nombreObra && `Obra ${nombreObra}`, nombreEquipo].filter(Boolean).join(' · ');
 
+  const urlCobro = new URLSearchParams(Object.entries(filtros).filter(([, v]) => v !== '')).toString();
+
   async function exportar() {
     setErrorExportar(null);
     setExportando(true);
     try {
       const archivo = (nombreEquipo?.split(' ')[0] ?? nombreObra ?? 'general').replace(/[^\p{L}\p{N}-]+/gu, '_');
-      await descargarGeneral(
+      await descargarBloques(
         hojas,
+        (hoja) => `Reporte general: ${hoja}`,
         `${alcance} · Del ${fechaCorta(filtros.desde)} al ${fechaCorta(filtros.hasta)}`,
         `reporte-general_${archivo}_${filtros.desde}_${filtros.hasta}.xlsx`,
+        ['Elaboró', 'Revisó'],
       );
     } catch (e) {
       setErrorExportar(e instanceof Error ? e.message : 'No se pudo exportar.');
@@ -155,6 +120,11 @@ export function GeneralPage() {
             </label>
           </div>
           <div className="flex shrink-0 items-end gap-2 self-end">
+            {problema === null && (
+              <Link to={`/cuentas/nueva?${urlCobro}`} className={botonSecundario}>
+                Hacer cuenta de cobro
+              </Link>
+            )}
             <button type="button" className={botonPrincipal} disabled={exportando || hojas.length === 0 || datos.isPlaceholderData} onClick={exportar}>
               {exportando ? 'Exportando…' : 'Exportar a Excel'}
             </button>

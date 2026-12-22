@@ -1334,5 +1334,112 @@ select public._afirmar((select estado = 'a_revisar' and motivo_revision like '%r
                           from public.reportes_diarios where client_id = '00000000-0000-0000-0000-000000003411'),
   'el control diario guarda su recibo, y uno repetido en la máquina llega a revisar');
 
+-- HU-36: cuentas de cobro ------------------------------------------------------------------
+-- Fechas viejas (hace 60 días) para no cruzarse con lo demás de estas pruebas.
+insert into public.tarifas_equipo (equipo_id, tarifa_hora) values (public._eq('EXC-01'), 150000)
+on conflict (equipo_id) do update set tarifa_hora = 150000;
+create temp table _cc as select id obra, current_date - 60 desde, current_date - 50 hasta from public.obras order by nombre limit 1;
+grant select on _cc to authenticated;
+create function public._cuenta(p_id text, p_renglones jsonb) returns jsonb language sql stable as $$
+  select jsonb_build_object('id', '00000000-0000-0000-0000-0000000037' || p_id, 'cobrar_a', ' Consorcio Vial ', 'nit', '900', 'numero', 41,
+                            'obra_id', obra, 'desde', desde, 'hasta', hasta, 'renglones', p_renglones) from _cc
+$$;
+grant execute on function public._cuenta(text, jsonb) to authenticated;
+insert into public.reportes_diarios (id, client_id, operador_id, equipo_id, obra_id, fecha, lectura_inicial, lectura_final, hubo_standby, recibo, capturado_en)
+select ('00000000-0000-0000-0000-0000000036' || n)::uuid, ('00000000-0000-0000-0000-0000000036' || n)::uuid,
+       '00000000-0000-0000-0000-000000000001', public._eq('EXC-01'), obra, desde + n - 10, 0, 1, false, '36' || n, now() - interval '60 days'
+  from _cc, generate_series(10, 12) n;
+insert into public.viajes_material (id, client_id, conductor_id, equipo_id, obra_id, fecha, material_id, cantera, m3, punto_descargue, capturado_en)
+select ('00000000-0000-0000-0000-0000000036' || n)::uuid, ('00000000-0000-0000-0000-0000000036' || n)::uuid,
+       '00000000-0000-0000-0000-000000000003', public._eq('VOL-01'), obra, desde, (select min(id) from public.materiales), c, 7, d, now() - interval '60 days'
+  from _cc, (values (20, 'Arroyo  hondo', 'Acopio'), (21, ' ARROYO HONDO ', 'acopio'), (22, null, null)) x (n, c, d);
+-- Lo que fijan los disparadores al llegar (obra, fecha, lecturas) se pone aquí a mano.
+update public.reportes_diarios r set equipo_id = public._eq('EXC-01'), obra_id = c.obra, lectura_inicial = 100, lectura_final = v.f, hubo_standby = (v.f = 100),
+       fecha = c.desde + v.n - 10, estado = 'enviado', motivo_revision = null
+  from _cc c, (values (10, 100), (11, 108.5), (12, 106)) v (n, f) where r.id = ('00000000-0000-0000-0000-0000000036' || v.n)::uuid;
+update public.viajes_material v set equipo_id = public._eq('VOL-01'), obra_id = c.obra, fecha = c.desde, estado = 'enviado', motivo_revision = null
+  from _cc c where v.id::text like '00000000-0000-0000-0000-00000000362%';
+
+select public._como('admin');
+set local role authenticated;
+create temp table _cp as select public.cobro_pendiente(desde, hasta, obra) j from _cc;
+select public._afirmar((select jsonb_array_length(j -> 'renglones') = 3 and (j ->> 'siguiente')::int = 1 and (j ->> 'primera')::boolean from _cp),
+  'por cobrar: un renglón de horas y uno por recorrido, aunque lo hayan escrito distinto');
+select public._afirmar((select (j -> 'renglones' -> 0 ->> 'cantidad')::numeric = 14.5 and (j -> 'renglones' -> 0 ->> 'valor_unitario')::numeric = 150000
+                               and (j -> 'renglones' -> 0 ->> 'standby')::int = 1 from _cp),
+  'las horas salen con el valor hora de la máquina y dicen cuántos días fueron de standby');
+select public._afirmar((select j -> 'renglones' -> 1 ->> 'origen' = 'ARROYO HONDO' and j -> 'renglones' -> 1 ->> 'destino' = 'ACOPIO'
+                               and (j -> 'renglones' -> 1 ->> 'cantidad')::int = 2 and j -> 'renglones' -> 1 ->> 'valor_unitario' is null
+                               and j -> 'renglones' -> 2 ->> 'origen' = 'SIN DATO' from _cp),
+  'los viajes se agrupan por origen y destino, sin valor hasta que ella lo ponga');
+
+select public.crear_cuenta_cobro(public._cuenta('01', jsonb_build_array(
+  (select j -> 'renglones' -> 0 from _cp),
+  (select (j -> 'renglones' -> 1) || '{"valor_unitario": 250000}' from _cp),
+  '{"tipo": "otro", "descripcion": "Día de standby", "cantidad": 1, "valor_unitario": 300000}'::jsonb)));
+select public._afirmar((select numero = 41 and cobrar_a = 'Consorcio Vial' and total = 2175000 + 500000 + 300000
+                               and jsonb_array_length(renglones -> 0 -> 'detalle') = 3 and combustible ? 'galones'
+                          from public.cuentas_cobro),
+  'la cuenta queda con su número, el total que suma el servidor y el detalle de cada reporte');
+select public.crear_cuenta_cobro(public._cuenta('01', '[]'));
+select public._afirmar((select count(*) = 1 from public.cuentas_cobro), 'reenviar la misma cuenta no la duplica');
+select public._afirmar((select count(*) = 5 from (select 1 from public.reportes_diarios where cuenta_id is not null
+                                                  union all select 1 from public.viajes_material where cuenta_id is not null) x),
+  'sus reportes quedan marcados como cobrados');
+select public._afirmar((select valor = 250000 from public.tarifas_viaje where origen = 'ARROYO HONDO' and destino = 'ACOPIO'),
+  'el valor del recorrido se recuerda para la próxima');
+select public._afirmar((select jsonb_array_length(public.cobro_pendiente(desde, hasta, obra) -> 'renglones') = 1
+                               and (public.cobro_pendiente(desde, hasta, obra) ->> 'ya_cobrados')::int = 5 from _cc),
+  'lo cobrado ya no sale por cobrar, y se dice cuántos son');
+do $$ begin
+  perform public.crear_cuenta_cobro(public._cuenta('02', jsonb_build_array((select j -> 'renglones' -> 0 from _cp))));
+  raise exception 'FALLÓ: se cobró dos veces';
+exception when others then
+  perform public._afirmar(sqlerrm like 'Los reportes cambiaron%', 'el mismo reporte no se cobra dos veces');
+end $$;
+do $$ begin
+  perform public.crear_cuenta_cobro(public._cuenta('02', (select jsonb_build_array(r, r) from (select (j -> 'renglones' -> 2) || '{"valor_unitario": 1}' r from _cp) x)));
+  raise exception 'FALLÓ: un reporte en dos renglones';
+exception when others then
+  perform public._afirmar(sqlerrm like 'Hay un reporte repetido%', 'ni dentro de la misma cuenta');
+end $$;
+do $$ begin
+  perform public.crear_cuenta_cobro(public._cuenta('02', jsonb_build_array((select (j -> 'renglones' -> 2) || '{"valor_unitario": 1, "cantidad": 9}' from _cp))));
+  raise exception 'FALLÓ: cantidad inventada';
+exception when others then
+  perform public._afirmar(sqlerrm like 'Los reportes cambiaron%', 'la cantidad la cuenta el servidor, no el panel');
+end $$;
+do $$ begin
+  perform public.corregir_reporte('reportes_diarios', '00000000-0000-0000-0000-000000003611', '{"lectura_final": 120}', 'Lectura mal');
+  raise exception 'FALLÓ: se corrigió un reporte cobrado';
+exception when others then
+  perform public._afirmar(sqlerrm like '%cuenta de cobro N.º 41%', 'lo cobrado no se corrige sin anular la cuenta');
+end $$;
+select public.corregir_reporte('reportes_diarios', '00000000-0000-0000-0000-000000003611', '{"recibo": "3611-B"}', 'Número corregido');
+do $$ begin
+  update public.cuentas_cobro set total = 0;
+  raise exception 'FALLÓ: se editó una cuenta cerrada';
+exception when insufficient_privilege then
+  perform public._afirmar(true, 'una cuenta cerrada no se edita');
+end $$;
+select public.anular_cuenta_cobro('00000000-0000-0000-0000-000000003701', 'Faltó un viaje');
+select public._afirmar((select jsonb_array_length(public.cobro_pendiente(desde, hasta, obra) -> 'renglones') = 3
+                               and (public.cobro_pendiente(desde, hasta, obra) ->> 'siguiente')::int = 42 from _cc),
+  'al anularla sus reportes quedan libres y el número no se repite');
+select public._afirmar((select (public.cobro_pendiente(desde, hasta, obra) -> 'renglones' -> 1 ->> 'valor_unitario')::numeric = 250000 from _cc),
+  'el próximo cobro del recorrido ya trae su valor');
+reset role;
+select public._como('op1');
+set local role authenticated;
+select public._afirmar((select count(*) = 0 from public.cuentas_cobro) and (select count(*) = 0 from public.tarifas_viaje),
+  'un operador no ve cuentas ni tarifas');
+do $$ begin
+  perform public.cobro_pendiente(current_date, current_date, gen_random_uuid());
+  raise exception 'FALLÓ: un operador vio lo que se cobra';
+exception when insufficient_privilege then
+  perform public._afirmar(true, 'ni lo que falta por cobrar');
+end $$;
+reset role;
+
 \echo 'TODAS LAS PRUEBAS PASARON'
 rollback;
