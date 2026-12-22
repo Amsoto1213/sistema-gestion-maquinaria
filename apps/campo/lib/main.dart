@@ -27,7 +27,9 @@ class CampoApp extends ConsumerWidget {
     return MaterialApp(
       title: 'H&N Maquinaria',
       debugShowCheckedModeBanner: false,
+      // Solo tema claro, aunque el celular esté en modo oscuro (docs/guia-ui.md §4).
       theme: temaHyn(),
+      themeMode: ThemeMode.light,
       home: const AppRouterGate(),
     );
   }

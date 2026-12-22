@@ -36,16 +36,11 @@ para que atrás/adelante del navegador y los enlaces compartidos funcionen; ver
 Todo registro de campo que se muestra en el panel (novedad, reporte, viaje,
 tanqueo) dice quién lo hizo, no solo el equipo.
 
-## 4. Modo oscuro (panel)
+## 4. Solo tema claro (panel y app)
 
-El encabezado tiene un selector de tema (automático, claro, oscuro); la elección
-queda guardada en el navegador y "automático" sigue al computador. No se usan
-clases `dark:` en las pantallas: `apps/panel/src/features/tema/tema-oscuro.css`
-traduce cada clase de color a su versión oscura. Si una pantalla nueva usa una
-clase de color que no está allí, `tema.test.ts` falla: agréguela al archivo (o a
-su lista `sin-cambio` si ya se lee bien sobre fondo oscuro). Las insignias de
-estado (APTO, RESTR., NO APTO, Varado…) conservan su color en los dos temas, y
-firmas y recuadro de firma siguen en blanco.
+No hay modo oscuro ni selector de tema (decisión de Amilcar, 22-dic-2026). El
+panel y la app se ven claros aunque el computador o el celular estén en oscuro.
+No agregue clases `dark:` en el panel ni `darkTheme` en la app.
 
 ## 5. Colores de H&N (panel, app y página web)
 
@@ -54,12 +49,12 @@ Salen del logo: azul marino `#12223A` y naranja `#E3843A` → `#C25A28`. Están 
 `sitio/estilos.css`; si uno cambia, cambian los tres.
 
 - **Marino:** encabezado, barra superior y botón principal, siempre con texto
-  blanco. En modo oscuro el botón del panel se aclara para que no se pierda.
+  blanco.
 - **Naranja:** solo adorno de marca (símbolo, franja, sección activa). Nunca en
   botones, avisos ni estados: el ámbar ya dice "restringido / a revisar" y el
   rojo "no apto", y se confundirían.
 - **Clases `indigo-*` del panel:** la escala está reemplazada por azules de la
   marca. Use `bg-indigo-600` para el botón principal y `text-indigo-700` para
-  enlaces; salen con los colores de H&N en los dos temas.
+  enlaces; salen con los colores de H&N.
 - **Logo:** solo el símbolo con el texto "H&N". El logo completo que hay dice
   "CONTRUCTORES", sin la S; no usarlo hasta tener uno corregido.

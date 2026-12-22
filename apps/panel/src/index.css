@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "./features/tema/tema-oscuro.css";
 
 /*
  * Colores de H&N (los del logo, los mismos de sitio/estilos.css).
@@ -26,11 +25,15 @@
 }
 
 @layer base {
-  /* Bordes sin color propio: gris suave (Tailwind 4 usa el color del texto). En oscuro manda tema-oscuro.css. */
+  /* Bordes sin color propio: gris suave (Tailwind 4 usa el color del texto). */
   *,
   ::before,
   ::after {
     border-color: var(--color-slate-300);
+  }
+  /* El panel es solo claro, aunque el computador esté en modo oscuro. */
+  :root {
+    color-scheme: only light;
   }
   body {
     @apply bg-slate-50 text-slate-900 antialiased;

@@ -5,17 +5,6 @@
     <link rel="icon" type="image/svg+xml" href="/simbolo-hyn.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>H&amp;N Maquinaria</title>
-    <script>
-      // Tema antes de pintar, para que no parpadee en blanco (ver src/features/tema/tema.ts).
-      (function () {
-        try {
-          var t = localStorage.getItem('hyn-tema');
-          var o = t === 'oscuro' || (t !== 'claro' && matchMedia('(prefers-color-scheme: dark)').matches);
-          document.documentElement.classList.toggle('dark', o);
-          document.documentElement.style.colorScheme = o ? 'dark' : 'light';
-        } catch (e) {}
-      })();
-    </script>
   </head>
   <body>
     <div id="root"></div>
