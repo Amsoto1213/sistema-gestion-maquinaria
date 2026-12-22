@@ -5,6 +5,8 @@ import { hoyColombia, num, pesos } from '../rendimiento/rendimiento';
 import { traerCatalogos } from '../reportes/consulta';
 import { fechaCorta } from '../reportes/formato';
 import { errorFiltros, filtrosGeneral, traerGeneral, type FiltrosGeneral } from './consulta';
+import { CambiarCorte } from './CambiarCorte';
+import { clavePeriodo, CORTE_INICIAL, textoPeriodo, traerCorte, ultimosPeriodos, type Corte } from './cortes';
 import { descargarBloques } from './excel';
 import { calcular, hojasGeneral } from './general';
 import { TablaBloque } from './TablaBloque';
@@ -13,6 +15,7 @@ const entrada = 'rounded-md border border-slate-300 px-2 py-1 text-sm';
 const botonSecundario = 'shrink-0 rounded-md border border-slate-300 px-3 py-1 text-sm text-slate-700 hover:bg-slate-50';
 const botonPrincipal = 'w-40 shrink-0 rounded-md bg-indigo-600 px-3 py-1 text-sm text-white disabled:opacity-40';
 const ESPERA_FILTRO_MS = 400;
+const CORTES_A_LA_VISTA = 6;
 
 function Kpi({ titulo, valor, nota }: { titulo: string; valor: string; nota?: string }) {
   return (
@@ -26,13 +29,22 @@ function Kpi({ titulo, valor, nota }: { titulo: string; valor: string; nota?: st
 
 /** HU-35: reporte general de una obra o una máquina, para revisar y para armar la cuenta de cobro. */
 export function GeneralPage() {
+  const corte = useQuery({ queryKey: ['corte'], queryFn: traerCorte, staleTime: 5 * 60_000 });
+  if (corte.isPending) return <main className="p-6 text-sm text-slate-500">Armando el reporte…</main>;
+  return <Reporte corte={corte.data ?? CORTE_INICIAL} sinCorte={corte.isError} />;
+}
+
+function Reporte({ corte, sinCorte }: { corte: Corte; sinCorte: boolean }) {
   const [params, setParams] = useSearchParams();
-  const filtros = filtrosGeneral(params);
+  const filtros = filtrosGeneral(params, corte);
   const [form, setForm] = useState<FiltrosGeneral>(filtros);
   const [hojaElegida, setHojaElegida] = useState('Resumen');
+  const [cambiandoCorte, setCambiandoCorte] = useState(false);
   const [exportando, setExportando] = useState(false);
   const [errorExportar, setErrorExportar] = useState<string | null>(null);
   const catalogos = useQuery({ queryKey: ['catalogos'], queryFn: traerCatalogos, staleTime: 5 * 60_000 });
+  const ultimosCortes = ultimosPeriodos(CORTES_A_LA_VISTA, corte);
+  const corteElegido = ultimosCortes.find((c) => clavePeriodo(c) === clavePeriodo(form));
   const problema = errorFiltros(filtros);
   const datos = useQuery({
     queryKey: ['general', filtros],
@@ -46,12 +58,12 @@ export function GeneralPage() {
   const [claveVista, setClaveVista] = useState(clave);
   if (clave !== claveVista) {
     setClaveVista(clave);
-    setForm(filtrosGeneral(new URLSearchParams(clave)));
+    setForm(filtrosGeneral(new URLSearchParams(clave), corte));
   }
   // Filtros sin botón: tras una pausa corta pasan a la URL (guía de UI §2).
   useEffect(() => {
     const espera = setTimeout(() => {
-      const a = filtrosGeneral(new URLSearchParams(clave));
+      const a = filtrosGeneral(new URLSearchParams(clave), corte);
       if (form.desde === a.desde && form.hasta === a.hasta && form.obra === a.obra && form.equipo === a.equipo) return;
       if (!/^\d{4}-\d{2}-\d{2}$/.test(form.desde) || !/^\d{4}-\d{2}-\d{2}$/.test(form.hasta)) return;
       const p = new URLSearchParams({ desde: form.desde, hasta: form.hasta });
@@ -60,7 +72,7 @@ export function GeneralPage() {
       setParams(p);
     }, ESPERA_FILTRO_MS);
     return () => clearTimeout(espera);
-  }, [form, clave, setParams]);
+  }, [form, clave, corte, setParams]);
 
   const g = problema === null && datos.data ? calcular(datos.data, hoyColombia()) : null;
   const hojas = g && datos.data ? hojasGeneral(datos.data, g) : [];
@@ -93,7 +105,7 @@ export function GeneralPage() {
 
   return (
     <main className="space-y-4 p-6">
-      <form onSubmit={(e) => e.preventDefault()} className="rounded-lg bg-white p-4 shadow-sm">
+      <section className="rounded-lg bg-white p-4 shadow-sm">
         <div className="flex items-start gap-4">
           <div className="flex flex-1 flex-wrap items-end gap-3">
             <label className="text-sm">
@@ -111,6 +123,22 @@ export function GeneralPage() {
               </select>
             </label>
             <label className="text-sm">
+              Corte
+              <select
+                className={`${entrada} block`}
+                value={corteElegido ? clavePeriodo(corteElegido) : ''}
+                onChange={(e) => {
+                  const c = ultimosCortes.find((x) => clavePeriodo(x) === e.target.value);
+                  if (c) setForm({ ...form, ...c });
+                }}
+              >
+                <option value="" disabled>Otras fechas</option>
+                {ultimosCortes.map((c, i) => (
+                  <option key={clavePeriodo(c)} value={clavePeriodo(c)}>{textoPeriodo(c)}{i === 0 ? ' (en curso)' : ''}</option>
+                ))}
+              </select>
+            </label>
+            <label className="text-sm">
               Desde
               <input type="date" className={`${entrada} block`} value={form.desde} onChange={(e) => setForm({ ...form, desde: e.target.value })} />
             </label>
@@ -125,13 +153,27 @@ export function GeneralPage() {
                 Hacer cuenta de cobro
               </Link>
             )}
+            <button type="button" className={botonSecundario} disabled={sinCorte} onClick={() => setCambiandoCorte(true)}>
+              Cambiar corte
+            </button>
             <button type="button" className={botonPrincipal} disabled={exportando || hojas.length === 0 || datos.isPlaceholderData} onClick={exportar}>
               {exportando ? 'Exportando…' : 'Exportar a Excel'}
             </button>
           </div>
         </div>
+        {sinCorte && <p className="mt-2 text-sm text-red-600">No se pudo cargar el corte guardado: se propone del 1 al 15 y del 16 a fin de mes.</p>}
         {errorExportar && <p className="mt-2 text-right text-sm text-red-600">{errorExportar}</p>}
-      </form>
+        {cambiandoCorte && (
+          <CambiarCorte
+            corte={corte}
+            onCancelar={() => setCambiandoCorte(false)}
+            onGuardado={(c) => {
+              setCambiandoCorte(false);
+              setForm({ ...form, ...ultimosPeriodos(1, c)[0] });
+            }}
+          />
+        )}
+      </section>
 
       {problema ? (
         <p className="text-sm text-slate-500">{problema}</p>
