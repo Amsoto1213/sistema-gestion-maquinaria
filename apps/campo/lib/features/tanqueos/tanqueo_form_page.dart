@@ -163,7 +163,7 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text([_e.tipo, if (_e.placa != null) 'Placa ${_e.placa}'].join(' · '),
+          Text(_e.esBodega ? 'Sin máquina ni horómetro' : [_e.tipo, if (_e.placa != null) 'Placa ${_e.placa}'].join(' · '),
               style: const TextStyle(fontSize: 16, color: Colors.black54)),
           const SizedBox(height: 12),
           if (_e.pideLectura || !_e.esMenor) ...[

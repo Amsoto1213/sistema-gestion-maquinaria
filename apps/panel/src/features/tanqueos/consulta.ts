@@ -53,6 +53,11 @@ export async function traerTodoTanqueos(f: Filtros): Promise<TanqueoFila[]> {
   return filas;
 }
 
+/** Código de la máquina; sin máquina es combustible para la bodega de la obra (HU-34). */
+export function textoDestino(t: Pick<TanqueoFila, 'equipo'>): string {
+  return t.equipo?.codigo ?? 'Bodega';
+}
+
 /** Quién recibió: el operador registrado o el nombre escrito. */
 export function textoReceptor(t: Pick<TanqueoFila, 'receptor' | 'entregado_a_nombre'>): string {
   return t.entregado_a_nombre ?? t.receptor?.nombre ?? '—';

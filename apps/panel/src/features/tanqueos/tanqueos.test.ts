@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { haceCuanto, textoReceptor, totalesPago } from './consulta';
+import { haceCuanto, textoDestino, textoReceptor, totalesPago } from './consulta';
 import { filasTanqueosParaExcel } from './excel';
 
 describe('tanqueos', () => {
@@ -31,6 +31,10 @@ describe('tanqueos', () => {
       'Encargado', 'Fredy',
     ]);
     expect(fila.at(-1)).toBe('H&N');
+  });
+
+  it('sin máquina es Bodega', () => {
+    expect(textoDestino({ equipo: null })).toBe('Bodega');
   });
 
   it('totales por quién pagó: sin anulados y con galones × precio si no hay valor', () => {

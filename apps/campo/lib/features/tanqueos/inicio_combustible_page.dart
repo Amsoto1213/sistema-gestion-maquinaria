@@ -166,7 +166,7 @@ class _InicioCombustiblePageState extends ConsumerState<InicioCombustiblePage> {
                 t.enviado ? Icons.cloud_done : (t.fallido ? Icons.error : Icons.cloud_upload),
                 color: t.enviado ? Colors.green : (t.fallido ? Colors.red : Colors.orange),
               ),
-              title: Text('${d.equipo(t.equipoId)?.codigo ?? 'Equipo'} · ${formatoGalones(t.galones)} gal'),
+              title: Text('${t.equipoId == null ? 'Bodega' : d.equipo(t.equipoId!)?.codigo ?? 'Equipo'} · ${formatoGalones(t.galones)} gal'),
               subtitle: Text('${horaCorta(t.capturadoEn)} · ${t.enviado ? 'Enviado' : (t.fallido ? 'No se pudo enviar' : 'Sin enviar (espera señal)')}'),
             ),
           if (_hoy.any((t) => t.fallido))

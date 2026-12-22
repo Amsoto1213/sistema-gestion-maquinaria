@@ -1,7 +1,7 @@
 import { itemsParaExcel, type Campo } from '../formularios/formularios';
 import { descargarHoja, type Celda } from '../reportes/excel';
 import { ESTADOS, fechaCorta, horaColombia } from '../reportes/formato';
-import { textoPago, textoReceptor, type TanqueoFila } from './consulta';
+import { textoDestino, textoPago, textoReceptor, type TanqueoFila } from './consulta';
 
 export const COLUMNAS_EXCEL_TANQUEOS = [
   { titulo: 'Fecha', ancho: 11 },
@@ -29,7 +29,7 @@ export function filasTanqueosParaExcel(tanqueos: TanqueoFila[]): Celda[][] {
     fechaCorta(t.fecha),
     t.recibo ?? '',
     t.obra?.nombre ?? '',
-    t.equipo?.codigo ?? '',
+    textoDestino(t),
     t.equipo?.tipo ?? '',
     t.equipo?.placa ?? '',
     t.lectura === null ? null : Number(t.lectura),

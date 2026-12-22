@@ -11,7 +11,7 @@ export const MAX_EXPORTAR = 10_000;
 const COLUMNAS = `
   id, fecha, lectura_inicial, lectura_final, trabajado, hubo_standby,
   novedades, novedad_otro, observaciones, estado, motivo_revision,
-  firmado_en, capturado_en, recibido_en, actividad_otra, datos_extra,
+  firmado_en, capturado_en, recibido_en, actividad_otra, recibo, datos_extra,
   actividad:actividades(nombre),
   equipo:equipos(codigo, tipo, marca, linea, unidad, tarifa:tarifas_equipo(tarifa_hora)),
   obra:obras(nombre, responsable, contratista),

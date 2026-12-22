@@ -38,6 +38,7 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
   final _otroCtrl = TextEditingController();
   final _observacionesCtrl = TextEditingController();
   final _actividadOtraCtrl = TextEditingController();
+  final _reciboCtrl = TextEditingController();
   final _novedades = <NovedadDiaria>{};
   int? _actividadId;
   bool _actividadOtra = false;
@@ -78,6 +79,7 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
     _otroCtrl.dispose();
     _observacionesCtrl.dispose();
     _actividadOtraCtrl.dispose();
+    _reciboCtrl.dispose();
     super.dispose();
   }
 
@@ -196,6 +198,7 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
       observaciones: _observacionesCtrl.text,
       actividadId: _actividadOtra ? null : _actividadId,
       actividadOtra: _actividadOtra ? _actividadOtraCtrl.text : '',
+      recibo: _reciboCtrl.text,
       datosExtra: _respuestas.leer(_campos),
     );
     final reporte = await repo.reporteDeHoy();
@@ -387,6 +390,13 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
             decoration: const InputDecoration(labelText: '¿Qué pasó?'),
             onChanged: (_) => setState(() => _error = null),
           ),
+        const SizedBox(height: 16),
+        TextField(
+          key: const Key('recibo-control'),
+          controller: _reciboCtrl,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(labelText: 'Recibo N.º (opcional)'),
+        ),
         const SizedBox(height: 16),
         CamposExtra(campos: _campos, respuestas: _respuestas, onCambio: () => setState(() => _error = null)),
         TextField(

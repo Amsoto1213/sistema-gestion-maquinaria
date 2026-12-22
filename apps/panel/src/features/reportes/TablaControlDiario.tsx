@@ -68,7 +68,7 @@ export function TablaControlDiario({ filas, atenuada }: { filas: ReporteDiarioFi
               />
             </th>
             <th className="w-8 px-1 py-2" />
-            {['Fecha', 'Obra', 'Equipo', 'Operador', 'Inicial', 'Final', 'Trabajado', 'Standby', 'Actividad', 'Novedades', 'Observaciones', 'Estado', 'Firma', 'Recibido'].map((t) => (
+            {['Fecha', 'Recibo', 'Obra', 'Equipo', 'Operador', 'Inicial', 'Final', 'Trabajado', 'Standby', 'Actividad', 'Novedades', 'Observaciones', 'Estado', 'Firma', 'Recibido'].map((t) => (
               <th key={t} className="px-3 py-2 font-medium whitespace-nowrap">{t}</th>
             ))}
           </tr>
@@ -100,6 +100,7 @@ export function TablaControlDiario({ filas, atenuada }: { filas: ReporteDiarioFi
                   </button>
                 </td>
                 <td className="px-3 py-2 whitespace-nowrap">{fechaCorta(r.fecha)}</td>
+                <td className="px-3 py-2 whitespace-nowrap text-slate-600">{r.recibo ?? '—'}</td>
                 <td className="px-3 py-2" title={r.obra?.responsable ? `Responsable: ${r.obra.responsable}` : undefined}>
                   {r.obra?.nombre ?? '—'}
                 </td>
@@ -132,7 +133,7 @@ export function TablaControlDiario({ filas, atenuada }: { filas: ReporteDiarioFi
               {abierto === r.id && (
                 <tr className="border-b bg-slate-50">
                   <td colSpan={2} />
-                  <td colSpan={14} className="px-3 py-3">
+                  <td colSpan={15} className="px-3 py-3">
                     <CorreccionReporte tabla="reportes_diarios" reporte={r} />
                   </td>
                 </tr>

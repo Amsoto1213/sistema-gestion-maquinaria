@@ -24,6 +24,7 @@ export const COLUMNAS_EXCEL = [
   { titulo: 'Recibido', ancho: 16 },
   { titulo: 'Tarifa hora', ancho: 12 },
   { titulo: 'Valor horas', ancho: 13 },
+  { titulo: 'Recibo', ancho: 9 },
 ] as const;
 
 export type Celda = string | number | null;
@@ -52,6 +53,7 @@ export function filasParaExcel(reportes: ReporteDiarioFila[]): Celda[][] {
     horaColombia(r.recibido_en),
     r.equipo?.tarifa?.tarifa_hora ?? null,
     valorHoras(r.trabajado, r.equipo?.unidad, r.equipo?.tarifa?.tarifa_hora),
+    r.recibo ?? '',
   ]);
 }
 

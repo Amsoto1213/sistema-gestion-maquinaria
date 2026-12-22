@@ -9,6 +9,7 @@ export const CAMPOS: Record<TablaReporte, Campo[]> = {
   reportes_diarios: [
     { campo: "lectura_final", etiqueta: "Lectura final", tipo: "numero" },
     { campo: "hubo_standby", etiqueta: "Hubo standby", tipo: "si_no" },
+    { campo: "recibo", etiqueta: "Recibo", tipo: "texto" },
     { campo: "observaciones", etiqueta: "Observaciones", tipo: "texto" },
   ],
   tanqueos: [

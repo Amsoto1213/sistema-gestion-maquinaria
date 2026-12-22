@@ -61,17 +61,19 @@ void main() {
         observaciones: '',
       );
 
-  test('los ítems configurables viajan solo si hay respuestas', () async {
+  test('el recibo y los ítems configurables viajan solo si hay respuestas', () async {
     final repo = crear();
     final sin = await enviarUno(repo);
     final con = await repo.enviar(
       asignacion: asignacion, lecturaFinal: 1009, huboStandby: false, novedades: {}, novedadOtro: '',
-      observaciones: '', datosExtra: {'i1': 'Tramo 2'},
+      observaciones: '', recibo: ' 3094 ', datosExtra: {'i1': 'Tramo 2'},
     );
     Future<Map<String, dynamic>> payload(String id) async =>
         jsonDecode((await cola.porClientId(id))!.payload) as Map<String, dynamic>;
     expect((await payload(sin)).containsKey('datos_extra'), isFalse);
     expect((await payload(con))['datos_extra'], {'i1': 'Tramo 2'});
+    expect((await payload(sin)).containsKey('recibo'), isFalse);
+    expect((await payload(con))['recibo'], '3094');
   });
 
   test('enviar guarda en la cola con client_id y capturado_en, e intenta enviar', () async {

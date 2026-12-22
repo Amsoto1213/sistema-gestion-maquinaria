@@ -143,6 +143,24 @@ void main() {
     expect(p['datos_extra'], {'i2': 140});
   });
 
+  testWidgets('bodega: sin horómetro, sin máquina y en la obra del encargado', (tester) async {
+    await abrir(tester, const EquipoTanqueo.bodega(obraId: 'o1'));
+    expect(find.text('Tanqueo · Bodega'), findsOneWidget);
+    expect(find.byKey(const Key('lectura')), findsNothing);
+    await tester.enterText(find.byKey(const Key('galones')), '40');
+    await tester.enterText(find.byKey(const Key('precio')), '11170');
+    await tester.enterText(find.byKey(const Key('recibe')), 'Antonio');
+    await firmar(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('guardar')));
+    await tester.pumpAndSettle();
+    final p = jsonDecode((await cola.pendientes()).single.payload) as Map<String, dynamic>;
+    expect(p['equipo_id'], isNull);
+    expect(p['obra_id'], 'o1');
+    expect(p['lectura'], isNull);
+    expect(p['entregado_a_nombre'], 'Antonio');
+  });
+
   testWidgets('horómetro dañado: guarda sin lectura (el servidor lo deja a revisar)', (tester) async {
     await abrir(tester, mayor);
     await tester.tap(find.byKey(const Key('lectura-danada')));

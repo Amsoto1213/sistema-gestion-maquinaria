@@ -5,9 +5,9 @@ vi.mock('../../lib/supabase', () => ({ supabase: {} }));
 import { armarCambios, etiquetaCampo, textoValor, validarMotivo, valoresDe } from './correcciones';
 
 describe('HU-23: corregir un reporte', () => {
-  const control = { id: 'r1', estado: 'a_revisar', lectura_final: 1040, hubo_standby: false, observaciones: null };
+  const control = { id: 'r1', estado: 'a_revisar', lectura_final: 1040, hubo_standby: false, recibo: null, observaciones: null };
   it('el formulario arranca con lo que trae el reporte', () => {
-    expect(valoresDe('reportes_diarios', control)).toEqual({ lectura_final: '1040', hubo_standby: 'no', observaciones: '' });
+    expect(valoresDe('reportes_diarios', control)).toEqual({ lectura_final: '1040', hubo_standby: 'no', recibo: '', observaciones: '' });
   });
   it('solo manda lo que cambió', () => {
     const r = armarCambios('reportes_diarios', control, { lectura_final: '1030', hubo_standby: 'no', observaciones: '  ' });

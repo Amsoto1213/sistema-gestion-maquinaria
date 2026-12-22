@@ -1291,5 +1291,48 @@ select public._afirmar(jsonb_array_length(public.datos_campo() -> 'campos_formul
   'el ítem quitado ya no baja al celular');
 reset role;
 
+-- HU-34: recibo en el control diario, bodega y avisos ------------------------------------
+select public._como('comb');
+set local role authenticated;
+insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones, precio_galon, recibo, capturado_en) values
+  ('00000000-0000-0000-0000-000000003401', auth.uid(), null, current_date, 99, 'ACPM', 40, 11170, 'B-198', now());
+insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones, precio_galon, recibo, capturado_en) values
+  ('00000000-0000-0000-0000-000000003402', auth.uid(), (select id from _vh), current_date, 50100, 'ACPM', 5, 11170, '0199', now() + interval '1 minute');
+insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones, precio_galon, recibo, capturado_en) values
+  ('00000000-0000-0000-0000-000000003403', auth.uid(), (select id from _vh), current_date, 50090.5, 'ACPM', 5, 11170, ' 199', now() + interval '2 minutes');
+reset role;
+select public._afirmar((select t.equipo_id is null and t.lectura is null and t.estado = 'enviado' and t.obra_id = a.obra_id
+                          from public.tanqueos t, public.asignaciones a
+                         where t.client_id = '00000000-0000-0000-0000-000000003401'
+                           and a.perfil_id = '00000000-0000-0000-0000-0000000000c0' and a.vigencia @> now()),
+  'el tanqueo a bodega queda en la obra del encargado, sin máquina ni horómetro y sin quedar a revisar');
+select public._afirmar((select estado = 'enviado' from public.tanqueos where client_id = '00000000-0000-0000-0000-000000003402'),
+  'una lectura mayor y un recibo nuevo no quedan a revisar');
+select public._afirmar((select estado = 'a_revisar' and motivo_revision like '%menor que la del tanqueo anterior (50100)%'
+                               and motivo_revision like '%recibo repetido%'
+                          from public.tanqueos where client_id = '00000000-0000-0000-0000-000000003403'),
+  'lectura menor que la del tanqueo anterior y recibo repetido llegan a revisar, con los dos motivos');
+select public._como('admin');
+set local role authenticated;
+select public._afirmar((select bool_or(x ->> 'equipo' = 'Bodega' and (x ->> 'galones')::numeric = 40)
+                          from jsonb_array_elements(public.ejecutar_resumen('r8_combustible_despachado', current_date - 6, current_date)) x),
+  'R8: lo de bodega sale en su renglón');
+select public._afirmar(not exists (select 1 from public.rendimiento_equipos(current_date - 6, current_date) where equipo_id is null),
+  'y no cuenta en el consumo de ninguna máquina');
+reset role;
+insert into public.reportes_diarios (client_id, operador_id, equipo_id, obra_id, fecha, lectura_final, recibo, capturado_en)
+select '00000000-0000-0000-0000-000000003410', '00000000-0000-0000-0000-000000000001', a.equipo_id, a.obra_id,
+       current_date - 40, 1, '3094', now() - interval '40 days'
+  from public.asignaciones a where a.perfil_id = '00000000-0000-0000-0000-000000000001' and a.vigencia @> now();
+select public._como('op1');
+set local role authenticated;
+insert into public.reportes_diarios (client_id, operador_id, equipo_id, fecha, lectura_final, recibo, capturado_en)
+select '00000000-0000-0000-0000-000000003411', auth.uid(), equipo_id, current_date, 9000, '03094', now()
+  from public.asignaciones where perfil_id = auth.uid() and vigencia @> now();
+reset role;
+select public._afirmar((select estado = 'a_revisar' and motivo_revision like '%recibo repetido%' and recibo = '03094'
+                          from public.reportes_diarios where client_id = '00000000-0000-0000-0000-000000003411'),
+  'el control diario guarda su recibo, y uno repetido en la máquina llega a revisar');
+
 \echo 'TODAS LAS PRUEBAS PASARON'
 rollback;
