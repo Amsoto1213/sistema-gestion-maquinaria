@@ -21,7 +21,7 @@ Google verifica la identidad; puede tardar unos días.
 
 En **Configuración → Integridad de la app → Firma de apps** deje que **Google administre la clave de firma** (opción por defecto). La clave que ya está en los secretos `ANDROID_*` pasa a ser la **clave de subida**: con ella firma el CI y Google vuelve a firmar para los celulares. Si se pierde, Google permite cambiarla.
 
-Play Console pide llenar algunos formularios de **Contenido de la app** (política de privacidad, seguridad de los datos, clasificación de contenido, público objetivo). Respóndalos: la app guarda usuario, fotos de evidencia y reportes de trabajo, todo en Supabase.
+Play Console pide llenar algunos formularios de **Contenido de la app** (política de privacidad, seguridad de los datos, clasificación de contenido, público objetivo). Respóndalos: la app guarda usuario, fotos de evidencia y reportes de trabajo, todo en Supabase. La política de privacidad está en `sitio/privacidad.html` (ver `sitio/README.md`).
 
 ### 3. Cuenta de servicio para el CI
 
