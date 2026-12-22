@@ -24,11 +24,11 @@ export type Persona = {
   activo: boolean;
   obra: string | null;
   equipo: string | null;
-  /** HU-31: obras donde puede tanquear (vigentes o por empezar). */
+  /** HU-31: máquinas que puede tanquear (vigentes o por empezar). */
   permisos: PermisoTanqueo[];
 };
 
-export type PermisoTanqueo = { id: string; obraId: string; obra: string; hasta: string | null };
+export type PermisoTanqueo = { id: string; equipoId: string; equipo: string; hasta: string | null };
 
 /** Todas las personas con su asignación vigente (la administradora las ve por RLS). */
 export async function traerPersonas(): Promise<Persona[]> {
@@ -40,7 +40,8 @@ export async function traerPersonas(): Promise<Persona[]> {
       .is('hasta', null),
     supabase
       .from('permisos_tanqueo')
-      .select('id, perfil_id, obra_id, hasta, obra:obras(nombre)')
+      .select('id, perfil_id, equipo_id, hasta, equipo:equipos(codigo)')
+      .not('equipo_id', 'is', null)
       .or(`hasta.is.null,hasta.gt.${new Date().toISOString()}`),
   ]);
   if (perfiles.error) throw perfiles.error;
@@ -50,12 +51,13 @@ export async function traerPersonas(): Promise<Persona[]> {
   const porPersona = new Map<string, PermisoTanqueo[]>();
   for (const pt of permisos.data) {
     const lista = porPersona.get(pt.perfil_id) ?? [];
-    lista.push({ id: pt.id, obraId: pt.obra_id, obra: pt.obra?.nombre ?? '', hasta: pt.hasta });
+    if (!pt.equipo_id) continue;
+    lista.push({ id: pt.id, equipoId: pt.equipo_id, equipo: pt.equipo?.codigo ?? '', hasta: pt.hasta });
     porPersona.set(pt.perfil_id, lista);
   }
   return perfiles.data.map((p) => {
     const a = vigente.get(p.id);
-    const lista = (porPersona.get(p.id) ?? []).sort((x, y) => x.obra.localeCompare(y.obra));
+    const lista = (porPersona.get(p.id) ?? []).sort((x, y) => x.equipo.localeCompare(y.equipo));
     return { ...p, obra: a?.obra?.nombre ?? null, equipo: a?.equipo?.codigo ?? null, permisos: lista };
   });
 }
@@ -72,6 +74,21 @@ export function filtrarPersonas(personas: Persona[], texto: string, rol: Rol | '
     if (rol && p.rol !== rol) return false;
     if (!q) return true;
     const donde = [p.nombre, p.usuario, p.cedula, p.equipo, p.obra].filter(Boolean).join(' ').toLowerCase();
+    return sinTildes(donde).includes(q);
+  });
+}
+
+/** Lo que el permiso de tanqueo necesita de una máquina. */
+export type MaquinaPermiso = { id: string; codigo: string; tipoNombre: string; placa: string | null; obra: string | null; activo: boolean };
+
+/** HU-31: máquinas activas que aún no tiene autorizadas, buscando por código, tipo, placa u obra. */
+export function maquinasParaPermiso(equipos: MaquinaPermiso[], permisos: PermisoTanqueo[], texto: string) {
+  const ya = new Set(permisos.map((x) => x.equipoId));
+  const q = sinTildes(texto.trim().toLowerCase());
+  return equipos.filter((e) => {
+    if (!e.activo || ya.has(e.id)) return false;
+    if (!q) return true;
+    const donde = [e.codigo, e.tipoNombre, e.placa, e.obra ?? 'sin obra fija'].filter(Boolean).join(' ').toLowerCase();
     return sinTildes(donde).includes(q);
   });
 }
@@ -156,14 +173,16 @@ export function finDelDia(fecha: string): string | null {
   return `${fecha}T23:59:59-05:00`;
 }
 
-/** HU-31: desde ahora puede tanquear en esa obra, hasta el fin del día escogido (o sin fin). */
-export async function darPermisoTanqueo(perfilId: string, obraId: string, hastaFecha: string) {
-  if (!obraId) throw new Error('Escoja la obra.');
+/** HU-31: desde ahora puede tanquear esas máquinas, hasta el fin del día escogido (o sin fin). */
+export async function darPermisoTanqueo(perfilId: string, equipoIds: string[], hastaFecha: string) {
+  if (equipoIds.length === 0) throw new Error('Escoja al menos una máquina.');
   const hasta = finDelDia(hastaFecha);
   if (hasta && new Date(hasta) <= new Date()) throw new Error('La fecha de fin ya pasó.');
-  const { error } = await supabase.from('permisos_tanqueo').insert({ perfil_id: perfilId, obra_id: obraId, hasta });
+  const { error } = await supabase
+    .from('permisos_tanqueo')
+    .insert(equipoIds.map((equipo_id) => ({ perfil_id: perfilId, equipo_id, hasta })));
   if (error) {
-    if (error.code === '23P01') throw new Error('Ya tiene permiso en esa obra.');
+    if (error.code === '23P01') throw new Error('Ya tiene permiso para una de esas máquinas.');
     throw error;
   }
 }

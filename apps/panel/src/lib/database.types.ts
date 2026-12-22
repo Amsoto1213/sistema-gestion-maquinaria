@@ -323,14 +323,14 @@ isOneToOne: false
                   ]
                 },"permisos_tanqueo": {
                   Row: {
-                    "creado_en": string,"creado_por": string | null,"desde": string,"hasta": string | null,"id": string,"obra_id": string,"perfil_id": string,"vigencia": unknown
+                    "creado_en": string,"creado_por": string | null,"desde": string,"equipo_id": string | null,"hasta": string | null,"id": string,"obra_id": string | null,"perfil_id": string,"vigencia": unknown
                   }
                   ComputedFields: never
                   Insert: {
-                    "creado_en"?: string,"creado_por"?: string | null,"desde"?: string,"hasta"?: string | null,"id"?: string,"obra_id": string,"perfil_id": string,"vigencia"?: never
+                    "creado_en"?: string,"creado_por"?: string | null,"desde"?: string,"equipo_id"?: string | null,"hasta"?: string | null,"id"?: string,"obra_id"?: string | null,"perfil_id": string,"vigencia"?: never
                   }
                   Update: {
-                    "creado_en"?: string,"creado_por"?: string | null,"desde"?: string,"hasta"?: string | null,"id"?: string,"obra_id"?: string,"perfil_id"?: string,"vigencia"?: never
+                    "creado_en"?: string,"creado_por"?: string | null,"desde"?: string,"equipo_id"?: string | null,"hasta"?: string | null,"id"?: string,"obra_id"?: string | null,"perfil_id"?: string,"vigencia"?: never
                   }
                   Relationships: [
                     {
@@ -338,6 +338,12 @@ isOneToOne: false
       columns: ["creado_por"]
 isOneToOne: false
       referencedRelation: "perfiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "permisos_tanqueo_equipo_id_fkey"
+      columns: ["equipo_id"]
+isOneToOne: false
+      referencedRelation: "equipos"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "permisos_tanqueo_obra_id_fkey"
@@ -807,6 +813,9 @@ isOneToOne: false
                            },
 "enviar_preoperacional":
 { Args: { "p": Json }; Returns: Json
+                           },
+"equipos_de_tanqueo":
+{ Args: { "p_perfil": string,"p_ts"?: string }; Returns: (string)[]
                            },
 "es_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
