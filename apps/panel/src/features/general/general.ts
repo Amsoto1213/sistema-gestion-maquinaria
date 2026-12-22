@@ -3,7 +3,7 @@ import { fechaCorta, ESTADOS, textoActividad, textoNovedades, textoRecibo } from
 import type { ReporteDiarioFila } from '../reportes/consulta';
 import type { Celda } from '../reportes/excel';
 import { sumarDias } from '../resumenes/resumenes';
-import { textoDestino, textoPago, textoReceptor, totalesPago, type TanqueoFila } from '../tanqueos/consulta';
+import { textoDestino, textoPago, textoReceptor, totalesPago, valorDe, type TanqueoFila } from '../tanqueos/consulta';
 import type { ViajeFila } from '../viajes/consulta';
 import { textoMaterial, textoOrigen } from '../viajes/formato';
 import { descanso, diaCorto } from './festivos';
@@ -35,8 +35,6 @@ const suma = (v: (number | null)[]) => v.reduce<number>((s, x) => s + (x ?? 0), 
 const redondo = (v: number, dec: number) => Math.round(v * 10 ** dec) / 10 ** dec;
 const porFecha = (a: { fecha: string; capturado_en: string }, b: { fecha: string; capturado_en: string }) =>
   a.fecha.localeCompare(b.fecha) || a.capturado_en.localeCompare(b.capturado_en);
-const valorDe = (t: TanqueoFila) =>
-  t.valor_cop !== null ? Number(t.valor_cop) : t.precio_galon !== null ? Number(t.galones) * Number(t.precio_galon) : null;
 const recibos = (ts: TanqueoFila[]) => ts.map((t) => textoRecibo('tanqueo', t)).join(', ') || '—';
 const numero = (v: number | null) => (v === null ? '—' : v.toLocaleString('es-CO', { maximumFractionDigits: 1 }));
 const ddmm = (f: string) => fechaCorta(f).slice(0, 5);

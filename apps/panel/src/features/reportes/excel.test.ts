@@ -31,10 +31,11 @@ const base: ReporteDiarioFila = {
   actividad_otra: null,
   recibo: '3094',
   datos_extra: {},
+  cuenta_id: null,
   actividad: { nombre: 'Excavación' },
-  equipo: { id: 'e1', codigo: 'EXC-1', tipo: 'Excavadora', marca: 'HITACHI', linea: 'ZX210', unidad: 'h', tarifa: { tarifa_hora: 140000 } },
-  obra: { nombre: 'Obra Prueba', responsable: 'Ing. Pérez', contratista: 'UT SLG 23' },
-  operador: { nombre: 'Fredy', usuario: 'fredy' },
+  equipo: { id: 'e1', codigo: 'EXC-1', tipo: 'Excavadora', marca: 'HITACHI', linea: 'ZX210', placa: null, serie: 'S-1', unidad: 'h', tarifa: { tarifa_hora: 140000 } },
+  obra: { nombre: 'Obra Prueba', direccion: null, responsable: 'Ing. Pérez', contratista: 'UT SLG 23' },
+  operador: { nombre: 'Fredy', usuario: 'fredy', cedula: null },
 };
 
 describe('número propio y standby (HU-38)', () => {

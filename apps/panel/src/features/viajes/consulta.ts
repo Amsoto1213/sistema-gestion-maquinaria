@@ -5,7 +5,7 @@ import type { Filtros } from '../reportes/filtros';
 const COLUMNAS = `
   id, client_id, fecha, material_otro, cantera, m3, hora_cargue, hora_descargue,
   punto_cargue, punto_descargue, receptor_nombre, recibo, numero, observaciones, estado, motivo_revision,
-  capturado_en, recibido_en, datos_extra,
+  capturado_en, recibido_en, datos_extra, cuenta_id,
   material:materiales(nombre),
   equipo:equipos(id, codigo, tipo, placa),
   obra:obras(nombre),

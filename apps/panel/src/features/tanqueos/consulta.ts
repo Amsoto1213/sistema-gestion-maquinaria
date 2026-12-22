@@ -63,6 +63,12 @@ export function textoReceptor(t: Pick<TanqueoFila, 'receptor' | 'entregado_a_nom
   return t.entregado_a_nombre ?? t.receptor?.nombre ?? '—';
 }
 
+/** Lo que valió: el valor escrito o, si falta, galones × precio. */
+export function valorDe(t: Pick<TanqueoFila, 'valor_cop' | 'precio_galon' | 'galones'>): number | null {
+  if (t.valor_cop !== null) return Number(t.valor_cop);
+  return t.precio_galon !== null ? Number(t.galones) * Number(t.precio_galon) : null;
+}
+
 /** Quién pagó el tanqueo (HU-32). */
 export function textoPago(pagado: boolean | null): string {
   return pagado === null ? 'Sin marcar' : pagado ? 'H&N' : 'Por cobrar';
@@ -81,8 +87,7 @@ export function totalesPago(filas: FilaPago[]) {
   for (const f of filas) {
     if (f.estado === 'anulado') continue;
     const galones = Number(f.galones);
-    const valor =
-      f.valor_cop !== null ? Number(f.valor_cop) : f.precio_galon !== null ? galones * Number(f.precio_galon) : null;
+    const valor = valorDe(f);
     const grupo = f.pagado_hyn === null ? t.sinMarcar : f.pagado_hyn ? t.hyn : t.porCobrar;
     for (const g of [t.total, grupo]) {
       g.tanqueos += 1;
