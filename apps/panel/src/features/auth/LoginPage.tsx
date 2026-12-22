@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form';
 import { Navigate, useNavigate } from 'react-router';
 import { z } from 'zod';
 import { DOMINIO_USUARIOS, supabase } from '../../lib/supabase';
+import { MarcaHyn } from '../marca/MarcaHyn';
 import { correoSintetico, normalizarUsuario } from './correo';
 import { useSesion } from './sesion';
 
@@ -44,10 +45,12 @@ export function LoginPage() {
   });
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-100 p-4">
-      <form onSubmit={entrar} className="w-full max-w-sm rounded-lg bg-white p-8 shadow" noValidate>
-        <h1 className="text-2xl font-semibold">H&amp;N Maquinaria</h1>
-        <p className="mb-6 text-slate-500">Panel de la administradora</p>
+    <main className="flex min-h-screen items-center justify-center bg-marino p-4">
+      <form onSubmit={entrar} className="franja-marca w-full max-w-sm border-t-4 bg-white p-8 shadow-lg" noValidate>
+        <h1 className="text-2xl font-semibold">
+          <MarcaHyn grande />
+        </h1>
+        <p className="mt-2 mb-6 text-slate-500">Panel de la administradora</p>
 
         <label className="block text-sm font-medium" htmlFor="usuario">Usuario</label>
         <input

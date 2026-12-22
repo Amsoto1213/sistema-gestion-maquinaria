@@ -75,13 +75,13 @@ export function BandejaAlertas({ perfilId }: { perfilId: string }) {
       <button
         type="button"
         onClick={() => setAbierta((v) => !v)}
-        className={`rounded-md px-3 py-1 ${n > 0 ? (hayNoApto ? 'bg-red-600 text-white' : 'bg-amber-500 text-white') : 'text-slate-600 hover:bg-slate-100'}`}
+        className={`rounded-md px-3 py-1 ${n > 0 ? (hayNoApto ? 'bg-red-600 text-white' : 'bg-amber-500 text-white') : 'text-white hover:bg-marino-claro'}`}
         aria-label={`Alertas: ${n} sin ver`}
       >
         Alertas{n > 0 && ` (${n})`}
       </button>
       {abierta && (
-        <div className="absolute right-0 z-10 mt-2 w-[28rem] max-w-[90vw] rounded-lg border bg-white p-3 text-sm shadow-lg">
+        <div className="absolute right-0 z-10 mt-2 w-[28rem] max-w-[90vw] rounded-lg border bg-white p-3 text-sm text-slate-900 shadow-lg">
           {alertas.isError && <p className="text-red-600">No se pudieron cargar las alertas.</p>}
           {n === 0 ? (
             <p className="text-slate-500">No hay alertas sin ver.</p>

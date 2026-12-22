@@ -1,8 +1,51 @@
 @import "tailwindcss";
-@import "./features/tema/tema-oscuro.css";
+
+/*
+ * Colores de H&N (los del logo, los mismos de sitio/estilos.css).
+ *
+ * - marino: encabezado y botones principales. naranja: solo adorno de marca
+ *   (símbolo, franja, sección activa). Nunca para un estado: el ámbar ya dice
+ *   "restringido / a revisar" y el rojo "no apto".
+ * - La escala `indigo` de Tailwind se reemplaza por azules de la marca: toda
+ *   pantalla que use bg-indigo-600, text-indigo-700, etc. sale en marino.
+ */
+@theme {
+  --color-marino: #12223a;
+  --color-marino-claro: #24395a;
+  --color-naranja: #e3843a;
+  --color-naranja-oscuro: #c25a28;
+
+  --color-indigo-50: #e8eef7;
+  --color-indigo-200: #c3d3ea;
+  --color-indigo-300: #9dbbe3;
+  --color-indigo-500: #4a77b5;
+  --color-indigo-600: #1d3a63;
+  --color-indigo-700: #12223a;
+  --color-indigo-800: #12223a;
+}
 
 @layer base {
+  /* Bordes sin color propio: gris suave (Tailwind 4 usa el color del texto). */
+  *,
+  ::before,
+  ::after {
+    border-color: var(--color-slate-300);
+  }
+  /* El panel es solo claro, aunque el computador esté en modo oscuro. */
+  :root {
+    color-scheme: only light;
+  }
   body {
     @apply bg-slate-50 text-slate-900 antialiased;
+  }
+}
+
+@layer utilities {
+  /* Enlaces: el marino puro se confunde con el texto normal; van en un azul más vivo. */
+  .text-indigo-700 { color: #1d4f91; }
+
+  /* Franja naranja del logo bajo el encabezado y sobre la tarjeta de entrada. */
+  .franja-marca {
+    border-image: linear-gradient(90deg, var(--color-naranja), var(--color-naranja-oscuro)) 1;
   }
 }

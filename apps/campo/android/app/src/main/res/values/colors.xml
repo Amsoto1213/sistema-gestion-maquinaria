@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Azul marino del logo; el mismo de lib/core/tema/tema.dart -->
+    <color name="marino">#12223A</color>
+</resources>
