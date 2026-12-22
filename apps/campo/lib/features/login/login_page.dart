@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/datos_campo/datos_campo_repository.dart';
 import '../../core/providers.dart';
 import '../../core/supabase/usuario.dart';
+import '../../core/tema/marca_hyn.dart';
 import '../inicio/destino.dart';
 import '../control_diario/control_diario_page.dart';
 import '../inicio/pantalla_simple.dart';
@@ -112,10 +113,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
-                    'H&N Maquinaria',
-                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-                  ),
+                  const MarcaHyn(),
                   const SizedBox(height: 32),
                   TextField(
                     controller: _usuarioCtrl,
