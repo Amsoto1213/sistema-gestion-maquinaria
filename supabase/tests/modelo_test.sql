@@ -1292,6 +1292,20 @@ select public._afirmar((select array_agg(x ->> 'etiqueta' order by x ->> 'etique
 reset role;
 delete from public.campos_formulario where etiqueta in ('Solo la suya', 'Solo la otra', 'Otra y su tipo');
 
+-- El corte de 15 días lo cambia solo la administradora (parametros.corte_cobro)
+select public._como('admin');
+set local role authenticated;
+insert into public.parametros (clave, valor) values ('corte_cobro', '{"modo": "mes", "cierres": [15, 31]}')
+  on conflict (clave) do update set valor = excluded.valor;
+reset role;
+select public._como('op1');
+set local role authenticated;
+update public.parametros set valor = '{"modo": "mes", "cierres": [1, 2]}' where clave = 'corte_cobro';
+reset role;
+select public._afirmar((select valor -> 'cierres' = '[15, 31]' from public.parametros where clave = 'corte_cobro'),
+  'la administradora cambia el corte y un operador no');
+delete from public.parametros where clave = 'corte_cobro';
+
 select public._como('admin');
 set local role authenticated;
 select public.corregir_reporte('tanqueos', t.id, jsonb_build_object('datos_extra', jsonb_build_object((select factura from _it)::text, 'F-10')), 'Llegó la factura')

@@ -7,12 +7,15 @@ import { traerTodo } from '../reportes/consulta';
 import { filtrosSchema } from '../reportes/filtros';
 import { traerTodoTanqueos } from '../tanqueos/consulta';
 import { traerTodoViajes } from '../viajes/consulta';
+import { CORTE_INICIAL, ultimosPeriodos, type Corte } from './cortes';
 import { diasEntre, type DatosGeneral } from './general';
 
 export type FiltrosGeneral = FiltrosRendimiento & { equipo: string };
 
-export function filtrosGeneral(params: URLSearchParams, ahora = new Date()): FiltrosGeneral {
-  return { ...filtrosRendimiento(params, ahora), equipo: z.uuid().safeParse(params.get('equipo')).data ?? '' };
+/** Filtros desde la URL; sin fechas, el corte en curso. */
+export function filtrosGeneral(params: URLSearchParams, corte: Corte = CORTE_INICIAL, ahora = new Date()): FiltrosGeneral {
+  const conCorte = new URLSearchParams({ ...ultimosPeriodos(1, corte, ahora)[0], ...Object.fromEntries(params) });
+  return { ...filtrosRendimiento(conCorte, ahora), equipo: z.uuid().safeParse(params.get('equipo')).data ?? '' };
 }
 
 /** Días que caben en un reporte: más es otra cosa (y muchas filas). */
