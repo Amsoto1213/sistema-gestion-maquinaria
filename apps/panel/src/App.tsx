@@ -4,6 +4,7 @@ import { RutaProtegida } from './features/auth/RutaProtegida';
 import { ObrasTarifasPage } from './features/catalogos/ObrasTarifasPage';
 import { FormulariosPage } from './features/formularios/FormulariosPage';
 import { EquiposPage } from './features/equipos/EquiposPage';
+import { GeneralPage } from './features/general/GeneralPage';
 import { HoyPage } from './features/hoy/HoyPage';
 import { FirmaPage } from './features/firma/FirmaPage';
 import { Marco } from './features/marco/Marco';
@@ -23,6 +24,7 @@ const rutas = createBrowserRouter([
         children: [
           { path: '/', element: <HoyPage /> },
           { path: '/reportes', element: <ReportesPage /> },
+          { path: '/general', element: <GeneralPage /> },
           { path: '/novedades', element: <NovedadesPage /> },
           { path: '/rendimiento', element: <RendimientoPage /> },
           { path: '/resumenes', element: <ResumenesPage /> },

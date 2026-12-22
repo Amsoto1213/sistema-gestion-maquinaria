@@ -18,6 +18,7 @@ export function Marco() {
         <nav className="flex gap-1 text-sm">
           <NavLink to="/" end className={enlace}>Hoy</NavLink>
           <NavLink to="/reportes" className={enlace}>Reportes</NavLink>
+          <NavLink to="/general" className={enlace}>Reporte general</NavLink>
           <NavLink to="/novedades" className={enlace}>Novedades</NavLink>
           <NavLink to="/rendimiento" className={enlace}>Rendimiento</NavLink>
           <NavLink to="/resumenes" className={enlace}>Resúmenes</NavLink>
