@@ -59,7 +59,7 @@ describe('filasViajesParaExcel', () => {
         recibido_en: '2026-12-16T15:00:05Z',
         material: { nombre: 'Zahorra' },
         datos_extra: {},
-        equipo: { codigo: 'VOL-01', tipo: 'VOLQUETA', placa: 'ABC123' },
+        equipo: { id: 'v1', codigo: 'VOL-01', tipo: 'VOLQUETA', placa: 'ABC123' },
         obra: { nombre: 'Vía Turbaco' },
         conductor: { nombre: 'Orlando', usuario: 'orlando' },
       },

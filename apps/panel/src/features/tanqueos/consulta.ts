@@ -6,7 +6,7 @@ import type { Filtros } from '../reportes/filtros';
 const COLUMNAS = `
   id, client_id, fecha, lectura, combustible, galones, precio_galon, valor_cop, recibo, pagado_hyn, entregado_a_nombre,
   estado, motivo_revision, capturado_en, recibido_en, datos_extra,
-  equipo:equipos(codigo, tipo, placa, unidad),
+  equipo:equipos(id, codigo, tipo, placa, unidad),
   obra:obras(nombre),
   despachador:perfiles!tanqueos_despachado_por_fkey(nombre),
   receptor:perfiles!tanqueos_entregado_a_id_fkey(nombre)

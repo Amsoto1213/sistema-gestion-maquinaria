@@ -7,7 +7,7 @@ const COLUMNAS = `
   punto_cargue, punto_descargue, receptor_nombre, recibo, observaciones, estado, motivo_revision,
   capturado_en, recibido_en, datos_extra,
   material:materiales(nombre),
-  equipo:equipos(codigo, tipo, placa),
+  equipo:equipos(id, codigo, tipo, placa),
   obra:obras(nombre),
   conductor:perfiles!viajes_material_conductor_id_fkey(nombre, usuario)
 `;

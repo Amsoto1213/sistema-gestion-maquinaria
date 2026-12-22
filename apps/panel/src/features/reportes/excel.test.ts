@@ -25,7 +25,7 @@ const base: ReporteDiarioFila = {
   recibo: '3094',
   datos_extra: {},
   actividad: { nombre: 'Excavación' },
-  equipo: { codigo: 'EXC-1', tipo: 'Excavadora', marca: 'HITACHI', linea: 'ZX210', unidad: 'h', tarifa: { tarifa_hora: 140000 } },
+  equipo: { id: 'e1', codigo: 'EXC-1', tipo: 'Excavadora', marca: 'HITACHI', linea: 'ZX210', unidad: 'h', tarifa: { tarifa_hora: 140000 } },
   obra: { nombre: 'Obra Prueba', responsable: 'Ing. Pérez', contratista: 'UT SLG 23' },
   operador: { nombre: 'Fredy', usuario: 'fredy' },
 };

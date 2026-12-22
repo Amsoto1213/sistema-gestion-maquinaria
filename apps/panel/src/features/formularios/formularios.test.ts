@@ -16,7 +16,7 @@ import {
 
 const campo = (id: string, otros: Partial<Campo> = {}): Campo => ({
   id, formulario: 'tanqueo', etiqueta: `Ítem ${id}`, tipo: 'texto', opciones: [], obligatorio: false, llena: 'celular',
-  tipos_equipo: [], orden: 1, activo: true, creado_en: '2026-12-22T12:00:00Z', ...otros,
+  tipos_equipo: [], equipos: [], orden: 1, activo: true, creado_en: '2026-12-22T12:00:00Z', ...otros,
 });
 const tanqueo = (datos_extra: unknown, otros = {}) => ({
   datos_extra, capturado_en: '2026-12-23T12:00:00Z', equipo: { tipo: 'EXCAVADORA' }, ...otros,
@@ -34,6 +34,19 @@ describe('HU-33: ítems configurables', () => {
     expect(mover(['a', 'b', 'c'], 1, -1)).toEqual(['b', 'a', 'c']);
     expect(mover(['a', 'b'], 1, 1)).toBeNull();
     expect(mover(['a', 'b'], 0, -1)).toBeNull();
+  });
+
+  it('un ítem puede ser de una máquina concreta, sola o además de un tipo', () => {
+    const campos = [
+      campo('todas'), campo('exc02', { equipos: ['e2'] }), campo('mixto', { equipos: ['e2'], tipos_equipo: ['VOLQUETA'] }),
+    ];
+    const ids = (equipo: { id?: string; tipo?: string } | null) =>
+      camposDelReporte(campos, 'tanqueo', tanqueo({}, { equipo })).map((c) => c.id);
+    expect(ids({ id: 'e2', tipo: 'EXCAVADORA' })).toEqual(['todas', 'exc02', 'mixto']);
+    expect(ids({ id: 'e1', tipo: 'EXCAVADORA' })).toEqual(['todas']);
+    expect(ids({ id: 'v1', tipo: 'VOLQUETA' })).toEqual(['todas', 'mixto']);
+    expect(ids(null)).toEqual(['todas']);
+    expect(sinResponder({ ...campos[1], obligatorio: true }, tanqueo({}, { equipo: { id: 'e1' } }))).toBe(false);
   });
 
   it('un reporte muestra los ítems que le aplican y los quitados que ya respondió', () => {

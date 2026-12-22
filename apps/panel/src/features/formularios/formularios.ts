@@ -18,7 +18,7 @@ export const TIPOS_ITEM: Record<string, string> = {
 export async function traerCampos() {
   const { data, error } = await supabase
     .from('campos_formulario')
-    .select('id, formulario, etiqueta, tipo, opciones, obligatorio, llena, tipos_equipo, orden, activo, creado_en')
+    .select('id, formulario, etiqueta, tipo, opciones, obligatorio, llena, tipos_equipo, equipos, orden, activo, creado_en')
     .order('formulario')
     .order('orden')
     .order('creado_en');
@@ -45,16 +45,18 @@ export type DatosCampo = {
   obligatorio: boolean;
   llena: string;
   tiposEquipo: string[];
+  /** Ids de máquinas concretas, además de las de esos tipos. */
+  equipos: string[];
 };
 
 export const CAMPO_NUEVO: DatosCampo = {
-  etiqueta: '', tipo: 'texto', opciones: '', obligatorio: false, llena: 'celular', tiposEquipo: [],
+  etiqueta: '', tipo: 'texto', opciones: '', obligatorio: false, llena: 'celular', tiposEquipo: [], equipos: [],
 };
 
 export function datosDeCampo(c: Campo): DatosCampo {
   return {
     etiqueta: c.etiqueta, tipo: c.tipo, opciones: c.opciones.join('\n'), obligatorio: c.obligatorio, llena: c.llena,
-    tiposEquipo: c.tipos_equipo,
+    tiposEquipo: c.tipos_equipo, equipos: c.equipos,
   };
 }
 
@@ -82,6 +84,7 @@ export async function guardarCampo(d: DatosCampo & { formulario: string; id?: st
       obligatorio: d.obligatorio,
       llena: d.llena,
       tipos_equipo: d.tiposEquipo,
+      equipos: d.equipos,
       activo: d.activo ?? true,
     },
   });
@@ -105,15 +108,18 @@ export async function ordenarCampos(ids: string[]) {
 // Respuestas de un reporte ------------------------------------------------------------
 
 /** Lo que un reporte necesita para leer sus ítems. */
-export type ConItems = { datos_extra?: unknown; capturado_en?: string; equipo?: { tipo?: string } | null };
+export type ConItems = { datos_extra?: unknown; capturado_en?: string; equipo?: { id?: string; tipo?: string } | null };
 
 export function respuestasDe(r: ConItems): Record<string, unknown> {
   const x = r.datos_extra;
   return x !== null && typeof x === 'object' && !Array.isArray(x) ? (x as Record<string, unknown>) : {};
 }
 
+/** Sin tipos ni máquinas, sale en todas; si no, en las de esos tipos y en esas máquinas. */
 const aplica = (c: Campo, r: ConItems) =>
-  c.tipos_equipo.length === 0 || c.tipos_equipo.includes(r.equipo?.tipo ?? '');
+  (c.tipos_equipo.length === 0 && c.equipos.length === 0) ||
+  c.tipos_equipo.includes(r.equipo?.tipo ?? '') ||
+  c.equipos.includes(r.equipo?.id ?? '');
 
 /** Ítems que se muestran en un reporte: los vigentes que le aplican y los ya respondidos. */
 export function camposDelReporte(campos: Campo[], formulario: Formulario, r: ConItems): Campo[] {

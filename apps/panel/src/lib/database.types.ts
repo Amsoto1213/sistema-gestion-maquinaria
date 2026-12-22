@@ -131,14 +131,14 @@ isOneToOne: false
                   ]
                 },"campos_formulario": {
                   Row: {
-                    "activo": boolean,"actualizado_en": string,"creado_en": string,"etiqueta": string,"formulario": string,"id": string,"llena": string,"obligatorio": boolean,"opciones": (string)[],"orden": number,"tipo": string,"tipos_equipo": (string)[]
+                    "activo": boolean,"actualizado_en": string,"creado_en": string,"equipos": (string)[],"etiqueta": string,"formulario": string,"id": string,"llena": string,"obligatorio": boolean,"opciones": (string)[],"orden": number,"tipo": string,"tipos_equipo": (string)[]
                   }
                   ComputedFields: never
                   Insert: {
-                    "activo"?: boolean,"actualizado_en"?: string,"creado_en"?: string,"etiqueta": string,"formulario": string,"id"?: string,"llena"?: string,"obligatorio"?: boolean,"opciones"?: (string)[],"orden"?: number,"tipo": string,"tipos_equipo"?: (string)[]
+                    "activo"?: boolean,"actualizado_en"?: string,"creado_en"?: string,"equipos"?: (string)[],"etiqueta": string,"formulario": string,"id"?: string,"llena"?: string,"obligatorio"?: boolean,"opciones"?: (string)[],"orden"?: number,"tipo": string,"tipos_equipo"?: (string)[]
                   }
                   Update: {
-                    "activo"?: boolean,"actualizado_en"?: string,"creado_en"?: string,"etiqueta"?: string,"formulario"?: string,"id"?: string,"llena"?: string,"obligatorio"?: boolean,"opciones"?: (string)[],"orden"?: number,"tipo"?: string,"tipos_equipo"?: (string)[]
+                    "activo"?: boolean,"actualizado_en"?: string,"creado_en"?: string,"equipos"?: (string)[],"etiqueta"?: string,"formulario"?: string,"id"?: string,"llena"?: string,"obligatorio"?: boolean,"opciones"?: (string)[],"orden"?: number,"tipo"?: string,"tipos_equipo"?: (string)[]
                   }
                   Relationships: [
                     
