@@ -2,7 +2,7 @@ import { Fragment, useState } from 'react';
 import { CorreccionReporte } from '../correcciones/CorreccionReporte';
 import { FirmasControl } from '../evidencias/FirmasControl';
 import type { ReporteDiarioFila } from './consulta';
-import { ESTADOS, faltaFirmaObra, fechaCorta, horaColombia, textoActividad, textoNovedades, textoRecibo, textoStandby } from './formato';
+import { ESTADOS, faltaFirmaObra, fechaCorta, horaColombia, textoActividad, textoNovedades, textoRecibo } from './formato';
 
 const lectura = (v: number | null) => (v === null ? '—' : v.toLocaleString('es-CO', { maximumFractionDigits: 1 }));
 
@@ -55,7 +55,7 @@ export function TablaControlDiario({ filas, atenuada }: { filas: ReporteDiarioFi
                 <td className="px-3 py-2 text-right">
                   {lectura(r.trabajado)} {r.trabajado !== null && r.equipo?.unidad}
                 </td>
-                <td className="px-3 py-2 whitespace-nowrap">{textoStandby(r)}</td>
+                <td className="px-3 py-2 whitespace-nowrap">{r.hubo_standby ? 'Sí' : 'No'}</td>
                 <td className="px-3 py-2">{textoActividad(r.actividad, r.actividad_otra) || '—'}</td>
                 <td className="px-3 py-2">{textoNovedades(r.novedades, r.novedad_otro) || '—'}</td>
                 {/* Una línea para no estirar la fila; el texto completo al pasar el mouse y en el Excel. */}

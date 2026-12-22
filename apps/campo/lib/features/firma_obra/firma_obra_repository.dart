@@ -163,6 +163,9 @@ class FirmaObraRepository {
   /// Guarda la firma de [reportes] y la deja saliendo, sin esperar la red. La imagen se copia por
   /// reporte: cada una sube y se borra por su cuenta, y espera a su reporte.
   Future<void> firmar(List<String> reportes, FirmaRepresentante firma) async {
+    // Si ya se firmó aquí, no se firma dos veces: la segunda imagen taparía la primera.
+    final yaFirmados = await firmadosAqui(cola);
+    reportes = [for (final r in reportes) if (!yaFirmados.contains(r)) r];
     if (reportes.isEmpty) return;
     final instante = _ahora();
     final clientId = _uuid.v4();

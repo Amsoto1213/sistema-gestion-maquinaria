@@ -2,7 +2,7 @@ import { supabase } from '../../lib/supabase';
 import type { Bloque, HojaGeneral } from '../general/general';
 import type { FiltrosGeneral } from '../general/consulta';
 import type { Celda } from '../reportes/excel';
-import { fechaCorta, textoRecibo, textoStandby } from '../reportes/formato';
+import { fechaCorta, textoRecibo } from '../reportes/formato';
 
 /** HU-36: cuentas de cobro. Lo que se cobra lo suma y lo congela el servidor. */
 export type Pendiente = {
@@ -143,7 +143,6 @@ export type DetalleReporte = {
   inicial?: number;
   final?: number;
   standby?: boolean;
-  horas_standby?: number | null;
   material?: string | null;
   m3?: number;
 };
@@ -223,7 +222,7 @@ export function hojasCuenta(c: Cuenta): HojaGeneral[] {
       ? [{ titulo: 'Fecha', ancho: 50 }, { titulo: 'Recibo' }, { titulo: 'Lectura inicial', formato: 'numero' }, { titulo: 'Lectura final', formato: 'numero' }, { titulo: 'Horas', formato: 'numero' }, { titulo: 'Standby' }]
       : [{ titulo: 'Fecha', ancho: 50 }, { titulo: 'Recibo' }, { titulo: 'Material', ancho: 24 }, { titulo: 'm³', formato: 'numero' }, { titulo: 'Viajes' }],
     filas: r.detalle.map((d): Celda[] => r.tipo === 'horas'
-      ? [fechaCorta(d.fecha), textoRecibo('control', d), d.inicial ?? null, d.final ?? null, d.cantidad, d.standby ? textoStandby({ hubo_standby: true, horas_standby: d.horas_standby ?? null }) : '']
+      ? [fechaCorta(d.fecha), textoRecibo('control', d), d.inicial ?? null, d.final ?? null, d.cantidad, d.standby ? 'Sí' : '']
       : [fechaCorta(d.fecha), textoRecibo('viaje', d), d.material ?? '—', d.m3 ?? null, d.cantidad]),
     totales: [r.tipo === 'horas' ? ['Total', '', null, null, r.cantidad, ''] : ['Total', '', '', null, r.cantidad]],
   }));

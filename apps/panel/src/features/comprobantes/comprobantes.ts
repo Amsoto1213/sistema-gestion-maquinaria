@@ -64,7 +64,7 @@ export function reciboHoras(r: ReporteDiarioFila): Recibo {
       [
         c(`${lectura} inicial`, n(r.lectura_inicial, 1), 3), c(`${lectura} final`, n(r.lectura_final, 1), 3),
         c(km ? 'Km recorridos' : 'Horas trabajadas', n(r.trabajado, 1), 3),
-        c('Horas de standby', r.hubo_standby ? n(r.horas_standby, 1) || 'Sí' : '', 3),
+        c('Standby', r.hubo_standby ? 'Sí' : 'No', 3),
       ],
       [c('Actividad', textoActividad(r.actividad, r.actividad_otra), 12)],
       [
@@ -170,7 +170,7 @@ export function avisosDe(recibos: Recibo[], firmas: ReadonlyMap<string, unknown>
 
 /** Columnas que se imprimen en el recibo: cambiar otra (quién pagó, la cuenta) no lo corrige. */
 const IMPRESAS: Record<TipoRecibo, string[]> = {
-  horas: ['equipo_id', 'obra_id', 'fecha', 'lectura_inicial', 'lectura_final', 'hubo_standby', 'horas_standby', 'actividad_id', 'actividad_otra', 'novedades', 'novedad_otro', 'recibo', 'observaciones'],
+  horas: ['equipo_id', 'obra_id', 'fecha', 'lectura_inicial', 'lectura_final', 'hubo_standby', 'actividad_id', 'actividad_otra', 'novedades', 'novedad_otro', 'recibo', 'observaciones'],
   viajes: ['equipo_id', 'obra_id', 'fecha', 'material_id', 'material_otro', 'cantera', 'm3', 'hora_cargue', 'hora_descargue', 'punto_cargue', 'punto_descargue', 'receptor_nombre', 'recibo', 'observaciones'],
   tanqueos: ['equipo_id', 'obra_id', 'fecha', 'lectura', 'combustible', 'galones', 'precio_galon', 'ciudad', 'valor_cop', 'recibo', 'entregado_a_id', 'entregado_a_nombre'],
 };

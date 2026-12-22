@@ -5,7 +5,7 @@ vi.mock('../../lib/supabase', () => ({ supabase: {} }));
 
 import type { ReporteDiarioFila } from './consulta';
 import { COLUMNAS_EXCEL, filasParaExcel } from './excel';
-import { faltaFirmaObra, textoRecibo, textoStandby } from './formato';
+import { faltaFirmaObra, textoRecibo } from './formato';
 
 const base: ReporteDiarioFila = {
   id: 'r-1',
@@ -15,7 +15,6 @@ const base: ReporteDiarioFila = {
   lectura_final: 1008.5,
   trabajado: 8.5,
   hubo_standby: true,
-  horas_standby: 2.5,
   numero: 12,
   novedades: ['pinchado', 'otro'],
   novedad_otro: 'Manguera suelta',
@@ -47,9 +46,6 @@ describe('número propio y standby (HU-38)', () => {
     expect(textoRecibo('viaje', { recibo: null })).toBe('—');
   });
   it('las horas solo si las escribieron', () => {
-    expect(textoStandby(base)).toBe('Sí (2,5 h)');
-    expect(textoStandby({ hubo_standby: true, horas_standby: null })).toBe('Sí');
-    expect(textoStandby({ hubo_standby: false, horas_standby: null })).toBe('No');
   });
 });
 
@@ -76,7 +72,6 @@ describe('filasParaExcel', () => {
     expect(celda('Tarifa hora')).toBe(140000);
     expect(celda('Valor horas')).toBe(1190000);
     expect(celda('Recibo')).toBe('3094');
-    expect(celda('Horas de standby')).toBe(2.5);
     expect(celda('Estado')).toBe('A revisar');
     expect(celda('Firmó por la obra')).toBe('Sin firma');
     // 15:05 UTC = 10:05 en Colombia

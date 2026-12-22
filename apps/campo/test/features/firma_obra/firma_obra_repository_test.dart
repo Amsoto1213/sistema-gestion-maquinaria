@@ -114,4 +114,12 @@ void main() {
     await repo.firmar(['s1'], firma);
     expect((await repo.ultimoRepresentante())!.nombre, 'Ing. Mejía');
   });
+
+  test('un reporte ya firmado aquí no se firma dos veces', () async {
+    final repo = crear();
+    await repo.firmar(['s1'], firma);
+    await repo.firmar(['s1'], const FirmaRepresentante(nombre: 'Otro', cedula: '9', ruta: '/g.png'));
+    expect(await cola.deTipo('firma_obra'), hasLength(1));
+    expect((await adjuntos.todos()).single.ruta, '/f.png');
+  });
 }

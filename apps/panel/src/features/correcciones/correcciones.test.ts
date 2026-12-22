@@ -5,9 +5,9 @@ vi.mock('../../lib/supabase', () => ({ supabase: {} }));
 import { armarCambios, etiquetaCampo, textoValor, validarMotivo, valoresDe } from './correcciones';
 
 describe('HU-23: corregir un reporte', () => {
-  const control = { id: 'r1', estado: 'a_revisar', lectura_final: 1040, hubo_standby: false, horas_standby: null, recibo: null, observaciones: null };
+  const control = { id: 'r1', estado: 'a_revisar', lectura_final: 1040, hubo_standby: false, recibo: null, observaciones: null };
   it('el formulario arranca con lo que trae el reporte', () => {
-    expect(valoresDe('reportes_diarios', control)).toEqual({ lectura_final: '1040', hubo_standby: 'no', horas_standby: '', recibo: '', observaciones: '' });
+    expect(valoresDe('reportes_diarios', control)).toEqual({ lectura_final: '1040', hubo_standby: 'no', recibo: '', observaciones: '' });
   });
   it('solo manda lo que cambió', () => {
     const r = armarCambios('reportes_diarios', control, { lectura_final: '1030', hubo_standby: 'no', observaciones: '  ' });
@@ -15,14 +15,6 @@ describe('HU-23: corregir un reporte', () => {
     expect(armarCambios('reportes_diarios', control, { lectura_final: '1040', hubo_standby: 'si', observaciones: 'Llovió' })).toEqual({
       ok: true,
       cambios: { hubo_standby: true, observaciones: 'Llovió' },
-    });
-  });
-  it('las horas de standby piden que haya habido standby', () => {
-    const v = valoresDe('reportes_diarios', control);
-    expect(armarCambios('reportes_diarios', control, { ...v, horas_standby: '2,5' })).toMatchObject({ ok: false });
-    expect(armarCambios('reportes_diarios', control, { ...v, hubo_standby: 'si', horas_standby: '2,5' })).toEqual({
-      ok: true,
-      cambios: { hubo_standby: true, horas_standby: 2.5 },
     });
   });
   it('acepta coma o punto decimal y rechaza lo que no es número', () => {

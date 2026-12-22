@@ -10,7 +10,6 @@ export const CAMPOS: Record<TablaReporte, Campo[]> = {
   reportes_diarios: [
     { campo: "lectura_final", etiqueta: "Lectura final", tipo: "numero" },
     { campo: "hubo_standby", etiqueta: "Hubo standby", tipo: "si_no" },
-    { campo: "horas_standby", etiqueta: "Horas de standby", tipo: "numero" },
     { campo: "recibo", etiqueta: "Recibo", tipo: "texto" },
     { campo: "observaciones", etiqueta: "Observaciones", tipo: "texto" },
   ],
@@ -106,9 +105,6 @@ export function armarCambios(
       return { ok: false, error: `${c.etiqueta}: no puede quedar vacío.` };
     if (!igual) cambios[c.campo] = nuevo;
   }
-  // El servidor borra las horas si no hubo standby: se dice antes de perderlas.
-  if (cambios.horas_standby && valores.hubo_standby === "no")
-    return { ok: false, error: "Para poner horas, marque que hubo standby." };
   return { ok: true, cambios };
 }
 

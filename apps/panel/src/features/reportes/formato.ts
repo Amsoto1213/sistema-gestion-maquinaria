@@ -69,9 +69,3 @@ const LETRA = { control: 'H', viaje: 'V', tanqueo: 'T' } as const;
 export function textoRecibo(tipo: keyof typeof LETRA, r: { recibo: string | null; numero?: number | null }): string {
   return r.recibo || (r.numero ? `${LETRA[tipo]}-${String(r.numero).padStart(4, '0')}` : '—');
 }
-
-/** "Sí (2,5 h)", "Sí" o "No". */
-export function textoStandby(r: { hubo_standby: boolean; horas_standby: number | null }): string {
-  if (!r.hubo_standby) return 'No';
-  return r.horas_standby === null ? 'Sí' : `Sí (${Number(r.horas_standby).toLocaleString('es-CO')} h)`;
-}

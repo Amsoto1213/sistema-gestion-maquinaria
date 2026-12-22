@@ -7,7 +7,7 @@ import { avisosDe, claveFirma, correcciones, pieDe, reciboHoras, recibosDe, reci
 import { armarWord, tamanoPng } from './word';
 
 const control: ReporteDiarioFila = {
-  id: 'r1', client_id: 'c1', fecha: '2026-12-21', lectura_inicial: 4961.7, lectura_final: 4963.5, trabajado: 1.8, hubo_standby: true, horas_standby: 2.5,
+  id: 'r1', client_id: 'c1', fecha: '2026-12-21', lectura_inicial: 4961.7, lectura_final: 4963.5, trabajado: 1.8, hubo_standby: true,
   numero: 12, novedades: ['varado_combustible', 'lluvia'], novedad_otro: null, observaciones: null, estado: 'enviado', motivo_revision: null, firmado_en: null,
   representante_nombre: 'Ing. Mejía', representante_cedula: '123', representante_firmado_en: '2026-12-22T15:00:00Z', capturado_en: '2026-12-21T22:10:00Z',
   recibido_en: '2026-12-21T22:11:00Z', actividad_otra: null, recibo: null, datos_extra: {}, cuenta_id: null, actividad: { nombre: 'Cargue de material' },
@@ -32,7 +32,7 @@ describe('HU-39: cada recibo con lo que dice el reporte', () => {
     const r = reciboHoras(control);
     expect(r.numero).toBe('H-0012');
     expect(casilla(r, 'Horas trabajadas')).toBe('1,8');
-    expect(casilla(r, 'Horas de standby')).toBe('2,5');
+    expect(casilla(r, 'Standby')).toBe('Sí');
     expect(casilla(r, 'Varado')).toBe('☒');
     expect(casilla(r, 'Mantenimiento')).toBe('☐');
     expect(casilla(r, 'Otro')).toBe('☒ Lluvia');

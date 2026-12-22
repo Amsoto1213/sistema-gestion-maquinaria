@@ -23,7 +23,7 @@ const viajes: ViajeFila[] = VIAJES.map(([fecha, recibo, cantera, material], i) =
   conductor: { nombre: 'X', usuario: 'x' }, cuenta_id: null,
 }));
 const controles: ReporteDiarioFila[] = CONTROLES.map(([fecha, recibo, ini, fin, horas, standby], i) => ({
-  ...comun, id: `r${i}`, numero: i + 1, horas_standby: null, fecha, recibo, lectura_inicial: ini, lectura_final: fin, trabajado: horas, hubo_standby: standby,
+  ...comun, id: `r${i}`, numero: i + 1, fecha, recibo, lectura_inicial: ini, lectura_final: fin, trabajado: horas, hubo_standby: standby,
   novedades: [], novedad_otro: null, observaciones: null, firmado_en: null, client_id: 'c', representante_nombre: null, representante_cedula: null, representante_firmado_en: null, actividad: null, actividad_otra: null,
   capturado_en: `${fecha}T15:00:00Z`, obra: { nombre: 'San Jacinto', direccion: null, responsable: null, contratista: null },
   equipo: { id: 'cp1', codigo: 'CP-01', tipo: 'VIBROCOMPACTADOR', marca: null, linea: null, placa: null, serie: null, unidad: 'h', tarifa: null },
