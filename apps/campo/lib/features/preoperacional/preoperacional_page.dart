@@ -5,6 +5,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/adjuntos/boton_firma.dart';
 import '../../core/adjuntos/captura.dart';
 import '../../core/datos_campo/asignacion_campo.dart';
 import '../../core/providers.dart';
@@ -646,15 +647,11 @@ class _FirmaOperador extends StatelessWidget {
                 ),
               ),
             const SizedBox(height: 8),
-            SizedBox(
-              height: 48,
-              child: ruta == null
-                  ? FilledButton.tonalIcon(
-                      onPressed: onFirmar,
-                      icon: const Icon(Icons.draw),
-                      label: const Text('Firmar', style: TextStyle(fontSize: 16)),
-                    )
-                  : OutlinedButton(onPressed: onFirmar, child: const Text('Firmar de nuevo')),
+            BotonFirma(
+              firmado: ruta != null,
+              texto: 'Firmar',
+              textoFirmado: 'Firmar de nuevo',
+              onPressed: onFirmar,
             ),
           ],
         ),

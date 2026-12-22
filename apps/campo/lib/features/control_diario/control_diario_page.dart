@@ -4,6 +4,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/adjuntos/boton_firma.dart';
 import '../../core/datos_campo/asignacion_campo.dart';
 import '../../core/providers.dart';
 import '../firma_obra/firma_obra_providers.dart';
@@ -266,9 +267,12 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
     final n = await Navigator.of(context).push(
       MaterialPageRoute<int>(builder: (_) => FirmasPendientesPage(controles: _sinFirma)),
     );
-    if (n == null || !mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(n == 1 ? 'Reporte firmado.' : '$n reportes firmados.')));
+    if (!mounted) return;
+    if (n != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(n == 1 ? 'Reporte firmado.' : '$n reportes firmados.')));
+    }
+    // También si se devolvió: la lista pudo cambiar mientras tanto.
     await _refrescar();
   }
 
@@ -526,14 +530,14 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
         const SizedBox(height: 20),
         const Text('Firmas', style: TextStyle(fontSize: 18)),
         const SizedBox(height: 8),
-        _BotonFirma(
+        BotonFirma(
           key: const Key('firmar-operario'),
           firmado: _firmaOperario != null,
           texto: 'Su firma',
           onPressed: _firmarOperario,
         ),
         const SizedBox(height: 8),
-        _BotonFirma(
+        BotonFirma(
           key: const Key('firmar-obra'),
           firmado: _representante != null,
           texto: 'Firma del representante de la obra',
@@ -571,28 +575,6 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Botón de una firma: cambia de aspecto cuando ya se firmó.
-class _BotonFirma extends StatelessWidget {
-  const _BotonFirma({super.key, required this.firmado, required this.texto, required this.onPressed});
-
-  final bool firmado;
-  final String texto;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      height: 52,
-      child: (firmado ? FilledButton.tonalIcon : OutlinedButton.icon)(
-        onPressed: onPressed,
-        icon: Icon(firmado ? Icons.check : Icons.draw),
-        label: Text(firmado ? 'Firmado (cambiar)' : texto),
-      ),
     );
   }
 }

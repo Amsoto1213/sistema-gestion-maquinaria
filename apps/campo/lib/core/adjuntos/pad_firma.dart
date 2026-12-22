@@ -126,6 +126,7 @@ class _PantallaFirma extends StatefulWidget {
 class _PantallaFirmaState extends State<_PantallaFirma> {
   final _controlador = ControladorFirma();
   final _clave = GlobalKey();
+  bool _faltaTrazo = false;
 
   @override
   void dispose() {
@@ -134,6 +135,10 @@ class _PantallaFirmaState extends State<_PantallaFirma> {
   }
 
   Future<void> _listo() async {
+    if (_controlador.vacia) {
+      setState(() => _faltaTrazo = true);
+      return;
+    }
     final caja = _clave.currentContext?.findRenderObject() as RenderBox?;
     if (caja == null) return;
     final png = await _controlador.aPng(caja.size);
@@ -154,7 +159,16 @@ class _PantallaFirmaState extends State<_PantallaFirma> {
               const Text('Firme con el dedo dentro del recuadro.', style: TextStyle(fontSize: 18)),
               const SizedBox(height: 12),
               PadFirma(key: _clave, controlador: _controlador, alto: 220),
-              const SizedBox(height: 16),
+              SizedBox(
+                height: 28,
+                child: ListenableBuilder(
+                  listenable: _controlador,
+                  builder: (context, _) => Text(
+                    _faltaTrazo && _controlador.vacia ? 'Primero firme en el recuadro.' : '',
+                    style: const TextStyle(color: Colors.red, fontSize: 16),
+                  ),
+                ),
+              ),
               ListenableBuilder(
                 listenable: _controlador,
                 builder: (context, _) => Row(
@@ -173,7 +187,7 @@ class _PantallaFirmaState extends State<_PantallaFirma> {
                       child: SizedBox(
                         height: 52,
                         child: FilledButton(
-                          onPressed: _controlador.vacia ? null : _listo,
+                          onPressed: _listo,
                           child: const Text('Listo', style: TextStyle(fontSize: 18)),
                         ),
                       ),

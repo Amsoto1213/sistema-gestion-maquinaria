@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/adjuntos/boton_firma.dart';
 import '../../core/providers.dart';
 import '../items/campos_extra.dart';
 import '../items/campos_formulario.dart';
@@ -259,11 +260,11 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
           ),
           _campo(_recibe, 'Entregado a', key: 'recibe'),
           const SizedBox(height: 8),
-          (_firma == null ? OutlinedButton.icon : FilledButton.tonalIcon)(
+          BotonFirma(
             key: const Key('firmar'),
+            firmado: _firma != null,
+            texto: 'Firma de quien recibe',
             onPressed: _firmar,
-            icon: Icon(_firma == null ? Icons.draw : Icons.check),
-            label: Text(_firma == null ? 'Firma de quien recibe' : 'Firmado (cambiar)'),
           ),
           if (_firma == null)
             CheckboxListTile(
@@ -277,14 +278,12 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
               title: const Text('No pudo firmar'),
             ),
           const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: (_firmaPropia == null ? OutlinedButton.icon : FilledButton.tonalIcon)(
-              key: const Key('firmar-propia'),
-              onPressed: _firmarPropia,
-              icon: Icon(_firmaPropia == null ? Icons.draw : Icons.check),
-              label: Text(_firmaPropia == null ? 'Su firma' : 'Su firma está lista (cambiar)'),
-            ),
+          BotonFirma(
+            key: const Key('firmar-propia'),
+            firmado: _firmaPropia != null,
+            texto: 'Su firma',
+            textoFirmado: 'Su firma está lista (cambiar)',
+            onPressed: _firmarPropia,
           ),
           const SizedBox(height: 12),
           Text('Fotos (${_fotos.length} de ${TanqueoRepository.maxFotos})', style: const TextStyle(fontSize: 16)),

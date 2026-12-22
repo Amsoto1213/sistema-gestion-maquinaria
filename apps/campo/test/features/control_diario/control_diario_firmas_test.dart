@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:campo/core/adjuntos/adjuntos_repository.dart';
@@ -70,7 +71,7 @@ void main() {
   });
   tearDown(() => db.close());
 
-  Future<void> abrir(WidgetTester tester) async {
+  Future<void> abrir(WidgetTester tester, {Future<void> Function()? enviarFirma}) async {
     tester.view.physicalSize = const Size(1080, 4000);
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.reset);
@@ -92,7 +93,7 @@ void main() {
         firmaObraRepositoryProvider.overrideWithValue(FirmaObraRepository(
           cola: cola,
           adjuntos: adjuntos,
-          vaciarCola: sinSenal,
+          vaciarCola: enviarFirma ?? sinSenal,
           leerDatos: () async => datos,
           copiar: (r) async => '$r-copia',
         )),
@@ -196,5 +197,26 @@ void main() {
     final p = jsonDecode((await cola.deTipo('firma_obra')).single.payload) as Map<String, dynamic>;
     expect(p['reportes'], unorderedEquals([hoy.clientId, 's1']));
     expect(await adjuntos.todos(), hasLength(3));
+  });
+
+  testWidgets('con la red lenta la firma no deja el botón apagado', (tester) async {
+    datos['firmas_pendientes'] = [
+      {'client_id': 's1', 'fecha': '2026-10-11', 'equipo': 'EXC-1', 'unidad': 'h', 'lectura_final': 990},
+    ];
+    await abrir(tester, enviarFirma: () => Completer<void>().future); // nunca termina
+    await tocar(tester, find.byKey(const Key('abrir-sin-firma')));
+    await tocar(tester, find.text('Firmar (1)'));
+    await firmaLaObra(tester);
+    expect(find.text('Reporte firmado.'), findsOneWidget);
+    expect(find.byKey(const Key('abrir-sin-firma')), findsNothing);
+  });
+
+  testWidgets('sin firmar el botón va lleno; firmado, con borde', (tester) async {
+    await abrir(tester);
+    final boton = find.byKey(const Key('firmar-operario'));
+    expect(find.descendant(of: boton, matching: find.bySubtype<FilledButton>()), findsOneWidget);
+    await tester.enterText(lectura, '1008');
+    await tocar(tester, boton);
+    expect(find.descendant(of: boton, matching: find.bySubtype<OutlinedButton>()), findsOneWidget);
   });
 }

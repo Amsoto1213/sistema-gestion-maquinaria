@@ -53,6 +53,9 @@ Salen del logo: azul marino `#12223A` y naranja `#E3843A` → `#C25A28`. Están 
 - **Naranja:** solo adorno de marca (símbolo, franja, sección activa). Nunca en
   botones, avisos ni estados: el ámbar ya dice "restringido / a revisar" y el
   rojo "no apto", y se confundirían.
+- **Botones de firma en la app:** `BotonFirma` (`core/adjuntos/boton_firma.dart`).
+  Sin firmar va lleno en marino y ya firmado con borde verde. Nunca pálido ni
+  solo con borde: en el celular se ve apagado (Amilcar, 22-dic-2026).
 - **Clases `indigo-*` del panel:** la escala está reemplazada por azules de la
   marca. Use `bg-indigo-600` para el botón principal y `text-indigo-700` para
   enlaces; salen con los colores de H&N.

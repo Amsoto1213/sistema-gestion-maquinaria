@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -159,7 +160,7 @@ class FirmaObraRepository {
     return u == null ? null : (nombre: u.nombre, cedula: u.cedula);
   }
 
-  /// Guarda la firma de [reportes] y trata de enviarla. La imagen se copia por
+  /// Guarda la firma de [reportes] y la deja saliendo, sin esperar la red. La imagen se copia por
   /// reporte: cada una sube y se borra por su cuenta, y espera a su reporte.
   Future<void> firmar(List<String> reportes, FirmaRepresentante firma) async {
     if (reportes.isEmpty) return;
@@ -188,9 +189,15 @@ class FirmaObraRepository {
       capturadoEn: instante,
     );
     await programarEnvio?.call();
+    // No se espera: subir varias imágenes con mala señal tarda, y la firma ya
+    // quedó guardada. Sin señal sigue en la cola.
+    unawaited(_enviarSinFallar());
+  }
+
+  Future<void> _enviarSinFallar() async {
     try {
       await vaciarCola();
-    } catch (_) {} // sin señal: sigue en la cola
+    } catch (_) {}
   }
 
   static NuevoAdjunto adjuntoRepresentante(String reporte, String ruta) => NuevoAdjunto(
