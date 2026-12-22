@@ -23,6 +23,7 @@ export function Marco() {
           <NavLink to="/resumenes" className={enlace}>Resúmenes</NavLink>
           <NavLink to="/equipos" className={enlace}>Equipos</NavLink>
           <NavLink to="/obras" className={enlace}>Obras y tarifas</NavLink>
+          <NavLink to="/formularios" className={enlace}>Formularios</NavLink>
           <NavLink to="/personas" className={enlace}>Personas</NavLink>
           <NavLink to="/firma" className={enlace}>Mi firma</NavLink>
         </nav>

@@ -58,6 +58,7 @@ Los archivos van al bucket privado `evidencias` de Supabase Storage (migración 
 | | `actividades` | Lista corta de actividades del control diario (excavación, cargue de volqueta, compactación…), sacada del control de horas de H&N. Solo la administradora la cambia |
 | | `canteras` | Canteras de H&N (MTO-FTO-009) que el conductor toca en vez de escribir; `viajes_material.cantera` sigue siendo texto |
 | | `tarifas_equipo` | Valor hora máquina (lista de maquinaria de H&N). Tabla aparte porque `equipos` la lee cualquier usuario: solo la administradora la ve |
+| | `campos_formulario` | HU-33 (S7). Ítems que la administradora agrega al control diario, al tanqueo o al viaje: nombre, tipo (`si_no`, `lista`, `numero`, `texto`), opciones, obligatorio, quién lo llena (`celular` o `panel`), tipos de máquina (vacío = todas), orden y `activo`. Quitar = desactivar. Las respuestas van en `datos_extra` (jsonb `{id del ítem: valor}`) de `reportes_diarios`, `tanqueos` y `viajes_material`. Sin un ítem obligatorio el reporte se guarda igual y no queda a revisar: el panel lo muestra "sin responder" |
 | | `firmas` | Firma guardada de la administradora; una vigente, las anteriores se conservan |
 | | `parametros` | Reglas que pueden cambiar sin código: plazo RESTR. (72 h), máximo de horas por día (24), exigir preoperacional, zona horaria, jornada para la utilización (`horas_jornada`, 8) |
 | Preoperacional | `plantillas_inspeccion`, `plantilla_items` | FT-SST-001 v2: 5 plantillas, 234 ítems, 92 críticos. `aplica_a` oculta los ítems de otro tipo de máquina. Una plantilla usada no se edita: se versiona |
@@ -90,7 +91,7 @@ Los archivos van al bucket privado `evidencias` de Supabase Storage (migración 
 
 | Llamada | Quién | Qué hace |
 |---|---|---|
-| `rpc('datos_campo')` | Campo | Todo lo que la app guarda para trabajar sin señal: perfil, asignación, equipo, plantilla con ítems aplicables, materiales, equipos y solicitudes (encargado, o quien tenga permiso de tanqueo: solo los de sus obras), `obras_tanqueo`, parámetros |
+| `rpc('datos_campo')` | Campo | Todo lo que la app guarda para trabajar sin señal: perfil, asignación, equipo, plantilla con ítems aplicables, materiales, equipos y solicitudes (encargado, o quien tenga permiso de tanqueo: solo los de sus obras), `obras_tanqueo`, ítems configurables que le toca llenar (`campos_formulario`), parámetros |
 | `rpc('enviar_preoperacional', {p})` | Operador, conductor | Cabecera e ítems en una transacción; abre novedades, alerta y cambia el estado del equipo. Idempotente |
 | `insert` + `on conflict (client_id)` | Campo | `reportes_diarios`, `tanqueos`, `viajes_material`, `solicitudes_combustible` |
 | `upsert` en `envios_fallidos` (`on conflict (client_id)` actualiza) | Campo | Aviso de un reporte rechazado por el servidor. Cada persona escribe y lee solo los suyos |
@@ -103,7 +104,9 @@ Los archivos van al bucket privado `evidencias` de Supabase Storage (migración 
 | `rpc('dar_vobo_preoperacionales')`, `rpc('firmar_reportes_diarios')` | Admin | En lote, con la firma vigente |
 | `rpc('cerrar_novedad')` | Admin | Con orden de trabajo y mecánico; libera el equipo si era la última. Si era la última crítica, marca liberados los NO APTO del equipo |
 | `rpc('liberar_equipo', {p_equipo, p_orden_trabajo, p_mecanico_nombre, p_corregida_en?})` | Admin | Liberar un No apto (18-dic-2026): cierra de una vez todas las novedades críticas abiertas del equipo con la misma orden de trabajo y mecánico (las no críticas siguen: queda Restringido si hay), marca el NO APTO como liberado y devuelve cuántas cerró. El operador sigue trabajando ese día sin repetir el preoperacional: la app lee `liberado_en` con señal, y el control diario capturado después de la liberación ya no se limita a varado o mantenimiento |
-| `rpc('corregir_reporte')` | Admin | Corrección auditada |
+| `rpc('corregir_reporte')` | Admin | Corrección auditada. En `datos_extra` van solo los ítems que cambian: se suman a lo respondido y `null` borra (HU-33) |
+| `rpc('guardar_campo_formulario', {p})` | Admin | HU-33 (S7). Crea (sin `id`) o edita un ítem; `activo: false` lo quita. El formulario y el tipo no cambian después de creado |
+| `rpc('ordenar_campos_formulario', {p_ids})` | Admin | HU-33 (S7). El orden en que salen, de arriba a abajo |
 | `rpc('marcar_pago_tanqueos', {p_ids, p_pagado})` | Admin | HU-32 (S7). Marca quién pagó varios tanqueos a la vez (`null` = sin marcar), con auditoría; no toca los anulados y devuelve cuántos cambiaron |
 | `rpc('cambios_reporte', {p_tabla, p_id})` | Admin | HU-23 (S6). Lee la auditoría de un reporte (`reportes_diarios`, `tanqueos`, `viajes_material`, `preoperacionales`): cada cambio con fecha, quién (nombre), motivo y, por campo, antes y después. La corrección y la anulación siguen por `corregir_reporte` (anular = `estado: anulado`; dar por revisado = `estado: enviado`) |
 | `rpc('pedir_correccion', {p_client_id, p_nota})` | Operador | HU-12 (S6). Solo su propio reporte diario de hoy, no anulado; nota de 5 a 300 letras. Lo pasa a `a_revisar` con `motivo_revision = 'El operador pide corrección: …'` (queda en la auditoría como "Pedido del operador"). No cambia datos: la administradora corrige con `corregir_reporte` |

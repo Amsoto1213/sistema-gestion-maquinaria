@@ -1201,5 +1201,95 @@ select public._afirmar((select p.obra_id is null and p.estado = 'enviado' from p
                          where p.id = (select (r ->> 'id')::uuid from _pvh)),
   'el preoperacional de la camioneta sin obra fija se guarda sin obra y sin quedar a revisar');
 
+-- HU-33: ítems configurables ------------------------------------------------------------
+select public._como('admin');
+set local role authenticated;
+create temp table _it as
+  select public.guardar_campo_formulario('{"formulario":"tanqueo","etiqueta":" Bomba ","tipo":"lista","opciones":["Mahates"," Mahates ","","Turbaco"],"obligatorio":true}') bomba,
+         public.guardar_campo_formulario('{"formulario":"tanqueo","etiqueta":"Factura","tipo":"texto","llena":"panel"}') factura,
+         public.guardar_campo_formulario('{"formulario":"control_diario","etiqueta":"Metros","tipo":"numero","tipos_equipo":["EXCAVADORA"]}') metros;
+grant select on _it to public;
+select public._afirmar((select etiqueta = 'Bomba' and opciones = '{Mahates,Turbaco}' and orden = 1 from public.campos_formulario
+                         where id = (select bomba from _it)),
+  'el ítem se guarda limpio: sin espacios, opciones vacías ni repetidas');
+do $$ begin
+  perform public.guardar_campo_formulario('{"formulario":"tanqueo","etiqueta":"bomba","tipo":"texto"}');
+  raise exception 'FALLÓ: dos ítems con el mismo nombre';
+exception when others then
+  if sqlerrm like 'Ya hay un ítem%' then raise notice 'ok  no hay dos ítems vigentes con el mismo nombre'; else raise; end if;
+end $$;
+do $$ begin
+  perform public.guardar_campo_formulario('{"formulario":"viaje","etiqueta":"Ruta","tipo":"lista","opciones":["Una"]}');
+  raise exception 'FALLÓ: lista con una sola opción';
+exception when others then
+  if sqlerrm like 'Escriba al menos dos%' then raise notice 'ok  una lista pide al menos dos opciones'; else raise; end if;
+end $$;
+select public.ordenar_campos_formulario(array[(select factura from _it), (select bomba from _it)]);
+select public._afirmar((select orden from public.campos_formulario where id = (select factura from _it)) = 1
+                   and (select orden from public.campos_formulario where id = (select bomba from _it)) = 2,
+  'la administradora ordena los ítems');
+reset role;
+
+select public._como('comb');
+set local role authenticated;
+select public._afirmar((select jsonb_agg(x ->> 'etiqueta') = '["Bomba"]' from jsonb_array_elements(public.datos_campo() -> 'campos_formulario') x),
+  'el celular del encargado baja solo los ítems del tanqueo que llena él');
+do $$ begin
+  perform public.guardar_campo_formulario('{"formulario":"tanqueo","etiqueta":"Colado","tipo":"texto"}');
+  raise exception 'FALLÓ: el encargado creó un ítem';
+exception when insufficient_privilege then raise notice 'ok  solo la administradora crea ítems'; end $$;
+do $$ begin
+  insert into public.campos_formulario (formulario, etiqueta, tipo) values ('tanqueo', 'Colado', 'texto');
+  raise exception 'FALLÓ: el encargado insertó un ítem';
+exception when insufficient_privilege then raise notice 'ok  la RLS tampoco deja insertarlos'; end $$;
+insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones, precio_galon, capturado_en, datos_extra)
+select x.id::uuid, auth.uid(), (select id from _vh), current_date, 50020, 'ACPM', 5, 10880, now(), x.extra
+from (values ('00000000-0000-0000-0000-000000003301', jsonb_build_object((select bomba from _it)::text, 'Mahates')),
+             ('00000000-0000-0000-0000-000000003302', '{}'::jsonb),
+             ('00000000-0000-0000-0000-000000003303', '"dañado"'::jsonb)) x(id, extra);
+reset role;
+select public._afirmar((select count(*) = 3 and count(distinct (estado, motivo_revision)) = 1 from public.tanqueos
+                         where client_id in ('00000000-0000-0000-0000-000000003301', '00000000-0000-0000-0000-000000003302',
+                                             '00000000-0000-0000-0000-000000003303')),
+  'sin responder un ítem obligatorio el tanqueo se guarda igual, sin motivo de revisión propio');
+select public._afirmar((select datos_extra = '{}' from public.tanqueos where client_id = '00000000-0000-0000-0000-000000003303'),
+  'unos ítems mal formados no tumban el reporte');
+
+select public._como('op1');
+set local role authenticated;
+select public._afirmar((select jsonb_agg(x ->> 'etiqueta') = '["Metros"]' from jsonb_array_elements(public.datos_campo() -> 'campos_formulario') x
+                         where x ->> 'formulario' = 'control_diario'),
+  'el operador baja los ítems del control diario');
+reset role;
+
+select public._como('admin');
+set local role authenticated;
+select public.corregir_reporte('tanqueos', t.id, jsonb_build_object('datos_extra', jsonb_build_object((select factura from _it)::text, 'F-10')), 'Llegó la factura')
+  from public.tanqueos t where client_id = '00000000-0000-0000-0000-000000003301';
+select public._afirmar((select datos_extra = jsonb_build_object((select bomba from _it)::text, 'Mahates', (select factura from _it)::text, 'F-10')
+                          from public.tanqueos where client_id = '00000000-0000-0000-0000-000000003301'),
+  'la administradora llena un ítem suyo sin perder lo que respondió el celular');
+select public._afirmar((select c.motivo = 'Llegó la factura' and c.cambios ? 'datos_extra'
+                          from public.tanqueos t, public.cambios_reporte('tanqueos', t.id) c
+                         where t.client_id = '00000000-0000-0000-0000-000000003301' limit 1),
+  'y el cambio queda en el historial del reporte');
+select public.corregir_reporte('tanqueos', t.id, jsonb_build_object('datos_extra', jsonb_build_object((select factura from _it)::text, null)), 'Era de otro tanqueo')
+  from public.tanqueos t where client_id = '00000000-0000-0000-0000-000000003301';
+select public._afirmar((select not datos_extra ? (select factura from _it)::text from public.tanqueos
+                         where client_id = '00000000-0000-0000-0000-000000003301'),
+  'una respuesta se puede borrar');
+select public.guardar_campo_formulario(jsonb_build_object('id', (select bomba from _it), 'etiqueta', 'Bomba', 'tipo', 'numero',
+                                                          'opciones', '["Mahates","Turbaco"]'::jsonb, 'activo', false));
+select public._afirmar((select tipo = 'lista' and not activo from public.campos_formulario where id = (select bomba from _it))
+                   and (select datos_extra ->> (select bomba from _it)::text = 'Mahates' from public.tanqueos
+                         where client_id = '00000000-0000-0000-0000-000000003301'),
+  'quitar un ítem conserva lo respondido, y su tipo no cambia');
+reset role;
+select public._como('comb');
+set local role authenticated;
+select public._afirmar(jsonb_array_length(public.datos_campo() -> 'campos_formulario') = 0,
+  'el ítem quitado ya no baja al celular');
+reset role;
+
 \echo 'TODAS LAS PRUEBAS PASARON'
 rollback;

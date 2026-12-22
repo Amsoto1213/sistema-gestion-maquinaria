@@ -129,6 +129,20 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"campos_formulario": {
+                  Row: {
+                    "activo": boolean,"actualizado_en": string,"creado_en": string,"etiqueta": string,"formulario": string,"id": string,"llena": string,"obligatorio": boolean,"opciones": (string)[],"orden": number,"tipo": string,"tipos_equipo": (string)[]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activo"?: boolean,"actualizado_en"?: string,"creado_en"?: string,"etiqueta": string,"formulario": string,"id"?: string,"llena"?: string,"obligatorio"?: boolean,"opciones"?: (string)[],"orden"?: number,"tipo": string,"tipos_equipo"?: (string)[]
+                  }
+                  Update: {
+                    "activo"?: boolean,"actualizado_en"?: string,"creado_en"?: string,"etiqueta"?: string,"formulario"?: string,"id"?: string,"llena"?: string,"obligatorio"?: boolean,"opciones"?: (string)[],"orden"?: number,"tipo"?: string,"tipos_equipo"?: (string)[]
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"canteras": {
                   Row: {
                     "activo": boolean,"id": number,"nombre": string,"orden": number
@@ -497,14 +511,14 @@ isOneToOne: false
                   ]
                 },"reportes_diarios": {
                   Row: {
-                    "actividad_id": number | null,"actividad_otra": string | null,"capturado_en": string,"client_id": string,"equipo_id": string,"estado": Database["public"]['Enums']["estado_reporte"],"fecha": string,"firma_id": string | null,"firmado_en": string | null,"firmado_por": string | null,"hubo_standby": boolean,"id": string,"lectura_final": number,"lectura_inicial": number | null,"motivo_revision": string | null,"novedad_otro": string | null,"novedades": (Database["public"]['Enums']["novedad_diaria"])[],"obra_id": string | null,"observaciones": string | null,"operador_id": string,"preoperacional_id": string | null,"recibido_en": string,"trabajado": number | null
+                    "actividad_id": number | null,"actividad_otra": string | null,"capturado_en": string,"client_id": string,"datos_extra": NonNullable<Json>,"equipo_id": string,"estado": Database["public"]['Enums']["estado_reporte"],"fecha": string,"firma_id": string | null,"firmado_en": string | null,"firmado_por": string | null,"hubo_standby": boolean,"id": string,"lectura_final": number,"lectura_inicial": number | null,"motivo_revision": string | null,"novedad_otro": string | null,"novedades": (Database["public"]['Enums']["novedad_diaria"])[],"obra_id": string | null,"observaciones": string | null,"operador_id": string,"preoperacional_id": string | null,"recibido_en": string,"trabajado": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "actividad_id"?: number | null,"actividad_otra"?: string | null,"capturado_en": string,"client_id": string,"equipo_id": string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha": string,"firma_id"?: string | null,"firmado_en"?: string | null,"firmado_por"?: string | null,"hubo_standby"?: boolean,"id"?: string,"lectura_final": number,"lectura_inicial"?: number | null,"motivo_revision"?: string | null,"novedad_otro"?: string | null,"novedades"?: (Database["public"]['Enums']["novedad_diaria"])[],"obra_id"?: string | null,"observaciones"?: string | null,"operador_id": string,"preoperacional_id"?: string | null,"recibido_en"?: string,"trabajado"?: never
+                    "actividad_id"?: number | null,"actividad_otra"?: string | null,"capturado_en": string,"client_id": string,"datos_extra"?: NonNullable<Json>,"equipo_id": string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha": string,"firma_id"?: string | null,"firmado_en"?: string | null,"firmado_por"?: string | null,"hubo_standby"?: boolean,"id"?: string,"lectura_final": number,"lectura_inicial"?: number | null,"motivo_revision"?: string | null,"novedad_otro"?: string | null,"novedades"?: (Database["public"]['Enums']["novedad_diaria"])[],"obra_id"?: string | null,"observaciones"?: string | null,"operador_id": string,"preoperacional_id"?: string | null,"recibido_en"?: string,"trabajado"?: never
                   }
                   Update: {
-                    "actividad_id"?: number | null,"actividad_otra"?: string | null,"capturado_en"?: string,"client_id"?: string,"equipo_id"?: string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha"?: string,"firma_id"?: string | null,"firmado_en"?: string | null,"firmado_por"?: string | null,"hubo_standby"?: boolean,"id"?: string,"lectura_final"?: number,"lectura_inicial"?: number | null,"motivo_revision"?: string | null,"novedad_otro"?: string | null,"novedades"?: (Database["public"]['Enums']["novedad_diaria"])[],"obra_id"?: string | null,"observaciones"?: string | null,"operador_id"?: string,"preoperacional_id"?: string | null,"recibido_en"?: string,"trabajado"?: never
+                    "actividad_id"?: number | null,"actividad_otra"?: string | null,"capturado_en"?: string,"client_id"?: string,"datos_extra"?: NonNullable<Json>,"equipo_id"?: string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha"?: string,"firma_id"?: string | null,"firmado_en"?: string | null,"firmado_por"?: string | null,"hubo_standby"?: boolean,"id"?: string,"lectura_final"?: number,"lectura_inicial"?: number | null,"motivo_revision"?: string | null,"novedad_otro"?: string | null,"novedades"?: (Database["public"]['Enums']["novedad_diaria"])[],"obra_id"?: string | null,"observaciones"?: string | null,"operador_id"?: string,"preoperacional_id"?: string | null,"recibido_en"?: string,"trabajado"?: never
                   }
                   Relationships: [
                     {
@@ -605,14 +619,14 @@ isOneToOne: false
                   ]
                 },"tanqueos": {
                   Row: {
-                    "capturado_en": string,"client_id": string,"combustible": Database["public"]['Enums']["tipo_combustible"],"despachado_por": string,"entregado_a_id": string | null,"entregado_a_nombre": string | null,"equipo_id": string,"estado": Database["public"]['Enums']["estado_reporte"],"fecha": string,"galones": number,"id": string,"lectura": number | null,"motivo_revision": string | null,"obra_id": string | null,"pagado_hyn": boolean | null,"precio_galon": number | null,"recibido_en": string,"recibo": string | null,"valor_cop": number | null
+                    "capturado_en": string,"client_id": string,"combustible": Database["public"]['Enums']["tipo_combustible"],"datos_extra": NonNullable<Json>,"despachado_por": string,"entregado_a_id": string | null,"entregado_a_nombre": string | null,"equipo_id": string,"estado": Database["public"]['Enums']["estado_reporte"],"fecha": string,"galones": number,"id": string,"lectura": number | null,"motivo_revision": string | null,"obra_id": string | null,"pagado_hyn": boolean | null,"precio_galon": number | null,"recibido_en": string,"recibo": string | null,"valor_cop": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "capturado_en": string,"client_id": string,"combustible": Database["public"]['Enums']["tipo_combustible"],"despachado_por": string,"entregado_a_id"?: string | null,"entregado_a_nombre"?: string | null,"equipo_id": string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha": string,"galones": number,"id"?: string,"lectura"?: number | null,"motivo_revision"?: string | null,"obra_id"?: string | null,"pagado_hyn"?: boolean | null,"precio_galon"?: number | null,"recibido_en"?: string,"recibo"?: string | null,"valor_cop"?: number | null
+                    "capturado_en": string,"client_id": string,"combustible": Database["public"]['Enums']["tipo_combustible"],"datos_extra"?: NonNullable<Json>,"despachado_por": string,"entregado_a_id"?: string | null,"entregado_a_nombre"?: string | null,"equipo_id": string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha": string,"galones": number,"id"?: string,"lectura"?: number | null,"motivo_revision"?: string | null,"obra_id"?: string | null,"pagado_hyn"?: boolean | null,"precio_galon"?: number | null,"recibido_en"?: string,"recibo"?: string | null,"valor_cop"?: number | null
                   }
                   Update: {
-                    "capturado_en"?: string,"client_id"?: string,"combustible"?: Database["public"]['Enums']["tipo_combustible"],"despachado_por"?: string,"entregado_a_id"?: string | null,"entregado_a_nombre"?: string | null,"equipo_id"?: string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha"?: string,"galones"?: number,"id"?: string,"lectura"?: number | null,"motivo_revision"?: string | null,"obra_id"?: string | null,"pagado_hyn"?: boolean | null,"precio_galon"?: number | null,"recibido_en"?: string,"recibo"?: string | null,"valor_cop"?: number | null
+                    "capturado_en"?: string,"client_id"?: string,"combustible"?: Database["public"]['Enums']["tipo_combustible"],"datos_extra"?: NonNullable<Json>,"despachado_por"?: string,"entregado_a_id"?: string | null,"entregado_a_nombre"?: string | null,"equipo_id"?: string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha"?: string,"galones"?: number,"id"?: string,"lectura"?: number | null,"motivo_revision"?: string | null,"obra_id"?: string | null,"pagado_hyn"?: boolean | null,"precio_galon"?: number | null,"recibido_en"?: string,"recibo"?: string | null,"valor_cop"?: number | null
                   }
                   Relationships: [
                     {
@@ -709,14 +723,14 @@ isOneToOne: false
                   ]
                 },"viajes_material": {
                   Row: {
-                    "cantera": string | null,"capturado_en": string,"client_id": string,"conductor_id": string,"equipo_id": string,"estado": Database["public"]['Enums']["estado_reporte"],"fecha": string,"hora_cargue": string | null,"hora_descargue": string | null,"id": string,"m3": number,"material_id": number | null,"material_otro": string | null,"motivo_revision": string | null,"obra_id": string | null,"observaciones": string | null,"punto_cargue": string | null,"punto_descargue": string | null,"receptor_nombre": string | null,"recibido_en": string,"recibo": string | null
+                    "cantera": string | null,"capturado_en": string,"client_id": string,"conductor_id": string,"datos_extra": NonNullable<Json>,"equipo_id": string,"estado": Database["public"]['Enums']["estado_reporte"],"fecha": string,"hora_cargue": string | null,"hora_descargue": string | null,"id": string,"m3": number,"material_id": number | null,"material_otro": string | null,"motivo_revision": string | null,"obra_id": string | null,"observaciones": string | null,"punto_cargue": string | null,"punto_descargue": string | null,"receptor_nombre": string | null,"recibido_en": string,"recibo": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "cantera"?: string | null,"capturado_en": string,"client_id": string,"conductor_id": string,"equipo_id": string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha": string,"hora_cargue"?: string | null,"hora_descargue"?: string | null,"id"?: string,"m3": number,"material_id"?: number | null,"material_otro"?: string | null,"motivo_revision"?: string | null,"obra_id"?: string | null,"observaciones"?: string | null,"punto_cargue"?: string | null,"punto_descargue"?: string | null,"receptor_nombre"?: string | null,"recibido_en"?: string,"recibo"?: string | null
+                    "cantera"?: string | null,"capturado_en": string,"client_id": string,"conductor_id": string,"datos_extra"?: NonNullable<Json>,"equipo_id": string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha": string,"hora_cargue"?: string | null,"hora_descargue"?: string | null,"id"?: string,"m3": number,"material_id"?: number | null,"material_otro"?: string | null,"motivo_revision"?: string | null,"obra_id"?: string | null,"observaciones"?: string | null,"punto_cargue"?: string | null,"punto_descargue"?: string | null,"receptor_nombre"?: string | null,"recibido_en"?: string,"recibo"?: string | null
                   }
                   Update: {
-                    "cantera"?: string | null,"capturado_en"?: string,"client_id"?: string,"conductor_id"?: string,"equipo_id"?: string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha"?: string,"hora_cargue"?: string | null,"hora_descargue"?: string | null,"id"?: string,"m3"?: number,"material_id"?: number | null,"material_otro"?: string | null,"motivo_revision"?: string | null,"obra_id"?: string | null,"observaciones"?: string | null,"punto_cargue"?: string | null,"punto_descargue"?: string | null,"receptor_nombre"?: string | null,"recibido_en"?: string,"recibo"?: string | null
+                    "cantera"?: string | null,"capturado_en"?: string,"client_id"?: string,"conductor_id"?: string,"datos_extra"?: NonNullable<Json>,"equipo_id"?: string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha"?: string,"hora_cargue"?: string | null,"hora_descargue"?: string | null,"id"?: string,"m3"?: number,"material_id"?: number | null,"material_otro"?: string | null,"motivo_revision"?: string | null,"obra_id"?: string | null,"observaciones"?: string | null,"punto_cargue"?: string | null,"punto_descargue"?: string | null,"receptor_nombre"?: string | null,"recibido_en"?: string,"recibo"?: string | null
                   }
                   Relationships: [
                     {
@@ -835,6 +849,9 @@ isOneToOne: false
 "firmar_reportes_diarios":
 { Args: { "p_ids": (string)[] }; Returns: number
                            },
+"guardar_campo_formulario":
+{ Args: { "p": Json }; Returns: string
+                           },
 "guardar_equipo":
 { Args: { "p": Json }; Returns: string
                            },
@@ -889,6 +906,9 @@ isOneToOne: false
                            },
 "obras_de_tanqueo":
 { Args: { "p_perfil": string,"p_ts"?: string }; Returns: (string)[]
+                           },
+"ordenar_campos_formulario":
+{ Args: { "p_ids": (string)[] }; Returns: undefined
                            },
 "param":
 { Args: { "p_clave": string }; Returns: Json

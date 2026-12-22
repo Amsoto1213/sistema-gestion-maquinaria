@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useSearchParams } from 'react-router';
+import { traerCampos } from '../formularios/formularios';
 import { AvisosEnvio } from '../avisos/AvisosEnvio';
 import { traerPaginaPreop, traerTodoPreop, type PreoperacionalFila } from '../preoperacional/consulta';
 import { descargarExcelPreop } from '../preoperacional/excel';
@@ -103,11 +104,11 @@ export function ReportesPage() {
       if (esPreop) {
         await descargarExcelPreop(await traerTodoPreop(filtros), `preoperacional_${hoy}.xlsx`);
       } else if (esTanqueos) {
-        await descargarExcelTanqueos(await traerTodoTanqueos(filtros), `tanqueos_${hoy}.xlsx`);
+        await descargarExcelTanqueos(await traerTodoTanqueos(filtros), `tanqueos_${hoy}.xlsx`, await traerCampos());
       } else if (esViajes) {
-        await descargarExcelViajes(await traerTodoViajes(filtros), `viajes_${hoy}.xlsx`);
+        await descargarExcelViajes(await traerTodoViajes(filtros), `viajes_${hoy}.xlsx`, await traerCampos());
       } else {
-        await descargarExcel(await traerTodo(filtros), `control-diario_${hoy}.xlsx`);
+        await descargarExcel(await traerTodo(filtros), `control-diario_${hoy}.xlsx`, await traerCampos());
       }
     } catch (e) {
       setErrorExportar(e instanceof Error ? e.message : 'No se pudo exportar.');

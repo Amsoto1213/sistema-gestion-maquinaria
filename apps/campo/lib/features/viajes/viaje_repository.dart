@@ -47,6 +47,7 @@ class NuevoViaje {
     required this.receptorNombre,
     required this.observaciones,
     this.recibo = '',
+    this.datosExtra = const {},
     this.firma,
     this.fotos = const [],
   });
@@ -65,6 +66,9 @@ class NuevoViaje {
 
   /// Número de la remisión o recibo en papel (opcional, para cruzar).
   final String recibo;
+
+  /// Respuestas a los ítems configurables, por id (HU-33).
+  final Map<String, Object> datosExtra;
 
   /// Ruta de la firma de quien recibe; null = "Sin firma".
   final String? firma;
@@ -85,6 +89,7 @@ class NuevoViaje {
         'receptor_nombre': receptorNombre,
         'observaciones': observaciones,
         'recibo': recibo,
+        'datos_extra': datosExtra,
         'firma': firma,
         'fotos': fotos,
       };
@@ -103,6 +108,10 @@ class NuevoViaje {
       receptorNombre: j['receptor_nombre'] as String? ?? '',
       observaciones: j['observaciones'] as String? ?? '',
       recibo: j['recibo'] as String? ?? '',
+      datosExtra: {
+        if (j['datos_extra'] case final Map<String, dynamic> extra)
+          for (final MapEntry(:key, :value) in extra.entries) key: ?(value as Object?),
+      },
       firma: j['firma'] as String?,
       fotos: [for (final f in (j['fotos'] as List? ?? const [])) f as String],
     );
@@ -226,6 +235,7 @@ class ViajeRepository {
       'receptor_nombre': limpio(viaje.receptorNombre),
       'recibo': limpio(viaje.recibo),
       'observaciones': obs,
+      if (viaje.datosExtra.isNotEmpty) 'datos_extra': viaje.datosExtra,
     };
     await cola.encolar(
       clientId: clientId,

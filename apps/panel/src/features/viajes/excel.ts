@@ -1,3 +1,4 @@
+import { itemsParaExcel, type Campo } from '../formularios/formularios';
 import { descargarHoja, type Celda } from '../reportes/excel';
 import { ESTADOS, fechaCorta, horaColombia } from '../reportes/formato';
 import type { ViajeFila } from './consulta';
@@ -47,6 +48,9 @@ export function filasViajesParaExcel(viajes: ViajeFila[]): Celda[][] {
   ]);
 }
 
-export function descargarExcelViajes(viajes: ViajeFila[], nombreArchivo: string) {
-  return descargarHoja('Viajes', COLUMNAS_EXCEL_VIAJES, filasViajesParaExcel(viajes), nombreArchivo);
+/** Los ítems configurables (HU-33) van al final, una columna por ítem. */
+export function descargarExcelViajes(viajes: ViajeFila[], nombreArchivo: string, campos: Campo[]) {
+  const items = itemsParaExcel(campos, 'viaje', viajes);
+  const filas = filasViajesParaExcel(viajes).map((f, i) => [...f, ...items.celdas(viajes[i])]);
+  return descargarHoja('Viajes', [...COLUMNAS_EXCEL_VIAJES, ...items.columnas], filas, nombreArchivo);
 }

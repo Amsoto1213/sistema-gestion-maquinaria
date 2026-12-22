@@ -5,9 +5,9 @@ import type { Filtros } from '../reportes/filtros';
 const COLUMNAS = `
   id, client_id, fecha, material_otro, cantera, m3, hora_cargue, hora_descargue,
   punto_cargue, punto_descargue, receptor_nombre, recibo, observaciones, estado, motivo_revision,
-  capturado_en, recibido_en,
+  capturado_en, recibido_en, datos_extra,
   material:materiales(nombre),
-  equipo:equipos(codigo, placa),
+  equipo:equipos(codigo, tipo, placa),
   obra:obras(nombre),
   conductor:perfiles!viajes_material_conductor_id_fkey(nombre, usuario)
 `;

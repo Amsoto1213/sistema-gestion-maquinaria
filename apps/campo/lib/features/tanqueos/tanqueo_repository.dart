@@ -31,6 +31,7 @@ class NuevoTanqueo {
     this.precioGalon,
     this.recibo,
     this.pagadoHyn,
+    this.datosExtra = const {},
     this.firma,
     this.fotos = const [],
   });
@@ -50,6 +51,9 @@ class NuevoTanqueo {
 
   /// true = lo pagó H&N; false = lo cobran después; null = no lo marcó (HU-32).
   final bool? pagadoHyn;
+
+  /// Respuestas a los ítems configurables, por id (HU-33).
+  final Map<String, Object> datosExtra;
 
   /// Nombre de quien recibe. Si es el operador asignado, va su id.
   final String entregadoA;
@@ -128,6 +132,7 @@ class TanqueoRepository {
       'valor_cop': t.valorCop ?? valorCalculado(t.galones, t.precioGalon),
       'recibo': (t.recibo ?? '').trim().isEmpty ? null : t.recibo!.trim(),
       if (t.pagadoHyn != null) 'pagado_hyn': t.pagadoHyn,
+      if (t.datosExtra.isNotEmpty) 'datos_extra': t.datosExtra,
       'entregado_a_id': esOperador ? t.equipo.operadorId : null,
       'entregado_a_nombre': t.firma == null ? '${recibe ?? nombre} $notaSinFirma'.trim() : recibe,
     };

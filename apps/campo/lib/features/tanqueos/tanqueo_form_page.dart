@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/providers.dart';
+import '../items/campos_extra.dart';
+import '../items/campos_formulario.dart';
 import '../viajes/viaje_repository.dart' show leerNumero;
 import 'datos_combustible.dart';
 import 'tanqueo_providers.dart';
@@ -12,10 +14,13 @@ import 'tanqueo_repository.dart';
 /// Formulario del tanqueo (HU-13). Guardar va fijo abajo (docs/guia-ui.md).
 /// Vuelve con `true` si se guardó.
 class TanqueoFormPage extends ConsumerStatefulWidget {
-  const TanqueoFormPage({required this.equipo, required this.despachadoPor, super.key});
+  const TanqueoFormPage({required this.equipo, required this.despachadoPor, this.campos = const [], super.key});
 
   final EquipoTanqueo equipo;
   final String despachadoPor;
+
+  /// Ítems que agregó la administradora (HU-33).
+  final List<CampoFormulario> campos;
 
   @override
   ConsumerState<TanqueoFormPage> createState() => _TanqueoFormPageState();
@@ -32,6 +37,7 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
 
   /// Quién pagó (HU-32). Vacío = sin marcar: la oficina lo marca después.
   bool? _pagadoHyn;
+  final _respuestas = RespuestasExtra();
   String? _firma;
   bool _sinFirma = false;
 
@@ -90,7 +96,7 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
     }
     if (_recibe.text.trim().isEmpty) return 'Escriba quién recibe.';
     if (_firma == null && !_sinFirma) return 'Falta la firma de quien recibe.';
-    return null;
+    return _respuestas.revisar(widget.campos);
   }
 
   Future<void> _guardar() async {
@@ -115,6 +121,7 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
             precioGalon: leerNumero(_precio.text),
             recibo: _recibo.text,
             pagadoHyn: _pagadoHyn,
+            datosExtra: _respuestas.leer(widget.campos),
             entregadoA: _recibe.text,
             firma: _sinFirma ? null : _firma,
             fotos: List.of(_fotos),
@@ -219,6 +226,11 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
             onSelectionChanged: (s) => setState(() => _pagadoHyn = s.isEmpty ? null : s.first),
           ),
           const SizedBox(height: 20),
+          CamposExtra(
+            campos: widget.campos,
+            respuestas: _respuestas,
+            onCambio: () => setState(() => _error = null),
+          ),
           _campo(_recibe, 'Entregado a', key: 'recibe'),
           const SizedBox(height: 8),
           (_firma == null ? OutlinedButton.icon : FilledButton.tonalIcon)(
@@ -276,8 +288,8 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(
-                height: 24,
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 24),
                 child: Text(_error ?? '', key: const Key('error'), style: const TextStyle(color: Colors.red, fontSize: 16)),
               ),
               SizedBox(

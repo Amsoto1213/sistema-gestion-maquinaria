@@ -1,3 +1,4 @@
+import { itemsParaExcel, type Campo } from '../formularios/formularios';
 import { descargarHoja, type Celda } from '../reportes/excel';
 import { ESTADOS, fechaCorta, horaColombia } from '../reportes/formato';
 import { textoPago, textoReceptor, type TanqueoFila } from './consulta';
@@ -46,6 +47,9 @@ export function filasTanqueosParaExcel(tanqueos: TanqueoFila[]): Celda[][] {
   ]);
 }
 
-export function descargarExcelTanqueos(tanqueos: TanqueoFila[], nombreArchivo: string) {
-  return descargarHoja('Tanqueos', COLUMNAS_EXCEL_TANQUEOS, filasTanqueosParaExcel(tanqueos), nombreArchivo);
+/** Los ítems configurables (HU-33) van al final, una columna por ítem. */
+export function descargarExcelTanqueos(tanqueos: TanqueoFila[], nombreArchivo: string, campos: Campo[]) {
+  const items = itemsParaExcel(campos, 'tanqueo', tanqueos);
+  const filas = filasTanqueosParaExcel(tanqueos).map((f, i) => [...f, ...items.celdas(tanqueos[i])]);
+  return descargarHoja('Tanqueos', [...COLUMNAS_EXCEL_TANQUEOS, ...items.columnas], filas, nombreArchivo);
 }

@@ -74,7 +74,7 @@ class _InicioCombustiblePageState extends ConsumerState<InicioCombustiblePage> {
         await Navigator.of(context).push<EquipoTanqueo>(MaterialPageRoute(builder: (_) => ElegirEquipoPage(datos: d)));
     if (e == null || !mounted) return;
     final guardado = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => TanqueoFormPage(equipo: e, despachadoPor: d.perfilId)),
+      MaterialPageRoute(builder: (_) => TanqueoFormPage(equipo: e, despachadoPor: d.perfilId, campos: d.camposDe(e))),
     );
     await _cargar();
     if (guardado == true && mounted) {
