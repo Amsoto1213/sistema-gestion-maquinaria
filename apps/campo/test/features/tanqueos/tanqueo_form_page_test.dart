@@ -91,6 +91,10 @@ void main() {
     await tester.enterText(find.byKey(const Key('precio')), '10880');
     await tester.tap(find.byKey(const Key('guardar')));
     await tester.pump();
+    expect(error(tester), 'Escriba la ciudad del combustible.');
+    await tester.enterText(find.byKey(const Key('ciudad')), ' Mahates ');
+    await tester.tap(find.byKey(const Key('guardar')));
+    await tester.pump();
     expect(error(tester), 'Falta la firma de quien recibe.');
     await firmar(tester);
     await tester.pumpAndSettle();
@@ -101,6 +105,7 @@ void main() {
     expect(p['galones'], 35.5);
     expect(p['entregado_a_id'], 'op-1');
     expect(p['precio_galon'], 10880);
+    expect(p['ciudad'], 'Mahates');
     expect(p.containsKey('pagado_hyn'), isFalse, reason: 'sin marcar no se manda');
   });
 
@@ -108,6 +113,7 @@ void main() {
     await abrir(tester, rana);
     await tester.enterText(find.byKey(const Key('galones')), '2');
     await tester.enterText(find.byKey(const Key('precio')), '15000');
+    await tester.enterText(find.byKey(const Key('ciudad')), 'Cartagena');
     await tester.enterText(find.byKey(const Key('recibe')), 'Pedro');
     await tester.ensureVisible(find.byKey(const Key('quien-pago')));
     await tester.tap(find.text('H&N'));
@@ -132,6 +138,7 @@ void main() {
     ]);
     await tester.enterText(find.byKey(const Key('galones')), '2');
     await tester.enterText(find.byKey(const Key('precio')), '15000');
+    await tester.enterText(find.byKey(const Key('ciudad')), 'Cartagena');
     await tester.scrollUntilVisible(find.byKey(const Key('item-i2')), 200, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('item-i2')), '140');
@@ -158,6 +165,7 @@ void main() {
     expect(find.byKey(const Key('lectura')), findsNothing);
     await tester.enterText(find.byKey(const Key('galones')), '40');
     await tester.enterText(find.byKey(const Key('precio')), '11170');
+    await tester.enterText(find.byKey(const Key('ciudad')), 'Cartagena');
     await tester.enterText(find.byKey(const Key('recibe')), 'Antonio');
     await firmar(tester);
     await tester.pumpAndSettle();
@@ -177,6 +185,7 @@ void main() {
     expect(find.byKey(const Key('lectura')), findsNothing);
     await tester.enterText(find.byKey(const Key('galones')), '20');
     await tester.enterText(find.byKey(const Key('precio')), '10880');
+    await tester.enterText(find.byKey(const Key('ciudad')), 'Cartagena');
     await firmar(tester);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('guardar')));
@@ -191,6 +200,7 @@ void main() {
     expect(find.byKey(const Key('lectura')), findsNothing);
     await tester.enterText(find.byKey(const Key('galones')), '2');
     await tester.enterText(find.byKey(const Key('precio')), '15990');
+    await tester.enterText(find.byKey(const Key('ciudad')), 'Cartagena');
     await tester.enterText(find.byKey(const Key('recibe')), 'Almacén');
     await tester.tap(find.byKey(const Key('sin-firma')));
     await tester.pump();
@@ -214,6 +224,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('lectura')), '9515');
     await tester.enterText(find.byKey(const Key('galones')), '55,147');
     await tester.enterText(find.byKey(const Key('precio')), '10880');
+    await tester.enterText(find.byKey(const Key('ciudad')), 'Cartagena');
     await tester.pump();
     expect(find.text('Valor: \$599.999 (galones × precio)'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('recibo')), '140');

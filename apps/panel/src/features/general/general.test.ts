@@ -12,7 +12,7 @@ import { calcular, hojasGeneral, type DatosGeneral } from './general';
 
 const comun = { client_id: 'c', estado: 'enviado' as const, motivo_revision: null, datos_extra: {}, recibido_en: '2026-12-22T00:00:00Z' };
 const tanqueos: TanqueoFila[] = TANQUEOS.map(([fecha, recibo, codigo, galones, precio, valor, lectura, hyn], i) => ({
-  ...comun, id: `t${i}`, numero: i + 1, fecha, recibo, galones, precio_galon: precio, valor_cop: Math.round(valor), lectura,
+  ...comun, id: `t${i}`, numero: i + 1, fecha, recibo, galones, precio_galon: precio, ciudad: null, valor_cop: Math.round(valor), lectura,
   pagado_hyn: hyn ? true : null, combustible: 'ACPM', entregado_a_nombre: 'X', capturado_en: `${fecha}T15:00:00Z`,
   equipo: codigo ? { id: codigo, codigo, tipo: 'T', placa: null, unidad: 'h' } : null, obra: { nombre: 'Mahates' }, despachador: null as never, receptor: null,
 }));
@@ -54,7 +54,7 @@ describe('HU-35: los mismos totales de los archivos de H&N', () => {
     expect(hoja.filas).toHaveLength(27);
     // Cada renglón, también los de totales, tiene una celda por columna.
     for (const f of [...hoja.filas, ...hoja.totales!]) expect(f).toHaveLength(hoja.columnas.length);
-    expect(String(hoja.totales![1][9]).replace('Recibos: ', '').split(', ').sort()).toEqual(['189', '190', '191', '192', '193']);
+    expect(String(hoja.totales![1][10]).replace('Recibos: ', '').split(', ').sort()).toEqual(['189', '190', '191', '192', '193']);
   });
 
   it('Mahates, volqueta: 32 viajes en 11 días, 1.160 km y 6,99 km por galón', () => {

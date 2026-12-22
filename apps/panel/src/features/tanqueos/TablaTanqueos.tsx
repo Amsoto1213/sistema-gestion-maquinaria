@@ -7,7 +7,7 @@ import type { Filtros } from '../reportes/filtros';
 import { marcarPago, textoDestino, textoPago, textoReceptor, totalesPago, traerTodoTanqueos, type TanqueoFila, type TotalPago } from './consulta';
 
 const num = (v: number | null, dec = 1) => (v === null ? '—' : Number(v).toLocaleString('es-CO', { maximumFractionDigits: dec }));
-const COLUMNAS = ['Fecha', 'Recibo', 'Obra', 'Equipo', 'Lectura', 'Combustible', 'Galones', 'Precio galón', 'Valor', 'Quién pagó', 'Despachó', 'Recibió', 'Estado', 'Hora'];
+const COLUMNAS = ['Fecha', 'Recibo', 'Obra', 'Equipo', 'Lectura', 'Combustible', 'Ciudad', 'Galones', 'Precio galón', 'Valor', 'Quién pagó', 'Despachó', 'Recibió', 'Estado', 'Hora'];
 
 const boton = 'w-28 shrink-0 rounded-md border border-slate-300 px-3 py-1 text-slate-700 hover:bg-slate-50 disabled:opacity-40';
 
@@ -164,6 +164,7 @@ export function TablaTanqueos({ filas, filtros, atenuada }: { filas: TanqueoFila
                   {num(t.lectura)} {t.lectura !== null && t.equipo && t.equipo.unidad !== 'ninguna' && t.equipo?.unidad}
                 </td>
                 <td className="px-3 py-2">{t.combustible === 'gasolina' ? 'Gasolina' : 'ACPM'}</td>
+                <td className="px-3 py-2">{t.ciudad ?? '—'}</td>
                 <td className="px-3 py-2 text-right">{num(t.galones, 3)}</td>
                 <td className="px-3 py-2 text-right">{t.precio_galon === null ? '—' : `$${num(t.precio_galon, 0)}`}</td>
                 <td className="px-3 py-2 text-right">{t.valor_cop === null ? '—' : `$${num(t.valor_cop, 0)}`}</td>

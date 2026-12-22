@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/providers.dart';
@@ -31,6 +32,7 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
   final _galones = TextEditingController();
   final _valor = TextEditingController();
   final _precio = TextEditingController();
+  final _ciudad = TextEditingController();
   final _recibo = TextEditingController();
   late final TextEditingController _recibe;
   Combustible _combustible = Combustible.acpm;
@@ -61,11 +63,15 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
       if (!mounted || p == null || _precio.text.isNotEmpty) return;
       setState(() => _precio.text = formatoGalones(p));
     });
+    ref.read(tanqueoRepositoryProvider).ultimaCiudad().then((c) {
+      if (!mounted || c == null || _ciudad.text.isNotEmpty) return;
+      setState(() => _ciudad.text = c);
+    });
   }
 
   @override
   void dispose() {
-    for (final c in [_lectura, _galones, _valor, _precio, _recibo, _recibe]) {
+    for (final c in [_lectura, _galones, _valor, _precio, _ciudad, _recibo, _recibe]) {
       c.dispose();
     }
     super.dispose();
@@ -94,6 +100,7 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
     final precio = leerNumero(_precio.text);
     if (_precio.text.trim().isEmpty) return 'Escriba el precio del galón.';
     if (precio == null || precio <= 0) return 'Revise el precio del galón.';
+    if (_ciudad.text.trim().isEmpty) return 'Escriba la ciudad del combustible.';
     if (_valor.text.trim().isNotEmpty && int.tryParse(_valor.text.replaceAll(RegExp(r'[.\s$]'), '')) == null) {
       return 'Revise el valor: solo números.';
     }
@@ -123,6 +130,7 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
             galones: leerNumero(_galones.text)!,
             valorCop: valor.isEmpty ? null : int.parse(valor),
             precioGalon: leerNumero(_precio.text),
+            ciudad: _ciudad.text,
             recibo: _recibo.text,
             pagadoHyn: _pagadoHyn,
             datosExtra: _respuestas.leer(widget.campos),
@@ -218,6 +226,8 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
           _campo(_galones, 'Galones', key: 'galones', numero: true, grande: true),
           const SizedBox(height: 12),
           _campo(_precio, 'Precio del galón', key: 'precio', numero: true),
+          const SizedBox(height: 12),
+          _campo(_ciudad, 'Ciudad del combustible', key: 'ciudad', ayuda: 'Donde tanqueó o de donde viene', maximo: 60),
           const SizedBox(height: 12),
           _campo(_valor, 'Valor en pesos (opcional)', key: 'valor', numero: true),
           if (_valorSugerido != null)
@@ -333,14 +343,15 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
     );
   }
 
-  Widget _campo(TextEditingController c, String etiqueta, {String? key, bool numero = false, bool grande = false}) {
+  Widget _campo(TextEditingController c, String etiqueta, {String? key, bool numero = false, bool grande = false, String? ayuda, int? maximo}) {
     return TextField(
       key: key == null ? null : Key(key),
       controller: c,
       keyboardType: numero ? const TextInputType.numberWithOptions(decimal: true) : null,
       textCapitalization: numero ? TextCapitalization.none : TextCapitalization.words,
       style: grande ? const TextStyle(fontSize: 24) : null,
-      decoration: InputDecoration(labelText: etiqueta, border: const OutlineInputBorder()),
+      decoration: InputDecoration(labelText: etiqueta, helperText: ayuda, border: const OutlineInputBorder()),
+      inputFormatters: [if (maximo != null) LengthLimitingTextInputFormatter(maximo)],
       onChanged: (_) => setState(() => _error = null),
     );
   }

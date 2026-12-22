@@ -22,6 +22,7 @@ export const COLUMNAS_EXCEL_TANQUEOS = [
   { titulo: 'Motivo de revisión', ancho: 30 },
   { titulo: 'Hora', ancho: 16 },
   { titulo: 'Quién pagó', ancho: 12 },
+  { titulo: 'Ciudad', ancho: 14 },
 ] as const;
 
 export function filasTanqueosParaExcel(tanqueos: TanqueoFila[]): Celda[][] {
@@ -44,6 +45,7 @@ export function filasTanqueosParaExcel(tanqueos: TanqueoFila[]): Celda[][] {
     t.motivo_revision ?? '',
     horaColombia(t.capturado_en),
     textoPago(t.pagado_hyn),
+    t.ciudad ?? '',
   ]);
 }
 

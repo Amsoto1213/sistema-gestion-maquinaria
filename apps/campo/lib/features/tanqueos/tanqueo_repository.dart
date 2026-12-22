@@ -29,6 +29,7 @@ class NuevoTanqueo {
     required this.valorCop,
     required this.entregadoA,
     this.precioGalon,
+    this.ciudad,
     this.recibo,
     this.pagadoHyn,
     this.datosExtra = const {},
@@ -46,6 +47,9 @@ class NuevoTanqueo {
 
   /// Precio del galón en este despacho (cambia de un tanqueo a otro).
   final double? precioGalon;
+
+  /// Dónde se tanqueó o de dónde viene el combustible.
+  final String? ciudad;
 
   /// Número del recibo en papel, si lo hay.
   final String? recibo;
@@ -139,6 +143,7 @@ class TanqueoRepository {
       'combustible': t.combustible.valor,
       'galones': (t.galones * 1000).round() / 1000,
       'precio_galon': t.precioGalon,
+      'ciudad': (t.ciudad ?? '').trim().isEmpty ? null : t.ciudad!.trim(),
       'valor_cop': t.valorCop ?? valorCalculado(t.galones, t.precioGalon),
       'recibo': (t.recibo ?? '').trim().isEmpty ? null : t.recibo!.trim(),
       if (t.pagadoHyn != null) 'pagado_hyn': t.pagadoHyn,
@@ -216,6 +221,15 @@ class TanqueoRepository {
       final p = jsonDecode(f.payload) as Map<String, dynamic>;
       final precio = p['precio_galon'];
       if (precio is num) return precio.toDouble();
+    }
+    return null;
+  }
+
+  /// Ciudad del último tanqueo de este celular que la tenga: también se prellena.
+  Future<String?> ultimaCiudad() async {
+    for (final f in await cola.deTipo(tipo)) {
+      final ciudad = (jsonDecode(f.payload) as Map<String, dynamic>)['ciudad'];
+      if (ciudad is String && ciudad.isNotEmpty) return ciudad;
     }
     return null;
   }

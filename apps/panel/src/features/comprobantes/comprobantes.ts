@@ -109,15 +109,16 @@ export function reciboTanqueo(t: TanqueoFila): Recibo {
     tipo: 'tanqueos', id: t.id, clientId: t.client_id, titulo: 'CONTROL DE SUMINISTRO DE COMBUSTIBLE', numero: textoRecibo('tanqueo', t),
     fecha: t.fecha, aRevisar: t.estado === 'a_revisar',
     casillas: [
-      [c('Hora', horaSola(t.capturado_en), 4), c('Ciudad', '', 4), c('Obra', t.obra?.nombre, 4)],
+      [c('Hora', horaSola(t.capturado_en), 4), c('Ciudad', t.ciudad, 4), c('Obra', t.obra?.nombre, 4)],
       [c('Equipo', t.equipo ? `${t.equipo.codigo} · ${t.equipo.tipo}` : 'Bodega', 8), c('Placa', t.equipo?.placa, 4)],
       [
         c('Conductor u operador', recibe, 4), c('Horómetro', t.equipo?.unidad === 'h' ? n(t.lectura, 1) : '', 4),
         c('Kilometraje', t.equipo?.unidad === 'km' ? n(t.lectura, 1) : '', 4),
       ],
       [
-        c('Combustible', `ACPM ${marca(t.combustible === 'ACPM')}   Gasolina ${marca(t.combustible === 'gasolina')}`, 4),
-        c('Galones', n(t.galones, 3), 4), c('Valor', valor === null ? '' : pesos(valor), 4),
+        c('Combustible', `ACPM ${marca(t.combustible === 'ACPM')}   Gasolina ${marca(t.combustible === 'gasolina')}`, 5),
+        c('Galones', n(t.galones, 3), 2), c('Precio del galón', t.precio_galon === null ? '' : pesos(Number(t.precio_galon)), 2),
+        c('Valor', valor === null ? '' : pesos(valor), 3),
       ],
     ],
     firmas: [
@@ -171,7 +172,7 @@ export function avisosDe(recibos: Recibo[], firmas: ReadonlyMap<string, unknown>
 const IMPRESAS: Record<TipoRecibo, string[]> = {
   horas: ['equipo_id', 'obra_id', 'fecha', 'lectura_inicial', 'lectura_final', 'hubo_standby', 'horas_standby', 'actividad_id', 'actividad_otra', 'novedades', 'novedad_otro', 'recibo', 'observaciones'],
   viajes: ['equipo_id', 'obra_id', 'fecha', 'material_id', 'material_otro', 'cantera', 'm3', 'hora_cargue', 'hora_descargue', 'punto_cargue', 'punto_descargue', 'receptor_nombre', 'recibo', 'observaciones'],
-  tanqueos: ['equipo_id', 'obra_id', 'fecha', 'lectura', 'combustible', 'galones', 'precio_galon', 'valor_cop', 'recibo', 'entregado_a_id', 'entregado_a_nombre'],
+  tanqueos: ['equipo_id', 'obra_id', 'fecha', 'lectura', 'combustible', 'galones', 'precio_galon', 'ciudad', 'valor_cop', 'recibo', 'entregado_a_id', 'entregado_a_nombre'],
 };
 
 export type Cambio = { registro_id: string; hecho_en: string; despues: unknown };

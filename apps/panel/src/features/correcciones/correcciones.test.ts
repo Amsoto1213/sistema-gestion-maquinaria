@@ -32,6 +32,9 @@ describe('HU-23: corregir un reporte', () => {
     expect(armarCambios('tanqueos', t, { ...v, galones: '12.500' })).toEqual({ ok: true, cambios: { galones: 12.5 } });
     expect(armarCambios('tanqueos', t, { ...v, galones: 'doce' })).toEqual({ ok: false, error: 'Revise galones.' });
     expect(armarCambios('tanqueos', t, { ...v, precio_galon: '-1' })).toEqual({ ok: false, error: 'Revise precio del galón.' });
+    expect(armarCambios('tanqueos', t, { ...v, precio_galon: '' })).toMatchObject({ ok: false });
+    expect(armarCambios('tanqueos', t, { ...v, ciudad: ' Mahates ' })).toEqual({ ok: true, cambios: { ciudad: 'Mahates' } });
+    expect(armarCambios('tanqueos', { ...t, ciudad: 'Mahates' }, { ...v, ciudad: '' })).toMatchObject({ ok: false });
   });
   it('quién pagó: sin marcar no es "por cobrar"', () => {
     const t = { id: 't1', estado: 'enviado', lectura: null, galones: 12, precio_galon: null, valor_cop: null, recibo: null, pagado_hyn: null };

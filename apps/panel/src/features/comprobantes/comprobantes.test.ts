@@ -21,7 +21,7 @@ const viaje: ViajeFila = {
   material: { nombre: 'Subbase' }, equipo: { id: 'v', codigo: 'VOL-02', tipo: 'VOLQUETA', placa: 'QJZ862' }, obra: { nombre: 'Mahates' }, conductor: { nombre: 'Conductor Uno', usuario: 'c' },
 };
 const tanqueo: TanqueoFila = {
-  id: 't1', client_id: 'ct', fecha: '2026-12-21', lectura: 155.2, combustible: 'ACPM', galones: 14, precio_galon: 10840, valor_cop: null, recibo: null, numero: 3,
+  id: 't1', client_id: 'ct', fecha: '2026-12-21', lectura: 155.2, combustible: 'ACPM', galones: 14, precio_galon: 10840, ciudad: 'Mahates', valor_cop: null, recibo: null, numero: 3,
   pagado_hyn: null, entregado_a_nombre: 'Fredy (sin firma de quien recibe)', estado: 'enviado', motivo_revision: null, capturado_en: '2026-12-21T19:20:00Z', recibido_en: '2026-12-21T19:20:00Z',
   datos_extra: {}, equipo: { id: 'e', codigo: 'CP-01', tipo: 'VIBROCOMPACTADOR', placa: null, unidad: 'h' }, obra: { nombre: 'Mahates' }, despachador: { nombre: 'Encargado' }, receptor: null,
 };
@@ -58,6 +58,8 @@ describe('HU-39: cada recibo con lo que dice el reporte', () => {
     expect(casilla(r, 'Valor')).toBe('$151.760');
     expect(casilla(r, 'Horómetro')).toBe('155,2');
     expect(casilla(r, 'Kilometraje')).toBe('');
+    expect(casilla(r, 'Ciudad')).toBe('Mahates');
+    expect(casilla(r, 'Precio del galón')).toMatch(/10\.840/);
     expect(r.firmas[1].nombre).toBe('Fredy');
     expect(casilla(reciboTanqueo({ ...tanqueo, equipo: null, lectura: null }), 'Equipo')).toBe('Bodega');
   });

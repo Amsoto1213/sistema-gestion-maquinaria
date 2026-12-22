@@ -466,16 +466,16 @@ reset role;
 select public._como('comb');
 set local role authenticated;
 insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones,
-                             precio_galon, valor_cop, recibo, capturado_en)
+                             precio_galon, ciudad, valor_cop, recibo, capturado_en)
 values ('00000000-0000-0000-0000-0000000000d3', auth.uid(), public._eq('VOL-01'), current_date, 9515,
-        'ACPM', 55.147, 10880, 600000, '140', now());
+        'ACPM', 55.147, 10880, 'Cartagena', 600000, '140', now());
 reset role;
 select public._afirmar((select galones = 55.147 and precio_galon = 10880 and recibo = '140'
                           from public.tanqueos where client_id = '00000000-0000-0000-0000-0000000000d3'),
   'el tanqueo guarda galones con tres decimales, precio del galón y recibo');
 select public._como('admin');
 select public.corregir_reporte('tanqueos', (select id from public.tanqueos where client_id = '00000000-0000-0000-0000-0000000000d3'),
-                               '{"recibo": "141", "precio_galon": 10840}'::jsonb, 'Recibo mal copiado');
+                               '{"recibo": "141", "precio_galon": 10840, "ciudad": "Mahates"}'::jsonb, 'Recibo mal copiado');
 select public._afirmar((select recibo = '141' from public.tanqueos where client_id = '00000000-0000-0000-0000-0000000000d3'),
   'la administradora corrige recibo y precio con motivo');
 
@@ -484,10 +484,10 @@ reset role;
 select public._como('comb');
 set local role authenticated;
 insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones,
-                             precio_galon, pagado_hyn, capturado_en)
-values ('00000000-0000-0000-0000-0000000032a1', auth.uid(), public._eq('VOL-01'), current_date, 9516, 'ACPM', 10, 10840, true, now()),
-       ('00000000-0000-0000-0000-0000000032a2', auth.uid(), public._eq('VOL-01'), current_date, 9517, 'ACPM', 10, 10840, null, now()),
-       ('00000000-0000-0000-0000-0000000032a3', auth.uid(), public._eq('VOL-01'), current_date, 9518, 'ACPM', 10, 10840, null, now());
+                             precio_galon, ciudad, pagado_hyn, capturado_en)
+values ('00000000-0000-0000-0000-0000000032a1', auth.uid(), public._eq('VOL-01'), current_date, 9516, 'ACPM', 10, 10840, 'Cartagena', true, now()),
+       ('00000000-0000-0000-0000-0000000032a2', auth.uid(), public._eq('VOL-01'), current_date, 9517, 'ACPM', 10, 10840, 'Cartagena', null, now()),
+       ('00000000-0000-0000-0000-0000000032a3', auth.uid(), public._eq('VOL-01'), current_date, 9518, 'ACPM', 10, 10840, 'Cartagena', null, now());
 do $$ begin
   perform public.marcar_pago_tanqueos(array[]::uuid[], true);
   raise exception 'FALLÓ: el encargado marcó pagos en lote';
@@ -628,16 +628,30 @@ select public._afirmar(public.datos_campo() -> 'tanquea' = 'true'::jsonb
                    and jsonb_array_length(public.datos_campo() -> 'obras_tanqueo') = 1,
   'con permiso, el operador baja solo sus máquinas autorizadas');
 insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones,
-                             precio_galon, entregado_a_id, capturado_en)
+                             precio_galon, ciudad, entregado_a_id, capturado_en)
 values ('00000000-0000-0000-0000-0000000031a1', auth.uid(), public._eq('EXC-02'), current_date, 9600, 'ACPM', 12.5,
-        10880, '00000000-0000-0000-0000-000000000002', now()),
+        10880, 'Cartagena', '00000000-0000-0000-0000-000000000002', now()),
        ('00000000-0000-0000-0000-0000000031a2', auth.uid(), public._eq('EXC-01'), current_date, 1200, 'ACPM', 8,
-        10880, auth.uid(), now()),
+        10880, 'Cartagena', auth.uid(), now()),
        ('00000000-0000-0000-0000-0000000031a3', auth.uid(), public._eq('MT-01'), current_date, 500, 'gasolina', 1.5,
-        15990, null, now()),
+        15990, 'Cartagena', null, now()),
        ('00000000-0000-0000-0000-0000000031a5', auth.uid(), public._eq('EXC-02'), current_date, 9601, 'ACPM', 3,
-        null, '00000000-0000-0000-0000-000000000002', now());
+        null, 'Cartagena', '00000000-0000-0000-0000-000000000002', now());
+-- La ciudad del combustible es obligatoria: sin ella también llega a revisar.
+insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones,
+                             precio_galon, ciudad, entregado_a_id, capturado_en)
+values ('00000000-0000-0000-0000-0000000031a6', auth.uid(), public._eq('EXC-02'), current_date, 9602, 'ACPM', 3,
+        10880, '   ', '00000000-0000-0000-0000-000000000002', now()),
+       ('00000000-0000-0000-0000-0000000031a7', auth.uid(), public._eq('EXC-02'), current_date, 9603, 'ACPM', 3,
+        0, ' Mahates ' || repeat('x', 80), '00000000-0000-0000-0000-000000000002', now());
 reset role;
+select public._afirmar((select estado = 'a_revisar' and ciudad is null and motivo_revision like '%sin ciudad del combustible%'
+                          from public.tanqueos where client_id = '00000000-0000-0000-0000-0000000031a6'),
+  'un tanqueo sin ciudad se guarda y llega a revisar');
+select public._afirmar((select ciudad like 'Mahates%' and length(ciudad) <= 60 and estado = 'a_revisar'
+                               and motivo_revision like '%sin precio del galón%' and motivo_revision not like '%sin ciudad%'
+                          from public.tanqueos where client_id = '00000000-0000-0000-0000-0000000031a7'),
+  'una ciudad muy larga se recorta y un precio en cero cuenta como sin precio');
 select public._afirmar((select estado = 'enviado' from public.tanqueos where client_id = '00000000-0000-0000-0000-0000000031a1'),
   'el operador con permiso tanquea esa máquina');
 select public._afirmar((select estado = 'a_revisar' and motivo_revision like '%sin precio del galón%'
@@ -654,9 +668,9 @@ select public._afirmar((select estado = 'a_revisar' and motivo_revision like '%n
 
 select public._como('comb');
 set local role authenticated;
-insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones, precio_galon, capturado_en)
-values ('00000000-0000-0000-0000-0000000031b1', auth.uid(), public._eq('MT-01'), current_date, 500, 'gasolina', 1.2, 15990, now()),
-       ('00000000-0000-0000-0000-0000000031b3', auth.uid(), public._eq('EXC-02'), current_date, 9605, 'ACPM', 2, 10880, now());
+insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones, precio_galon, ciudad, capturado_en)
+values ('00000000-0000-0000-0000-0000000031b1', auth.uid(), public._eq('MT-01'), current_date, 500, 'gasolina', 1.2, 15990, 'Cartagena', now()),
+       ('00000000-0000-0000-0000-0000000031b3', auth.uid(), public._eq('EXC-02'), current_date, 9605, 'ACPM', 2, 10880, 'Cartagena', now());
 reset role;
 select public._afirmar((select estado = 'a_revisar' from public.tanqueos where client_id = '00000000-0000-0000-0000-0000000031b1'),
   'el encargado fuera de su obra y sin permiso: a revisar');
@@ -675,15 +689,15 @@ set local role authenticated;
 select public._afirmar(jsonb_array_length(public.datos_campo() -> 'obras_tanqueo') = 1
                    and public.datos_campo() -> 'equipos' @> jsonb_build_array(jsonb_build_object('codigo', 'MT-01')),
   'el encargado sigue con su obra y baja todas las máquinas');
-insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones, precio_galon, capturado_en)
-values ('00000000-0000-0000-0000-0000000031b2', auth.uid(), public._eq('MT-01'), current_date, 500, 'gasolina', 1.3, 15990, now());
+insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones, precio_galon, ciudad, capturado_en)
+values ('00000000-0000-0000-0000-0000000031b2', auth.uid(), public._eq('MT-01'), current_date, 500, 'gasolina', 1.3, 15990, 'Cartagena', now());
 reset role;
 select public._afirmar((select estado = 'enviado' from public.tanqueos where client_id = '00000000-0000-0000-0000-0000000031b2'),
   'con permiso para una máquina de otra obra, el encargado la tanquea');
 select public._como('op1');
 set local role authenticated;
-insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones, precio_galon, capturado_en)
-values ('00000000-0000-0000-0000-0000000031a4', auth.uid(), public._eq('EXC-02'), current_date, 9610, 'ACPM', 5, 10880, now());
+insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones, precio_galon, ciudad, capturado_en)
+values ('00000000-0000-0000-0000-0000000031a4', auth.uid(), public._eq('EXC-02'), current_date, 9610, 'ACPM', 5, 10880, 'Cartagena', now());
 select public._afirmar(public.datos_campo() -> 'tanquea' = 'false'::jsonb
                    and public.datos_campo() -> 'equipos' = 'null'::jsonb, 'con el permiso cerrado ya no baja datos de tanqueo');
 reset role;
@@ -782,19 +796,19 @@ values ('00000000-0000-0000-0000-0000000024d1', '00000000-0000-0000-0000-0000000
        ('00000000-0000-0000-0000-0000000024d2', '00000000-0000-0000-0000-000000000009', public._eq('EXC-88'),
         current_date - 2, 1017, true, '{lluvia}', now() - interval '2 days');
 select public._como('comb');
-insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones, precio_galon, valor_cop, capturado_en)
+insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones, precio_galon, ciudad, valor_cop, capturado_en)
 values ('00000000-0000-0000-0000-0000000024e1', '00000000-0000-0000-0000-0000000000c0', public._eq('EXC-88'),
-        current_date - 3, 1000, 'ACPM', 20, 10000, null, now() - interval '3 days'),
+        current_date - 3, 1000, 'ACPM', 20, 10000, 'Cartagena', null, now() - interval '3 days'),
        ('00000000-0000-0000-0000-0000000024e2', '00000000-0000-0000-0000-0000000000c0', public._eq('EXC-88'),
-        current_date - 2, 1009, 'ACPM', 14, null, 150000, now() - interval '2 days'),
+        current_date - 2, 1009, 'ACPM', 14, null, 'Cartagena', 150000, now() - interval '2 days'),
        ('00000000-0000-0000-0000-0000000024e3', '00000000-0000-0000-0000-0000000000c0', public._eq('EXC-88'),
-        current_date - 1, 1017, 'ACPM', 6, null, null, now() - interval '1 day');
+        current_date - 1, 1017, 'ACPM', 6, null, 'Cartagena', null, now() - interval '1 day');
 insert into public.equipos (codigo, tipo, unidad) values ('VOL-88', 'VOLQUETA', 'km');
-insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones, precio_galon, capturado_en)
+insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones, precio_galon, ciudad, capturado_en)
 values ('00000000-0000-0000-0000-0000000024f1', '00000000-0000-0000-0000-0000000000c0', public._eq('VOL-88'),
-        current_date - 3, 50000, 'ACPM', 10, 10000, now() - interval '3 days'),
+        current_date - 3, 50000, 'ACPM', 10, 10000, 'Cartagena', now() - interval '3 days'),
        ('00000000-0000-0000-0000-0000000024f2', '00000000-0000-0000-0000-0000000000c0', public._eq('VOL-88'),
-        current_date - 1, 50300, 'ACPM', 20, 10000, now() - interval '1 day');
+        current_date - 1, 50300, 'ACPM', 20, 10000, 'Cartagena', now() - interval '1 day');
 reset role;
 update public.tanqueos set estado = 'anulado' where client_id = '00000000-0000-0000-0000-0000000024e3';
 
@@ -1242,8 +1256,8 @@ do $$ begin
   insert into public.campos_formulario (formulario, etiqueta, tipo) values ('tanqueo', 'Colado', 'texto');
   raise exception 'FALLÓ: el encargado insertó un ítem';
 exception when insufficient_privilege then raise notice 'ok  la RLS tampoco deja insertarlos'; end $$;
-insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones, precio_galon, capturado_en, datos_extra)
-select x.id::uuid, auth.uid(), (select id from _vh), current_date, 50020, 'ACPM', 5, 10880, now(), x.extra
+insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones, precio_galon, ciudad, capturado_en, datos_extra)
+select x.id::uuid, auth.uid(), (select id from _vh), current_date, 50020, 'ACPM', 5, 10880, 'Cartagena', now(), x.extra
 from (values ('00000000-0000-0000-0000-000000003301', jsonb_build_object((select bomba from _it)::text, 'Mahates')),
              ('00000000-0000-0000-0000-000000003302', '{}'::jsonb),
              ('00000000-0000-0000-0000-000000003303', '"dañado"'::jsonb)) x(id, extra);
@@ -1324,12 +1338,12 @@ reset role;
 -- HU-34: recibo en el control diario, bodega y avisos ------------------------------------
 select public._como('comb');
 set local role authenticated;
-insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones, precio_galon, recibo, capturado_en) values
-  ('00000000-0000-0000-0000-000000003401', auth.uid(), null, current_date, 99, 'ACPM', 40, 11170, 'B-198', now());
-insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones, precio_galon, recibo, capturado_en) values
-  ('00000000-0000-0000-0000-000000003402', auth.uid(), (select id from _vh), current_date, 50100, 'ACPM', 5, 11170, '0199', now() + interval '1 minute');
-insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones, precio_galon, recibo, capturado_en) values
-  ('00000000-0000-0000-0000-000000003403', auth.uid(), (select id from _vh), current_date, 50090.5, 'ACPM', 5, 11170, ' 199', now() + interval '2 minutes');
+insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones, precio_galon, ciudad, recibo, capturado_en) values
+  ('00000000-0000-0000-0000-000000003401', auth.uid(), null, current_date, 99, 'ACPM', 40, 11170, 'Cartagena', 'B-198', now());
+insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones, precio_galon, ciudad, recibo, capturado_en) values
+  ('00000000-0000-0000-0000-000000003402', auth.uid(), (select id from _vh), current_date, 50100, 'ACPM', 5, 11170, 'Cartagena', '0199', now() + interval '1 minute');
+insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones, precio_galon, ciudad, recibo, capturado_en) values
+  ('00000000-0000-0000-0000-000000003403', auth.uid(), (select id from _vh), current_date, 50090.5, 'ACPM', 5, 11170, 'Cartagena', ' 199', now() + interval '2 minutes');
 reset role;
 select public._afirmar((select t.equipo_id is null and t.lectura is null and t.estado = 'enviado' and t.obra_id = a.obra_id
                           from public.tanqueos t, public.asignaciones a

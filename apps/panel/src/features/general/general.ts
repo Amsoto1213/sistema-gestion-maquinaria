@@ -228,15 +228,15 @@ export function hojasGeneral(d: DatosGeneral, g: General): HojaGeneral[] {
     hojas.push({
       nombre: 'Combustible',
       bloques: [{
-        columnas: [col('Fecha'), col('Día', 6), col('Recibo', 10), col('Código', 10), col('Máquina o vehículo', 24), col('Galones', 10, 'numero'), col('Precio galón', 12, 'pesos'), col('Valor total', 14, 'pesos'), col('Horómetro o km', 13, 'numero'), col('Entregado por', 20), col('Recibido por', 20), col('Observaciones', 30), col('Quién pagó', 12), ...items.columnas, VERIFICADO],
+        columnas: [col('Fecha'), col('Día', 6), col('Recibo', 10), col('Código', 10), col('Máquina o vehículo', 24), col('Ciudad', 14), col('Galones', 10, 'numero'), col('Precio galón', 12, 'pesos'), col('Valor total', 14, 'pesos'), col('Horómetro o km', 13, 'numero'), col('Entregado por', 20), col('Recibido por', 20), col('Observaciones', 30), col('Quién pagó', 12), ...items.columnas, VERIFICADO],
         filas: g.tanqueos.map((t) => {
           const v = valorDe(t);
-          return [fechaCorta(t.fecha), diaCorto(t.fecha), textoRecibo('tanqueo', t), t.equipo?.codigo ?? '—', t.equipo ? [t.equipo.tipo, t.equipo.placa].filter(Boolean).join(' ') : 'Bodega', Number(t.galones), t.precio_galon === null ? null : Number(t.precio_galon), v === null ? null : pesos(v), t.lectura === null ? null : Number(t.lectura), t.despachador?.nombre ?? '', textoReceptor(t), t.motivo_revision ?? '', textoPago(t.pagado_hyn), ...items.celdas(t), ''];
+          return [fechaCorta(t.fecha), diaCorto(t.fecha), textoRecibo('tanqueo', t), t.equipo?.codigo ?? '—', t.equipo ? [t.equipo.tipo, t.equipo.placa].filter(Boolean).join(' ') : 'Bodega', t.ciudad ?? '', Number(t.galones), t.precio_galon === null ? null : Number(t.precio_galon), v === null ? null : pesos(v), t.lectura === null ? null : Number(t.lectura), t.despachador?.nombre ?? '', textoReceptor(t), t.motivo_revision ?? '', textoPago(t.pagado_hyn), ...items.celdas(t), ''];
         }),
         totales: [
-          ['Total', '', '', '', '', gal(g.pago.total.galones), null, pesos(g.pago.total.valor), null, ...relleno.slice(1)],
-          ['Pagado por H&N', '', '', '', '', gal(g.pago.hyn.galones), null, pesos(g.pago.hyn.valor), null, `Recibos: ${recibos(g.tanqueos.filter((t) => t.pagado_hyn === true))}`, ...relleno.slice(2)],
-          ['Sin lo pagado por H&N', '', '', '', '', gal(g.pago.total.galones - g.pago.hyn.galones), null, pesos(g.pago.total.valor - g.pago.hyn.valor), null, `Recibos: ${recibos(noHyn)}`, ...relleno.slice(2)],
+          ['Total', '', '', '', '', '', gal(g.pago.total.galones), null, pesos(g.pago.total.valor), null, ...relleno.slice(1)],
+          ['Pagado por H&N', '', '', '', '', '', gal(g.pago.hyn.galones), null, pesos(g.pago.hyn.valor), null, `Recibos: ${recibos(g.tanqueos.filter((t) => t.pagado_hyn === true))}`, ...relleno.slice(2)],
+          ['Sin lo pagado por H&N', '', '', '', '', '', gal(g.pago.total.galones - g.pago.hyn.galones), null, pesos(g.pago.total.valor - g.pago.hyn.valor), null, `Recibos: ${recibos(noHyn)}`, ...relleno.slice(2)],
         ],
       }],
     });

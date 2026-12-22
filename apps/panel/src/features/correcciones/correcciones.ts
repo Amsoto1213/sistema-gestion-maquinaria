@@ -4,7 +4,7 @@ import { horaColombia } from "../reportes/formato";
 /** HU-23: lo que la administradora puede corregir de cada reporte, con motivo. */
 export type TablaReporte = "reportes_diarios" | "tanqueos" | "viajes_material";
 export type TipoCampo = "numero" | "texto" | "si_no" | "pago";
-export type Campo = { campo: string; etiqueta: string; tipo: TipoCampo };
+export type Campo = { campo: string; etiqueta: string; tipo: TipoCampo; /** No se puede dejar vacío si ya tenía dato. */ obligatorio?: true };
 
 export const CAMPOS: Record<TablaReporte, Campo[]> = {
   reportes_diarios: [
@@ -17,7 +17,8 @@ export const CAMPOS: Record<TablaReporte, Campo[]> = {
   tanqueos: [
     { campo: "lectura", etiqueta: "Lectura", tipo: "numero" },
     { campo: "galones", etiqueta: "Galones", tipo: "numero" },
-    { campo: "precio_galon", etiqueta: "Precio del galón", tipo: "numero" },
+    { campo: "precio_galon", etiqueta: "Precio del galón", tipo: "numero", obligatorio: true },
+    { campo: "ciudad", etiqueta: "Ciudad", tipo: "texto", obligatorio: true },
     { campo: "valor_cop", etiqueta: "Valor", tipo: "numero" },
     { campo: "recibo", etiqueta: "Recibo", tipo: "texto" },
     { campo: "pagado_hyn", etiqueta: "Quién pagó", tipo: "pago" },
@@ -101,6 +102,8 @@ export function armarCambios(
           ? nuevo === null
           : Number(antes) === nuevo
         : (antes ?? null) === nuevo;
+    if (!igual && c.obligatorio && (nuevo === null || nuevo === 0))
+      return { ok: false, error: `${c.etiqueta}: no puede quedar vacío.` };
     if (!igual) cambios[c.campo] = nuevo;
   }
   // El servidor borra las horas si no hubo standby: se dice antes de perderlas.
