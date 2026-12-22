@@ -5,7 +5,7 @@ import type { Celda } from '../reportes/excel';
 import { sumarDias } from '../resumenes/resumenes';
 import { textoDestino, textoPago, textoReceptor, totalesPago, type TanqueoFila } from '../tanqueos/consulta';
 import type { ViajeFila } from '../viajes/consulta';
-import { textoMaterial } from '../viajes/formato';
+import { textoMaterial, textoOrigen } from '../viajes/formato';
 import { descanso, diaCorto } from './festivos';
 
 /**
@@ -128,7 +128,7 @@ export function calcular(d: DatosGeneral, hoy: string) {
 
   const origenes = new Map<string, { origen: string; material: string; viajes: number; m3: number }>();
   for (const v of viajes) {
-    const origen = v.cantera ?? '—', material = textoMaterial(v), k = `${origen}|${material}`;
+    const origen = textoOrigen(v), material = textoMaterial(v), k = `${origen}|${material}`;
     const o = origenes.get(k) ?? { origen, material, viajes: 0, m3: 0 };
     o.viajes += 1;
     o.m3 = redondo(o.m3 + Number(v.m3), 2);
@@ -255,7 +255,7 @@ export function hojasGeneral(d: DatosGeneral, g: General): HojaGeneral[] {
       nombre: 'Viajes',
       bloques: [{
         columnas: [col('Fecha'), col('Día', 6), col('Recibo', 10), col('Cantera u origen', 20), col('Descargue', 20), col('Material', 24), col('Código', 10), col('Placa', 10), col('Viajes', 8), col('m³', 8, 'numero'), col('Conductor', 22), col('Estado', 11), ...items.columnas, VERIFICADO],
-        filas: g.viajes.map((v) => [fechaCorta(v.fecha), diaCorto(v.fecha), v.recibo ?? '—', v.cantera ?? '—', v.punto_descargue ?? v.obra?.nombre ?? '—', textoMaterial(v), v.equipo?.codigo ?? '', v.equipo?.placa ?? '', 1, Number(v.m3), v.conductor?.nombre ?? '', ESTADOS[v.estado] ?? v.estado, ...items.celdas(v), '']),
+        filas: g.viajes.map((v) => [fechaCorta(v.fecha), diaCorto(v.fecha), v.recibo ?? '—', textoOrigen(v), v.punto_descargue ?? v.obra?.nombre ?? '—', textoMaterial(v), v.equipo?.codigo ?? '', v.equipo?.placa ?? '', 1, Number(v.m3), v.conductor?.nombre ?? '', ESTADOS[v.estado] ?? v.estado, ...items.celdas(v), '']),
         totales: [['Total', '', '', '', '', '', '', '', g.viajes.length, redondo(suma(g.viajes.map((v) => Number(v.m3))), 2), '', '', ...items.columnas.map(() => ''), '']],
       }],
     });

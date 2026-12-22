@@ -1429,6 +1429,14 @@ select public._afirmar((select jsonb_array_length(public.cobro_pendiente(desde, 
 select public._afirmar((select (public.cobro_pendiente(desde, hasta, obra) -> 'renglones' -> 1 ->> 'valor_unitario')::numeric = 250000 from _cc),
   'el próximo cobro del recorrido ya trae su valor');
 reset role;
+update public.viajes_material set cantera = ' obra ', punto_descargue = 'Botadero' where id = '00000000-0000-0000-0000-000000003622';
+select public._como('admin');
+set local role authenticated;
+select public._afirmar((select bool_or(r ->> 'origen' = 'OBRA ' || public.lugar_normal(o.nombre) and r ->> 'destino' = 'BOTADERO')
+                          from _cc c join public.obras o on o.id = c.obra,
+                               jsonb_array_elements(public.cobro_pendiente(c.desde, c.hasta, c.obra) -> 'renglones') r),
+  'si el origen dice Obra, en la cuenta sale el nombre de esa obra');
+reset role;
 select public._como('op1');
 set local role authenticated;
 select public._afirmar((select count(*) = 0 from public.cuentas_cobro) and (select count(*) = 0 from public.tarifas_viaje),
