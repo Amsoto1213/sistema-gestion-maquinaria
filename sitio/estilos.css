@@ -6,7 +6,11 @@ header { background:var(--marino); color:#fff; border-bottom:4px solid; border-i
 header .caja { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:1rem 1.25rem; }
 header a { color:#fff; text-decoration:none; }
 .marca { font-weight:700; font-size:1.2rem; letter-spacing:.02em; }
-.marca span { color:var(--acento); }
+.marca { display:flex; align-items:center; gap:.6rem; }
+.marca i { font-style:normal; color:var(--acento); }
+.portada { display:flex; align-items:center; gap:2rem; }
+.portada img { flex:none; height:auto; }
+@media (max-width:560px) { .portada { flex-direction:column; align-items:flex-start; gap:1rem; } .portada img { width:110px; } }
 nav a { margin-left:1.25rem; opacity:.85; }
 nav a:hover { opacity:1; }
 .caja { max-width:860px; margin:0 auto; }
