@@ -1543,6 +1543,16 @@ select public._afirmar((select sum((x ->> 'controles_sin_firma')::int) = (select
                           from jsonb_array_elements(public.ejecutar_resumen('r6_disciplina_vobo', current_date - 45, current_date)) x),
   'R6 cuenta los controles sin la firma del representante');
 reset role;
+-- Permisos: sin sesión no se llama ninguna función, tampoco las que se creen después.
+create function public._nueva() returns int language sql as 'select 1';
+select public._afirmar((select coalesce(string_agg(p.proname, ', '), '') = '' from pg_proc p
+                         where p.pronamespace = 'public'::regnamespace and (p.proname not like '\_%' or p.proname = '_nueva')
+                           and has_function_privilege('anon', p.oid, 'execute')
+                           and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')),
+  'sin iniciar sesión no se puede llamar ninguna función');
+select public._afirmar(not has_function_privilege('authenticated', 'public.marcar_preop_liberados(uuid)', 'execute')
+                   and has_function_privilege('authenticated', 'public.enviar_preoperacional(jsonb)', 'execute'),
+  'las internas tampoco las llama quien inició sesión; las de la app sí');
 
 \echo 'TODAS LAS PRUEBAS PASARON'
 rollback;
