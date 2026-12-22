@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/datos_campo/asignacion_campo.dart';
 import '../../core/providers.dart';
+import '../items/campos_extra.dart';
+import '../items/campos_formulario.dart';
 import 'viaje_providers.dart';
 import 'viaje_repository.dart';
 
@@ -19,6 +21,7 @@ class ViajeFormPage extends ConsumerStatefulWidget {
     required this.asignacion,
     required this.materiales,
     this.canteras = const [],
+    this.campos = const [],
     this.borrador,
     super.key,
   });
@@ -28,6 +31,9 @@ class ViajeFormPage extends ConsumerStatefulWidget {
 
   /// Canteras de H&N para tocar en vez de escribir (puede escribir otra).
   final List<String> canteras;
+
+  /// Ítems que agregó la administradora (HU-33).
+  final List<CampoFormulario> campos;
 
   /// El viaje en curso que se retoma, si hay.
   final BorradorViaje? borrador;
@@ -57,6 +63,7 @@ class _ViajeFormPageState extends ConsumerState<ViajeFormPage> {
   final _fotos = <String>[];
   String? _error;
   bool _guardando = false;
+  late final _respuestas = RespuestasExtra(widget.borrador?.viaje.datosExtra ?? const {});
 
   @override
   void initState() {
@@ -91,6 +98,7 @@ class _ViajeFormPageState extends ConsumerState<ViajeFormPage> {
         receptorNombre: _receptorCtrl.text,
         observaciones: _obsCtrl.text,
         recibo: _reciboCtrl.text,
+        datosExtra: _respuestas.leer(widget.campos),
         firma: _sinFirma ? null : _firma,
         fotos: List.of(_fotos),
       );
@@ -122,7 +130,7 @@ class _ViajeFormPageState extends ConsumerState<ViajeFormPage> {
     }
     if (_receptorCtrl.text.trim().isEmpty) return 'Escriba quién recibe.';
     if (_firma == null && !_sinFirma) return 'Falta la firma de quien recibe.';
-    return null;
+    return _respuestas.revisar(widget.campos);
   }
 
   Future<void> _guardar() async {
@@ -302,6 +310,11 @@ class _ViajeFormPageState extends ConsumerState<ViajeFormPage> {
           ),
           _campo(_puntoDescargueCtrl, 'Punto o abscisa de descargue (opcional)'),
           const SizedBox(height: 20),
+          CamposExtra(
+            campos: widget.campos,
+            respuestas: _respuestas,
+            onCambio: () => setState(() => _error = null),
+          ),
           _campo(_receptorCtrl, 'Nombre de quien recibe', key: 'receptor'),
           const SizedBox(height: 8),
           Row(
@@ -375,8 +388,8 @@ class _ViajeFormPageState extends ConsumerState<ViajeFormPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // El mensaje va encima del botón, en su propia línea: no lo mueve.
-              SizedBox(
-                height: 24,
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 24),
                 child: Text(_error ?? '', key: const Key('error'),
                     style: const TextStyle(color: Colors.red, fontSize: 16)),
               ),

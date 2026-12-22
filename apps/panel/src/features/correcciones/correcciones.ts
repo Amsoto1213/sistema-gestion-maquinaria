@@ -129,6 +129,15 @@ export type Cambio = {
   campos: { campo: string; antes: unknown; despues: unknown }[];
 };
 
+/** Los ítems configurables se guardan juntos: aquí sale un renglón por ítem que cambió. */
+export function cambiosDeItems(antes: unknown, despues: unknown) {
+  const a = (antes ?? {}) as Record<string, unknown>;
+  const d = (despues ?? {}) as Record<string, unknown>;
+  return [...new Set([...Object.keys(a), ...Object.keys(d)])]
+    .filter((k) => a[k] !== d[k])
+    .map((k) => ({ campo: k, antes: a[k], despues: d[k] }));
+}
+
 export async function traerCambios(
   tabla: TablaReporte,
   id: string,
@@ -145,7 +154,11 @@ export async function traerCambios(
     motivo: c.motivo,
     campos: Object.entries(
       (c.cambios ?? {}) as Record<string, { antes: unknown; despues: unknown }>,
-    ).map(([campo, v]) => ({ campo, antes: v.antes, despues: v.despues })),
+    ).flatMap(([campo, v]) =>
+      campo === "datos_extra"
+        ? cambiosDeItems(v.antes, v.despues)
+        : [{ campo, antes: v.antes, despues: v.despues }],
+    ),
   }));
 }
 

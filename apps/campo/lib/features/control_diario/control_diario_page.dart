@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/datos_campo/asignacion_campo.dart';
 import '../../core/providers.dart';
 import '../inicio/cerrar_sesion.dart';
+import '../items/campos_extra.dart';
+import '../items/campos_formulario.dart';
 import '../preoperacional/encabezado_preop.dart';
 import '../preoperacional/plantilla_preop.dart';
 import '../preoperacional/preoperacional_page.dart';
@@ -39,6 +41,10 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
   final _novedades = <NovedadDiaria>{};
   int? _actividadId;
   bool _actividadOtra = false;
+
+  /// Ítems que agregó la administradora (HU-33).
+  List<CampoFormulario> _campos = const [];
+  final _respuestas = RespuestasExtra();
   StreamSubscription<List<ConnectivityResult>>? _red;
 
   bool _cargando = true;
@@ -90,6 +96,7 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
     if (!mounted) return;
     setState(() {
       _asignacion = asignacion;
+      _campos = CampoFormulario.de(datos, CampoFormulario.controlDiario, asignacion?.equipoTipo);
       _reporte = reporte;
       _anteriores = anteriores;
       _llevaPreop = PlantillaPreop.desde(datos) != null;
@@ -170,8 +177,9 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
       actividadOtra: _actividadOtra,
       actividadOtraTexto: _actividadOtraCtrl.text,
     );
-    if (!resultado.esValido) {
-      setState(() => _error = resultado.error);
+    final error = resultado.error ?? _respuestas.revisar(_campos);
+    if (error != null) {
+      setState(() => _error = error);
       return;
     }
     setState(() {
@@ -188,6 +196,7 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
       observaciones: _observacionesCtrl.text,
       actividadId: _actividadOtra ? null : _actividadId,
       actividadOtra: _actividadOtra ? _actividadOtraCtrl.text : '',
+      datosExtra: _respuestas.leer(_campos),
     );
     final reporte = await repo.reporteDeHoy();
     final anteriores = await repo.fallidosDeOtrosDias();
@@ -379,6 +388,7 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
             onChanged: (_) => setState(() => _error = null),
           ),
         const SizedBox(height: 16),
+        CamposExtra(campos: _campos, respuestas: _respuestas, onCambio: () => setState(() => _error = null)),
         TextField(
           controller: _observacionesCtrl,
           maxLines: 3,

@@ -65,6 +65,21 @@ void main() {
 
   tearDown(() => db.close());
 
+  test('los ítems configurables sobreviven al borrador y viajan con el viaje', () async {
+    final repo = crear();
+    final extra = <String, Object>{'i1': 'Ruta 1', 'i2': true, 'i3': 2.5};
+    await repo.guardarBorrador(
+      viaje: NuevoViaje(
+        materialId: 3, materialOtro: '', cantera: '', m3: 7, horaCargue: null, horaDescargue: null,
+        puntoCargue: '', puntoDescargue: '', receptorNombre: '', observaciones: '', datosExtra: extra,
+      ),
+    );
+    final b = (await repo.borrador())!;
+    expect(b.viaje.datosExtra, extra);
+    await repo.enviar(asignacion: asignacion, viaje: b.viaje, borrador: b);
+    expect(enviados.single.$2['datos_extra'], extra);
+  });
+
   test('envía solo columnas de viajes_material; la obra es la de la volqueta', () async {
     await crear().enviar(asignacion: asignacion, viaje: viaje());
     final (tabla, p) = enviados.single;

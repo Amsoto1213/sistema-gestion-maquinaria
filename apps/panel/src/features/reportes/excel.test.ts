@@ -22,6 +22,7 @@ const base: ReporteDiarioFila = {
   capturado_en: '2026-11-03T15:00:00Z',
   recibido_en: '2026-11-03T15:05:00Z',
   actividad_otra: null,
+  datos_extra: {},
   actividad: { nombre: 'Excavación' },
   equipo: { codigo: 'EXC-1', tipo: 'Excavadora', marca: 'HITACHI', linea: 'ZX210', unidad: 'h', tarifa: { tarifa_hora: 140000 } },
   obra: { nombre: 'Obra Prueba', responsable: 'Ing. Pérez', contratista: 'UT SLG 23' },

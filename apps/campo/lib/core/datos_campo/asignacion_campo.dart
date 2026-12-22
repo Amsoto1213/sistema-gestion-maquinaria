@@ -19,6 +19,7 @@ class AsignacionCampo {
     required this.lecturaAnterior,
     required this.maxHoras,
     this.actividades = const [],
+    this.equipoTipo,
   });
 
   final String operadorId;
@@ -27,6 +28,9 @@ class AsignacionCampo {
   final String equipoId;
   final String equipoCodigo;
   final String equipoDescripcion;
+
+  /// Código del tipo ('EXCAVADORA'): decide qué ítems configurables aplican.
+  final String? equipoTipo;
 
   /// 'h', 'km' o 'ninguna'.
   final String unidad;
@@ -69,6 +73,7 @@ class AsignacionCampo {
       equipoId: equipo['id'] as String,
       equipoCodigo: equipo['codigo'] as String? ?? '',
       equipoDescripcion: partes.join(' '),
+      equipoTipo: equipo['tipo'] as String?,
       unidad: equipo['unidad'] as String? ?? 'h',
       lecturaAnterior: numero(equipo['ultima_lectura']) ?? numero(equipo['lectura_base']),
       maxHoras: parametros is Map<String, dynamic>

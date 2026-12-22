@@ -1,3 +1,4 @@
+import { itemsParaExcel, type Campo } from '../formularios/formularios';
 import type { ReporteDiarioFila } from './consulta';
 import { ESTADOS, fechaCorta, horaColombia, textoActividad, textoNovedades, valorHoras } from './formato';
 
@@ -87,6 +88,9 @@ export function descargarHoja(
   return descargarLibro([{ nombre: nombreHoja, columnas, filas }], nombreArchivo);
 }
 
-export function descargarExcel(reportes: ReporteDiarioFila[], nombreArchivo: string) {
-  return descargarHoja('Control diario', COLUMNAS_EXCEL, filasParaExcel(reportes), nombreArchivo);
+/** Los ítems configurables (HU-33) van al final, una columna por ítem. */
+export function descargarExcel(reportes: ReporteDiarioFila[], nombreArchivo: string, campos: Campo[]) {
+  const items = itemsParaExcel(campos, 'control_diario', reportes);
+  const filas = filasParaExcel(reportes).map((f, i) => [...f, ...items.celdas(reportes[i])]);
+  return descargarHoja('Control diario', [...COLUMNAS_EXCEL, ...items.columnas], filas, nombreArchivo);
 }

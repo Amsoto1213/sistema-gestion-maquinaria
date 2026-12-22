@@ -1,6 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
+  armarRespuestas,
+  camposDelReporte,
+  consultaCampos,
+  respuestasDe,
+  sinResponder,
+  textoEntrada,
+  type Campo as Item,
+  type ConItems,
+  type Formulario,
+} from "../formularios/formularios";
+import {
   armarCambios,
   CAMPOS,
   corregir,
@@ -26,8 +37,77 @@ const fechaHora = new Intl.DateTimeFormat("es-CO", {
   timeZone: "America/Bogota",
 });
 
+const FORMULARIO: Record<TablaReporte, Formulario> = {
+  reportes_diarios: "control_diario",
+  tanqueos: "tanqueo",
+  viajes_material: "viaje",
+};
+
+/** Un ítem configurable (HU-33): lo que respondieron, editable con motivo. */
+function EntradaItem({
+  item,
+  valor,
+  falta,
+  anulado,
+  onCambio,
+}: {
+  item: Item;
+  valor: string;
+  falta: boolean;
+  anulado: boolean;
+  onCambio: (v: string) => void;
+}) {
+  // Una opción que ya no está en la lista se sigue viendo en lo respondido.
+  const opciones =
+    item.tipo === "si_no"
+      ? [
+          ["si", "Sí"],
+          ["no", "No"],
+        ]
+      : [
+          ...new Set([...item.opciones, ...(valor === "" ? [] : [valor])]),
+        ].map((o) => [o, o]);
+  return (
+    <label className="text-sm">
+      {item.etiqueta}
+      {item.tipo === "si_no" || item.tipo === "lista" ? (
+        <select
+          className={entrada}
+          disabled={anulado}
+          value={valor}
+          onChange={(e) => onCambio(e.target.value)}
+        >
+          <option value="" />
+          {opciones.map(([v, t]) => (
+            <option key={v} value={v}>
+              {t}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <input
+          className={entrada}
+          disabled={anulado}
+          inputMode={item.tipo === "numero" ? "decimal" : undefined}
+          value={valor}
+          onChange={(e) => onCambio(e.target.value)}
+        />
+      )}
+      {falta && <span className="text-xs text-red-600">Sin responder</span>}
+    </label>
+  );
+}
+
 /** Cambios hechos al reporte: quién, cuándo, el motivo y qué había antes. */
-function HistorialCambios({ tabla, id }: { tabla: TablaReporte; id: string }) {
+function HistorialCambios({
+  tabla,
+  id,
+  items,
+}: {
+  tabla: TablaReporte;
+  id: string;
+  items: Item[];
+}) {
   const c = useQuery({
     queryKey: ["cambios", tabla, id],
     queryFn: () => traerCambios(tabla, id),
@@ -53,7 +133,7 @@ function HistorialCambios({ tabla, id }: { tabla: TablaReporte; id: string }) {
           {x.campos
             .map(
               (f) =>
-                `${etiquetaCampo(tabla, f.campo)} de ${textoValor(f.campo, f.antes)} a ${textoValor(f.campo, f.despues)}`,
+                `${items.find((x) => x.id === f.campo)?.etiqueta ?? etiquetaCampo(tabla, f.campo)} de ${textoValor(f.campo, f.antes)} a ${textoValor(f.campo, f.despues)}`,
             )
             .join("; ")}
         </li>
@@ -71,10 +151,14 @@ export function CorreccionReporte({
   reporte,
 }: {
   tabla: TablaReporte;
-  reporte: Original & { id: string; estado: string };
+  reporte: Original & ConItems & { id: string; estado: string };
 }) {
   const cliente = useQueryClient();
   const [valores, setValores] = useState(() => valoresDe(tabla, reporte));
+  const todos = useQuery(consultaCampos);
+  const items = camposDelReporte(todos.data ?? [], FORMULARIO[tabla], reporte);
+  // Solo lo que la persona cambió; lo demás se lee del reporte.
+  const [editados, setEditados] = useState<Record<string, string>>({});
   const [motivo, setMotivo] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [hecho, setHecho] = useState<string | null>(null);
@@ -88,9 +172,13 @@ export function CorreccionReporte({
       if (accion === "corregir") {
         const r = armarCambios(tabla, reporte, valores);
         if (!r.ok) throw new Error(r.error);
-        if (Object.keys(r.cambios).length === 0)
-          throw new Error("No hay cambios para guardar.");
+        const extra = armarRespuestas(items, reporte, editados);
+        if (!extra.ok) throw new Error(extra.error);
         cambios = r.cambios;
+        if (Object.keys(extra.cambios).length > 0)
+          cambios.datos_extra = extra.cambios;
+        if (Object.keys(cambios).length === 0)
+          throw new Error("No hay cambios para guardar.");
       } else if (accion === "revisado")
         cambios = { estado: "enviado", motivo_revision: null };
       else cambios = { estado: "anulado" };
@@ -163,6 +251,32 @@ export function CorreccionReporte({
           </label>
         ))}
       </div>
+      {todos.isError && (
+        <p className="text-sm text-red-600">{todos.error.message}</p>
+      )}
+      {items.length > 0 && (
+        <div className="space-y-1 border-t pt-3">
+          <p className="text-sm font-medium">Ítems del formulario</p>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+            {items.map((i) => (
+              <EntradaItem
+                key={i.id}
+                item={i}
+                valor={
+                  editados[i.id] ?? textoEntrada(respuestasDe(reporte)[i.id])
+                }
+                falta={sinResponder(i, reporte)}
+                anulado={anulado}
+                onCambio={(v) => (
+                  setError(null),
+                  setHecho(null),
+                  setEditados((x) => ({ ...x, [i.id]: v }))
+                )}
+              />
+            ))}
+          </div>
+        </div>
+      )}
       <div className="flex flex-wrap items-end gap-2">
         <label className="flex-1 text-sm">
           Motivo del cambio
@@ -204,7 +318,11 @@ export function CorreccionReporte({
       </div>
       {error && <p className="text-right text-sm text-red-600">{error}</p>}
       {hecho && <p className="text-right text-sm text-emerald-700">{hecho}</p>}
-      <HistorialCambios tabla={tabla} id={reporte.id} />
+      <HistorialCambios
+        tabla={tabla}
+        id={reporte.id}
+        items={todos.data ?? []}
+      />
     </div>
   );
 }

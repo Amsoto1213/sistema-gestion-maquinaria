@@ -1,3 +1,5 @@
+import '../items/campos_formulario.dart';
+
 /// Lo que el encargado de combustible necesita de `datos_campo` (HU-13 y
 /// HU-14). Se arma desde el JSON cacheado: funciona sin señal.
 class EquipoTanqueo {
@@ -94,6 +96,7 @@ class DatosCombustible {
     required this.solicitudes,
     this.obrasTanqueo = const [],
     this.equiposAutorizados = const {},
+    this.datos,
   });
 
   final String perfilId;
@@ -112,6 +115,12 @@ class DatosCombustible {
 
   /// Por antigüedad: la más vieja primero.
   final List<SolicitudPendiente> solicitudes;
+
+  /// El JSON de `datos_campo`, para leer los ítems de cada máquina.
+  final Map<String, dynamic>? datos;
+
+  /// Ítems configurables que se piden al tanquear [e] (HU-33).
+  List<CampoFormulario> camposDe(EquipoTanqueo e) => CampoFormulario.de(datos, CampoFormulario.tanqueo, e.tipo);
 
   /// Primero los de su obra y sus máquinas autorizadas; los demás salen al buscar.
   List<EquipoTanqueo> deMiObra() {
@@ -160,6 +169,7 @@ class DatosCombustible {
     final nombreAsignacion = obra is Map<String, dynamic> ? obra['nombre'] as String? ?? '' : '';
     return DatosCombustible(
       perfilId: perfil['id'] as String,
+      datos: datos,
       // El operador con permiso está asignado a su máquina: sus obras para
       // tanquear son las de sus máquinas autorizadas, no la de su asignación.
       obraId: esEncargado && obra is Map<String, dynamic> ? obra['id'] as String? : null,

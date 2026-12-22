@@ -8,6 +8,7 @@ import '../../core/datos_campo/asignacion_campo.dart';
 import '../../core/providers.dart';
 import '../control_diario/fecha_colombia.dart';
 import '../inicio/cerrar_sesion.dart';
+import '../items/campos_formulario.dart';
 import '../preoperacional/encabezado_preop.dart';
 import '../preoperacional/plantilla_preop.dart';
 import '../preoperacional/preoperacional_page.dart';
@@ -106,6 +107,7 @@ class _InicioConductorPageState extends ConsumerState<InicioConductorPage> {
         asignacion: a,
         materiales: _materiales,
         canteras: canterasDe(_datos),
+        campos: CampoFormulario.de(_datos, CampoFormulario.viaje, a.equipoTipo),
         borrador: _borrador,
       ),
     ));

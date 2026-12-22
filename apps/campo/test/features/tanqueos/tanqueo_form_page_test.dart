@@ -5,6 +5,7 @@ import 'package:campo/core/adjuntos/captura.dart';
 import 'package:campo/core/cola/cola_salida_repository.dart';
 import 'package:campo/core/db/app_database.dart';
 import 'package:campo/core/providers.dart';
+import 'package:campo/features/items/campos_formulario.dart';
 import 'package:campo/features/tanqueos/datos_combustible.dart';
 import 'package:campo/features/tanqueos/tanqueo_form_page.dart';
 import 'package:campo/features/tanqueos/tanqueo_providers.dart';
@@ -40,7 +41,7 @@ void main() {
   });
   tearDown(() => db.close());
 
-  Future<void> abrir(WidgetTester tester, EquipoTanqueo e) async {
+  Future<void> abrir(WidgetTester tester, EquipoTanqueo e, {List<CampoFormulario> campos = const []}) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.reset);
@@ -50,7 +51,7 @@ void main() {
             cola: cola, vaciarCola: () async => throw Exception('sin señal'), adjuntos: AdjuntosRepository(db))),
         capturaAdjuntosProvider.overrideWithValue(_CapturaFalsa()),
       ],
-      child: MaterialApp(home: TanqueoFormPage(equipo: e, despachadoPor: 'comb-1')),
+      child: MaterialApp(home: TanqueoFormPage(equipo: e, despachadoPor: 'comb-1', campos: campos)),
     ));
   }
 
@@ -113,6 +114,33 @@ void main() {
     await tester.pumpAndSettle();
     final p = jsonDecode((await cola.pendientes()).single.payload) as Map<String, dynamic>;
     expect(p['pagado_hyn'], false);
+  });
+
+  testWidgets('ítem obligatorio sin responder: avisa una vez y el tanqueo sale igual', (tester) async {
+    await abrir(tester, rana, campos: const [
+      CampoFormulario(id: 'i1', etiqueta: 'Bomba', tipo: TipoCampo.texto, obligatorio: true),
+      CampoFormulario(id: 'i2', etiqueta: 'Factura', tipo: TipoCampo.numero),
+    ]);
+    await tester.enterText(find.byKey(const Key('galones')), '2');
+    await tester.enterText(find.byKey(const Key('precio')), '15000');
+    await tester.scrollUntilVisible(find.byKey(const Key('item-i2')), 200, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('item-i2')), '140');
+    await tester.pumpAndSettle();
+    expect(find.text('140'), findsOneWidget);
+    await tester.scrollUntilVisible(find.byKey(const Key('recibe')), 200, scrollable: find.byType(Scrollable).first);
+    await tester.enterText(find.byKey(const Key('recibe')), 'Pedro');
+    await firmar(tester);
+    await tester.pumpAndSettle();
+    final boton = tester.getTopLeft(find.byKey(const Key('guardar')));
+    await tester.tap(find.byKey(const Key('guardar')));
+    await tester.pump();
+    expect(error(tester), startsWith('Falta: Bomba'));
+    expect(tester.getTopLeft(find.byKey(const Key('guardar'))), boton);
+    await tester.tap(find.byKey(const Key('guardar')));
+    await tester.pumpAndSettle();
+    final p = jsonDecode((await cola.pendientes()).single.payload) as Map<String, dynamic>;
+    expect(p['datos_extra'], {'i2': 140});
   });
 
   testWidgets('horómetro dañado: guarda sin lectura (el servidor lo deja a revisar)', (tester) async {

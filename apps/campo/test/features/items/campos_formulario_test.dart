@@ -1,0 +1,91 @@
+import 'package:campo/features/items/campos_extra.dart';
+import 'package:campo/features/items/campos_formulario.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+Map<String, dynamic> item(String id, String tipo,
+        {String formulario = 'tanqueo', List<String> tipos = const [], bool obligatorio = false}) =>
+    {
+      'id': id, 'formulario': formulario, 'etiqueta': 'Ítem $id', 'tipo': tipo,
+      'opciones': tipo == 'lista' ? ['Mahates', 'Turbaco'] : <String>[],
+      'obligatorio': obligatorio, 'tipos_equipo': tipos,
+    };
+
+void main() {
+  test('solo los del formulario y del tipo de máquina, en su orden', () {
+    final datos = {
+      'campos_formulario': [
+        item('b', 'texto'),
+        item('a', 'numero', tipos: ['VOLQUETA']),
+        item('c', 'si_no', formulario: 'viaje'),
+        item('d', 'foto'), // un tipo que esta versión no conoce no se pide
+        'basura',
+      ],
+    };
+    List<String> ids(String f, String? t) => [for (final c in CampoFormulario.de(datos, f, t)) c.id];
+    expect(ids('tanqueo', 'VOLQUETA'), ['b', 'a']);
+    expect(ids('tanqueo', 'EXCAVADORA'), ['b']);
+    expect(ids('viaje', null), ['c']);
+    expect(CampoFormulario.de(const {}, 'viaje', null), isEmpty, reason: 'servidor sin la migración');
+    expect(CampoFormulario.de(null, 'viaje', null), isEmpty);
+  });
+
+  group('RespuestasExtra', () {
+    const metros = CampoFormulario(id: 'm', etiqueta: 'Metros', tipo: TipoCampo.numero);
+    const bomba = CampoFormulario(id: 'b', etiqueta: 'Bomba', tipo: TipoCampo.texto, obligatorio: true);
+
+    test('convierte los números y deja por fuera lo vacío', () {
+      final r = RespuestasExtra()
+        ..poner('m', ' 12,5 ')
+        ..poner('b', '  ')
+        ..poner('s', false);
+      expect(r.leer(const [metros, bomba]), {'m': 12.5, 's': false});
+      r.poner('m', 'doce');
+      expect(r.revisar(const [metros]), 'Revise Metros: solo números.');
+      r.poner('m', 'NaN');
+      expect(r.revisar(const [metros]), isNotNull);
+    });
+
+    test('un obligatorio vacío se avisa una vez y después sale', () {
+      final r = RespuestasExtra();
+      expect(r.revisar(const [bomba]), 'Falta: Bomba. Si no lo tiene, toque otra vez.');
+      expect(r.revisar(const [bomba]), isNull);
+      expect(r.leer(const [bomba]), isEmpty);
+    });
+
+    test('un "No" es una respuesta', () {
+      const c = CampoFormulario(id: 's', etiqueta: 'Peaje', tipo: TipoCampo.siNo, obligatorio: true);
+      expect((RespuestasExtra()..poner('s', false)).revisar(const [c]), isNull);
+    });
+
+    test('retoma un borrador y conserva el ítem que ya quitaron', () {
+      final r = RespuestasExtra({'m': 12.0, 'viejo': 'dato'});
+      expect(r.texto('m'), '12');
+      expect(r.leer(const [metros]), {'m': 12.0, 'viejo': 'dato'});
+    });
+  });
+
+  testWidgets('responde lista y sí o no, y se puede quitar la respuesta', (tester) async {
+    final campos = CampoFormulario.de({
+      'campos_formulario': [item('l', 'lista', obligatorio: true), item('s', 'si_no'), item('n', 'numero')],
+    }, 'tanqueo', null);
+    final r = RespuestasExtra();
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: StatefulBuilder(
+          builder: (_, setState) => CamposExtra(campos: campos, respuestas: r, onCambio: () => setState(() {})),
+        ),
+      ),
+    ));
+    expect(find.text('Ítem l'), findsOneWidget);
+    expect(find.text('Ítem s (opcional)'), findsOneWidget);
+    await tester.tap(find.text('Turbaco'));
+    await tester.tap(find.text('No'));
+    await tester.enterText(find.byKey(const Key('item-n')), '3');
+    await tester.pumpAndSettle();
+    expect(r.leer(campos), {'l': 'Turbaco', 's': false, 'n': 3.0});
+    await tester.tap(find.text('Turbaco'));
+    await tester.pumpAndSettle();
+    expect(r.leer(campos), {'s': false, 'n': 3.0});
+  });
+}
