@@ -63,7 +63,7 @@ Diez épicas entran al MVP y release 1.0; tres quedan para después, con el mode
 
 ## 4. Product Backlog
 
-El backlog tiene 35 ítems y 148 puntos: 137 entran en los 6 sprints del plan y 11 quedan para después. El 22-dic-2026 se sumó el Sprint 7 (HU-32 a HU-36, 29 puntos; ver `sprints/S7.md`). Prioridad MoSCoW (M = Must, S = Should, C = Could). Puntos en escala Fibonacci, a recalibrar con la velocidad real del Sprint 1.
+El backlog tiene 35 ítems y 148 puntos: 137 entran en los 6 sprints del plan y 11 quedan para después. El 22-dic-2026 se sumaron el Sprint 7 (HU-32 a HU-36, 29 puntos; ver `sprints/S7.md`) y el Sprint 8 (HU-37 a HU-40, 23 puntos; ver `sprints/S8.md`). Prioridad MoSCoW (M = Must, S = Should, C = Could). Puntos en escala Fibonacci, a recalibrar con la velocidad real del Sprint 1.
 
 ### E1. Acceso y roles
 
@@ -110,6 +110,10 @@ El backlog tiene 35 ítems y 148 puntos: 137 entran en los 6 sprints del plan y 
 | HU-34 | Como administradora quiero el recibo de horas, los tanqueos a bodega y avisos de datos dudosos para cruzar con los recibos en papel | Recibo opcional en el control diario. Tanqueo a Bodega, solo del encargado: en su obra, sin máquina ni horómetro y sin contar en el consumo. Llegan a revisar un horómetro menor que el del tanqueo anterior y un recibo repetido | M | 5 | S7 |
 | HU-35 | Como administradora quiero el reporte general de una máquina o de una obra para no armarlo a mano en Excel | Por obra o máquina y fechas: horas, tanqueos, viajes, días sin registro (con domingos y festivos), recibos por buscar con pistas y combustible con lo pagado por H&N. Excel con las mismas hojas y firmas. Da los totales de los tres archivos de H&N de dic-2026 | M | 8 | S7 |
 | HU-36 | Como administradora quiero sacar la cuenta de cobro desde el reporte general para no armarla a mano ni cobrar dos veces | Consecutivo, a quién, periodo y detalle por recibo, con valor hora, valor por viaje y otros renglones. Al cerrarla los valores quedan fijos y sus reportes marcados como cobrados. Se anula con motivo. Excel y PDF. El combustible va solo como información | M | 5 | S7 |
+| HU-37 | Como administradora quiero que el control diario lo firmen el operario y el representante de la obra para que sirva de soporte | Los dos firman con el dedo en el celular del operario; del representante se escriben nombre y cédula, y el celular los recuerda. Si no está, el reporte sale igual y después firma varios días de una vez, también sin señal. Si cambia la lectura o el standby antes de enviar, se vuelve a firmar. En el panel ya no hay botón Firmar: se ven las dos firmas y qué está sin firma | M | 5 | S8 |
+| HU-38 | Como administradora quiero que cada reporte tenga número propio para citarlo en los comprobantes | Número del servidor que no cambia; si hay recibo en papel se usa ese. Conductor y encargado también firman | M | 5 | S8 |
+| HU-39 | Como administradora quiero sacar los comprobantes en Word para enviarlos con la cuenta de cobro | Recibos de horas, viajes y tanqueos con membrete de H&N, solo al pedirlos y con fechas libres. Avisa antes cuántos van sin firma o por revisar. Lo que falta va en blanco | M | 8 | S8 |
+| HU-40 | Como usuario de campo quiero pedir la corrección de cualquier reporte mío | Viajes, tanqueos, preoperacional y días anteriores. Corregir un dato firmado pide firmar de nuevo; las firmas anteriores quedan en el historial | M | 5 | S8 |
 
 ### E6. Materiales (volquetas)
 
@@ -296,6 +300,7 @@ Seis sprints de 2 semanas llevan a la release 1.0 el 22 de enero de 2027, con un
 | S5 | Tablero y rendimiento | HU-22, HU-24, HU-29, HU-04, HU-05 | 26 | Tablero del día y tabla gal/h con datos del piloto; la administradora oculta un resumen y cambia el corte semanal |
 | S6 | Cierre y salida a toda la flota | HU-23, HU-12, HU-06, HU-28, HU-30 | 17 | Admin crea un usuario, restablece una clave y reasigna un equipo; corrección auditada; novedad cerrada con orden de trabajo; capacitación del resto de la flota |
 | S7 | Ítems configurables y cuentas de cobro | HU-32, HU-33, HU-34, HU-35, HU-36 | 29 | La administradora agrega un ítem y sale en el celular; reporte general de una obra y su cuenta de cobro |
+| S8 | Firmas en obra y comprobantes | HU-37, HU-38, HU-39, HU-40 | 23 | El representante firma en el celular y sale el Word de comprobantes de una obra |
 
 El 16-dic-2026 Amilcar adelantó al S4 la gestión de usuarios y claves (HU-02, HU-03), porque el piloto necesita crear a los encargados de combustible y entregar claves, y el permiso de tanqueo nuevo (HU-31), que va en la misma ficha de la persona. S4 queda en 31 puntos, S5 en 26 y S6 en 17. Antes, S5 y S6 quedaban en 26 y 24 puntos, por encima de los 21 del resto. Si la velocidad real de S1 no alcanza, HU-30 es el primer recorte y pasa a una R1.1 después del 22 de enero.
 
@@ -326,7 +331,7 @@ No quedan preguntas abiertas para H&N. Falta definir la obra piloto (Q4): no blo
 | 9 | Siempre primero el preoperacional | HU-11 se habilita solo con el preoperacional del día enviado |
 | 12 | Nando, dueño de H&N, administra el Microsoft 365 y da el acceso | Ya no aplica: el 16-dic-2026 se eligió Supabase Storage + NAS (ADR-03) |
 | 3 | Hay un encargado de combustible por obra | HU-13: la obra se toma de la asignación del encargado, sin selector |
-| 6 | Materiales: firma cualquier persona en obra. Control diario: firma la administradora, destinataria del formulario, cuando lo recibe | HU-15 desbloqueada: nombre en texto libre + firma. HU-11 desbloqueada: la app no pide receptor; la administradora firma en el panel y el reporte pasa de Pendiente de firma a Firmado |
+| 6 | Materiales: firma cualquier persona en obra. Control diario: firma la administradora, destinataria del formulario, cuando lo recibe. **Reemplazado el 22-dic-2026:** lo firman el operario y el representante de la obra (HU-37) | HU-15 desbloqueada: nombre en texto libre + firma. HU-11 desbloqueada: la app no pide receptor; la administradora firma en el panel y el reporte pasa de Pendiente de firma a Firmado |
 | 1 | Formato vigente: FT-SST-001 v2 (oct-2026), uno por familia de equipo (VC, VL, EX, ML, CP); reemplaza al v1 y cubre los vehículos que usaban FT-CM-013. Firma el operador y da Vo.Bo. la administradora, que es la supervisora. No manejan turnos (a futuro, sin definir) | HU-08 y HU-09 desbloqueadas: la plantilla sale de la familia del equipo. Un preoperacional por equipo y día; campo turno opcional en el modelo. HU-28 nueva por el ciclo de novedades del v2 |
 | 4 | Amilcar es Product Owner, Scrum Master y desarrollador; trabaja solo | S1 desbloqueado: Amilcar prioriza el backlog. Sigue abierta la obra piloto |
 | 5 | Equipos menores: ranas (vibrocompactadoras), canguros (apisonadores) y trompos (mezcladoras). No aparecen en la codificación. Horómetro sin confirmar; se asume que no tienen | HU-05: el sistema les asigna código en el mismo formato (RAN-NN, CAN-NN, TRO-NN), aprobado; H&N los marca físicamente. Horómetro opcional, ya previsto en HU-05 y HU-13. Consumo de menores en galones por día, no por hora |

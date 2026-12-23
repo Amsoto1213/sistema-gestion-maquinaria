@@ -5,9 +5,11 @@ vi.mock('../../lib/supabase', () => ({ supabase: {} }));
 
 import type { ReporteDiarioFila } from './consulta';
 import { COLUMNAS_EXCEL, filasParaExcel } from './excel';
+import { faltaFirmaObra } from './formato';
 
 const base: ReporteDiarioFila = {
   id: 'r-1',
+  client_id: 'c-1',
   fecha: '2026-11-03',
   lectura_inicial: 1000,
   lectura_final: 1008.5,
@@ -18,7 +20,10 @@ const base: ReporteDiarioFila = {
   observaciones: null,
   estado: 'a_revisar',
   motivo_revision: 'Segundo reporte del día',
-  firmado_en: null,
+  firmado_en: '2026-11-04T15:00:00Z', // la de la administradora ya no cuenta
+  representante_nombre: null,
+  representante_cedula: null,
+  representante_firmado_en: null,
   capturado_en: '2026-11-03T15:00:00Z',
   recibido_en: '2026-11-03T15:05:00Z',
   actividad_otra: null,
@@ -54,7 +59,7 @@ describe('filasParaExcel', () => {
     expect(celda('Valor horas')).toBe(1190000);
     expect(celda('Recibo')).toBe('3094');
     expect(celda('Estado')).toBe('A revisar');
-    expect(celda('Firmado')).toBe('Pendiente');
+    expect(celda('Firmó por la obra')).toBe('Sin firma');
     // 15:05 UTC = 10:05 en Colombia
     expect(String(celda('Recibido'))).toContain('10:05');
   });
@@ -67,6 +72,21 @@ describe('filasParaExcel', () => {
     expect(celda('Novedades')).toBe('Lluvia, Sin acceso, Sin frente de trabajo');
     expect(celda('Actividad')).toBe('Otra: Riego');
     expect(celda('Valor horas')).toBeNull();
+  });
+
+  it('dice quién firmó por la obra y cuándo', () => {
+    const [fila] = filasParaExcel([
+      { ...base, representante_nombre: 'Ing. Mejía', representante_cedula: '123', representante_firmado_en: '2026-11-03T21:30:00Z' },
+    ]);
+    const celda = (titulo: string) => fila[COLUMNAS_EXCEL.findIndex((c) => c.titulo === titulo)];
+    expect(celda('Firmó por la obra')).toBe('Ing. Mejía');
+    expect(celda('Cédula')).toBe('123');
+    expect(String(celda('Fecha de firma'))).toContain('4:30');
+  });
+
+  it('un reporte anulado no espera firma', () => {
+    expect(faltaFirmaObra(base)).toBe(true);
+    expect(faltaFirmaObra({ ...base, estado: 'anulado' })).toBe(false);
   });
 
   it('sin lectura inicial (primer reporte del equipo) deja la celda vacía', () => {

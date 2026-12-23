@@ -6,6 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/datos_campo/asignacion_campo.dart';
 import '../../core/providers.dart';
+import '../firma_obra/firma_obra_providers.dart';
+import '../firma_obra/firma_obra_repository.dart';
+import '../firma_obra/firma_representante_page.dart';
+import '../firma_obra/firmas_pendientes_page.dart';
 import '../inicio/cerrar_sesion.dart';
 import '../items/campos_extra.dart';
 import '../items/campos_formulario.dart';
@@ -16,6 +20,7 @@ import '../preoperacional/preoperacional_providers.dart';
 import '../preoperacional/preoperacional_repository.dart';
 import '../preoperacional/preoperacional_resumen_view.dart';
 import '../solicitud_combustible/boton_pedir_combustible.dart';
+import 'aviso_firmas_pendientes.dart';
 import 'aviso_reportes_anteriores.dart';
 import 'control_diario_form.dart';
 import 'control_diario_providers.dart';
@@ -63,6 +68,14 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
   /// Reportes de otros días detenidos (`fallido`): se avisan arriba.
   int _anteriores = 0;
 
+  /// Firmas del reporte que se está llenando (HU-37): rutas en el celular.
+  String? _firmaOperario;
+  FirmaRepresentante? _representante;
+  bool _sinRepresentante = false;
+
+  /// Controles ya hechos a los que les falta la firma de la obra.
+  List<ControlSinFirma> _sinFirma = const [];
+
   @override
   void initState() {
     super.initState();
@@ -91,6 +104,7 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
     final datos = await ref.read(datosCampoRepositoryProvider).obtener();
     final reporte = await repo.reporteDeHoy();
     final anteriores = await repo.fallidosDeOtrosDias();
+    final sinFirma = await ref.read(firmaObraRepositoryProvider).pendientes();
     final asignacion = AsignacionCampo.desde(datos);
     final preop = asignacion == null
         ? null
@@ -106,6 +120,7 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
       );
       _reporte = reporte;
       _anteriores = anteriores;
+      _sinFirma = sinFirma;
       _llevaPreop = PlantillaPreop.desde(datos) != null;
       _exigePreop = exigePreoperacional(datos);
       _preop = preop;
@@ -147,10 +162,12 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
     final repo = ref.read(reporteDiarioRepositoryProvider);
     final reporte = await repo.reporteDeHoy();
     final anteriores = await repo.fallidosDeOtrosDias();
+    final sinFirma = await ref.read(firmaObraRepositoryProvider).pendientes();
     if (!mounted) return;
     setState(() {
       if (reporte != null) _reporte = reporte;
       _anteriores = anteriores;
+      _sinFirma = sinFirma;
     });
   }
 
@@ -168,9 +185,8 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
     return '$_etiquetaTrabajado: ${formatoLectura(trabajado)}';
   }
 
-  Future<void> _enviar() async {
-    final asignacion = _asignacion;
-    if (asignacion == null) return;
+  /// Revisa lo escrito. null si falta algo; el mensaje queda en [_error].
+  double? _revisar(AsignacionCampo asignacion) {
     final resultado = validarControlDiario(
       lecturaTexto: _lecturaCtrl.text,
       lecturaAnterior: asignacion.lecturaAnterior,
@@ -187,6 +203,82 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
     final error = resultado.error ?? _respuestas.revisar(_campos);
     if (error != null) {
       setState(() => _error = error);
+      return null;
+    }
+    return resultado.lecturaFinal;
+  }
+
+  /// Se firma lo que dice el reporte: si cambia, las firmas ya no valen.
+  void _cambio() {
+    final rutas = [_firmaOperario, _representante?.ruta];
+    setState(() {
+      _error = rutas.any((r) => r != null) ? 'El reporte cambió. Firmen de nuevo.' : null;
+      _firmaOperario = null;
+      _representante = null;
+    });
+    for (final r in rutas) {
+      ref.read(capturaAdjuntosProvider).descartar(r);
+    }
+  }
+
+  Future<void> _firmarOperario() async {
+    final asignacion = _asignacion;
+    if (asignacion == null || _revisar(asignacion) == null) return;
+    final captura = ref.read(capturaAdjuntosProvider);
+    final ruta = await captura.firma(context, titulo: 'Su firma');
+    if (ruta == null) return;
+    final anterior = _firmaOperario;
+    setState(() {
+      _firmaOperario = ruta;
+      _error = null;
+    });
+    await captura.descartar(anterior);
+  }
+
+  Future<void> _firmarRepresentante() async {
+    final asignacion = _asignacion;
+    if (asignacion == null) return;
+    final lectura = _revisar(asignacion);
+    if (lectura == null) return;
+    final firma = await Navigator.of(context).push(MaterialPageRoute<FirmaRepresentante>(
+      builder: (_) => FirmaRepresentantePage(resumen: [
+        '${fechaColombiaLegible(DateTime.now())} · ${asignacion.equipoCodigo}',
+        '$_etiquetaLectura: ${formatoLectura(lectura)}',
+        ?_textoTrabajado,
+        'Standby: ${_standby ? 'Sí' : 'No'}',
+      ]),
+    ));
+    if (firma == null || !mounted) return;
+    final anterior = _representante?.ruta;
+    setState(() {
+      _representante = firma;
+      _sinRepresentante = false;
+      _error = null;
+    });
+    await ref.read(capturaAdjuntosProvider).descartar(anterior);
+  }
+
+  Future<void> _abrirSinFirma() async {
+    final n = await Navigator.of(context).push(
+      MaterialPageRoute<int>(builder: (_) => FirmasPendientesPage(controles: _sinFirma)),
+    );
+    if (n == null || !mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(n == 1 ? 'Reporte firmado.' : '$n reportes firmados.')));
+    await _refrescar();
+  }
+
+  Future<void> _enviar() async {
+    final asignacion = _asignacion;
+    if (asignacion == null) return;
+    final lectura = _revisar(asignacion);
+    if (lectura == null) return;
+    if (_firmaOperario == null) {
+      setState(() => _error = 'Falta su firma.');
+      return;
+    }
+    if (_representante == null && !_sinRepresentante) {
+      setState(() => _error = 'Falta la firma del representante de la obra.');
       return;
     }
     setState(() {
@@ -196,7 +288,7 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
     final repo = ref.read(reporteDiarioRepositoryProvider);
     await repo.enviar(
       asignacion: asignacion,
-      lecturaFinal: resultado.lecturaFinal!,
+      lecturaFinal: lectura,
       huboStandby: _standby,
       novedades: _novedades,
       novedadOtro: _otroCtrl.text,
@@ -205,13 +297,17 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
       actividadOtra: _actividadOtra ? _actividadOtraCtrl.text : '',
       recibo: _reciboCtrl.text,
       datosExtra: _respuestas.leer(_campos),
+      firmaOperario: _firmaOperario,
+      representante: _representante,
     );
     final reporte = await repo.reporteDeHoy();
     final anteriores = await repo.fallidosDeOtrosDias();
+    final sinFirma = await ref.read(firmaObraRepositoryProvider).pendientes();
     if (!mounted) return;
     setState(() {
       _reporte = reporte;
       _anteriores = anteriores;
+      _sinFirma = sinFirma;
       _enviando = false;
     });
   }
@@ -234,6 +330,8 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
         children: [
           if (!_cargando && _anteriores > 0)
             AvisoReportesAnteriores(cantidad: _anteriores, onReintentar: _reintentar),
+          if (!_cargando && _sinFirma.isNotEmpty)
+            AvisoFirmasPendientes(cantidad: _sinFirma.length, onFirmar: _abrirSinFirma),
           Expanded(child: _cuerpo()),
         ],
       ),
@@ -316,7 +414,7 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           style: const TextStyle(fontSize: 24),
           decoration: InputDecoration(labelText: _etiquetaLectura),
-          onChanged: (_) => setState(() => _error = null),
+          onChanged: (_) => _cambio(),
         ),
         const SizedBox(height: 4),
         Text(
@@ -370,7 +468,10 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
           title: const Text('¿Hubo standby?', style: TextStyle(fontSize: 18)),
           subtitle: Text(_standby ? 'Sí' : 'No'),
           value: _standby,
-          onChanged: (v) => setState(() => _standby = v),
+          onChanged: (v) {
+            _standby = v;
+            _cambio();
+          },
         ),
         const SizedBox(height: 8),
         const Text('Novedades', style: TextStyle(fontSize: 18)),
@@ -409,6 +510,35 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
           maxLines: 3,
           decoration: const InputDecoration(labelText: 'Observaciones (opcional)'),
         ),
+        const SizedBox(height: 20),
+        const Text('Firmas', style: TextStyle(fontSize: 18)),
+        const SizedBox(height: 8),
+        _BotonFirma(
+          key: const Key('firmar-operario'),
+          firmado: _firmaOperario != null,
+          texto: 'Su firma',
+          onPressed: _firmarOperario,
+        ),
+        const SizedBox(height: 8),
+        _BotonFirma(
+          key: const Key('firmar-obra'),
+          firmado: _representante != null,
+          texto: 'Firma del representante de la obra',
+          onPressed: _firmarRepresentante,
+        ),
+        if (_representante != null)
+          Text(_representante!.nombre, style: const TextStyle(fontSize: 16, color: Colors.black54))
+        else
+          CheckboxListTile(
+            key: const Key('sin-representante'),
+            contentPadding: EdgeInsets.zero,
+            value: _sinRepresentante,
+            onChanged: (v) => setState(() {
+              _sinRepresentante = v ?? false;
+              _error = null;
+            }),
+            title: const Text('No está. Firma otro día.'),
+          ),
         if (_error != null) ...[
           const SizedBox(height: 12),
           Text(_error!, style: const TextStyle(color: Colors.red, fontSize: 16)),
@@ -428,6 +558,28 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Botón de una firma: cambia de aspecto cuando ya se firmó.
+class _BotonFirma extends StatelessWidget {
+  const _BotonFirma({super.key, required this.firmado, required this.texto, required this.onPressed});
+
+  final bool firmado;
+  final String texto;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      height: 52,
+      child: (firmado ? FilledButton.tonalIcon : OutlinedButton.icon)(
+        onPressed: onPressed,
+        icon: Icon(firmado ? Icons.check : Icons.draw),
+        label: Text(firmado ? 'Firmado (cambiar)' : texto),
+      ),
     );
   }
 }

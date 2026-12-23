@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import type { Resultado } from './firma';
 
-/** Resultado de un Vo.Bo. o de una firma en lote; si falta la firma, lleva a guardarla. */
+/** Resultado de un Vo.Bo.; si falta la firma, lleva a guardarla. */
 export function MensajeResultado({ resultado }: { resultado: Resultado | null }) {
   if (!resultado) return null;
   return (

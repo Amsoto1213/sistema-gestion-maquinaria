@@ -162,7 +162,7 @@ void main() {
       'lectura_final': 1008.5,
       'hubo_standby': true,
       'novedades': ['pinchado'],
-      'firmado_en': '2026-10-13T20:00:00Z',
+      'representante_firmado_en': '2026-10-13T20:00:00Z',
       'estado': 'a_revisar',
     };
 
@@ -188,7 +188,8 @@ void main() {
       'lectura_final': 1012,
       'hubo_standby': false,
       'novedades': <String>[],
-      'firmado_en': null,
+      'firmado_en': '2026-10-13T20:00:00Z', // la de la administradora ya no cuenta
+      'representante_firmado_en': null,
       'estado': 'enviado',
     };
     final reporte = (await crear().reporteDeHoy())!;

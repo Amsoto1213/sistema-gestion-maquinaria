@@ -9,6 +9,7 @@ import 'reporte_diario_repository.dart';
 final reporteDiarioRepositoryProvider = Provider<ReporteDiarioRepository>((ref) {
   return ReporteDiarioRepository(
     cola: ref.watch(colaSalidaRepositoryProvider),
+    adjuntos: ref.watch(adjuntosRepositoryProvider),
     vaciarCola: () => ref.read(enviadorColaProvider).vaciar(),
     programarEnvio: programarEnvioEnSegundoPlano,
     pedirCorreccionRemoto: (clientId, nota) async {

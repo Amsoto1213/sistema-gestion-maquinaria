@@ -54,3 +54,8 @@ export function fechaCorta(fecha: string): string {
   const [a, m, d] = fecha.split('-');
   return `${d}/${m}/${a}`;
 }
+
+/** HU-37: le falta la firma del representante de la obra. La de la administradora (historial) no cuenta. */
+export function faltaFirmaObra(r: { representante_firmado_en: string | null; estado: string }): boolean {
+  return r.representante_firmado_en === null && r.estado !== 'anulado';
+}

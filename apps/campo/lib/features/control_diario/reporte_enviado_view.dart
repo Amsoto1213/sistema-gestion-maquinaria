@@ -44,9 +44,9 @@ class ReporteEnviadoView extends StatelessWidget {
     }
     if (!reporte.enviado) return 'Guardado en el celular. Se enviará cuando haya señal.';
     if (reporte.correccionPedida) return 'Pidió corrección. La administradora lo va a revisar.';
-    if (reporte.firmado) return 'Enviado y firmado.';
+    if (reporte.firmado) return 'Enviado y firmado por la obra.';
     if (reporte.aRevisar) return 'Enviado. La administradora lo va a revisar.';
-    return 'Enviado. Pendiente de firma.';
+    return 'Enviado. Falta la firma de la obra.';
   }
 
   @override

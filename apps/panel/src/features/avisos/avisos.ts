@@ -15,6 +15,7 @@ const TIPOS: Record<string, string> = {
   viaje_material: 'Viaje de volqueta',
   tanqueo: 'Tanqueo',
   solicitud_combustible: 'Pedido de combustible',
+  firma_obra: 'Firma de la obra',
 };
 
 export async function traerAvisos(): Promise<AvisoEnvio[]> {
@@ -54,6 +55,10 @@ export function resumenDatos(tipo: string | null, datos: unknown): string {
     return typeof d.galones === 'number' ? `${d.galones.toLocaleString('es-CO')} gal ${d.combustible === 'gasolina' ? 'gasolina' : 'ACPM'}` : '';
   }
   if (tipo === 'solicitud_combustible') return typeof d.nota === 'string' ? `“${d.nota}”` : '';
+  if (tipo === 'firma_obra') {
+    const n = Array.isArray(d.reportes) ? d.reportes.length : 0;
+    return `${typeof d.nombre === 'string' ? d.nombre : ''} firmó ${n} ${n === 1 ? 'control diario' : 'controles diarios'}`.trim();
+  }
   if (tipo !== 'reporte_diario') return '';
   const partes: string[] = [];
   if (typeof d.lectura_final === 'number') partes.push(`Final ${d.lectura_final.toLocaleString('es-CO')}`);
