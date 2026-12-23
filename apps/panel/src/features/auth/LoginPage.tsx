@@ -103,7 +103,7 @@ export function LoginPage() {
         <button
           type="submit"
           disabled={isSubmitting}
-          className="mt-6 w-full rounded-md bg-indigo-700 py-2 font-medium text-white hover:bg-indigo-600 disabled:opacity-60"
+          className="mt-6 w-full rounded-md bg-indigo-700 py-2 font-medium text-white not-disabled:hover:bg-indigo-500 disabled:opacity-60"
         >
           {isSubmitting ? 'Entrando…' : 'Entrar'}
         </button>

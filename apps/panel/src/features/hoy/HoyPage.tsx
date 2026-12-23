@@ -1,7 +1,8 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { traerObras } from '../catalogos/catalogos';
+import { FilaClic } from '../marco/Fila';
 import { ESTADOS_EQUIPO } from '../novedades/novedades';
 import { conteoEstados, equiposConProblema, haceCuanto, textoVence, traerTablero, type Pendiente } from './hoy';
 
@@ -56,6 +57,7 @@ function ListaPendientes({ titulo, personas, vacio }: { titulo: string; personas
 /** HU-22: el día de la flota en una pantalla. Es la página de inicio del panel; se refresca sola cada minuto. */
 export function HoyPage() {
   const [params, setParams] = useSearchParams();
+  const ir = useNavigate();
   const obra = params.get('obra') ?? '';
   const obras = useQuery({ queryKey: ['catalogo-obras'], queryFn: traerObras });
   const t = useQuery({
@@ -113,22 +115,26 @@ export function HoyPage() {
               <table className="mt-3 w-full text-sm">
                 <tbody>
                   {equiposConProblema(t.data.equipos).map((e) => (
-                    <tr key={e.id} className="border-b last:border-0">
-                      <td className="w-32 py-1.5 pr-3">
+                    <FilaClic key={e.id} alAbrir={() => void ir(`/equipos?ver=${e.id}`)} className="border-b last:border-0">
+                      <td className="w-36 py-1.5 pr-3 pl-3">
                         <span className={`rounded px-2 py-0.5 text-xs ${ESTADOS_EQUIPO[e.estado].clase}`}>{ESTADOS_EQUIPO[e.estado].etiqueta}</span>
                       </td>
-                      <td className="py-1.5 pr-3 font-mono font-medium">{e.codigo}</td>
+                      <td className="py-1.5 pr-3 font-mono font-medium">
+                        <Link to={`/equipos?ver=${e.id}`} title="Ver su historial" className="text-indigo-700 hover:underline">
+                          {e.codigo}
+                        </Link>
+                      </td>
                       <td className="py-1.5 pr-3">{e.tipo}</td>
                       <td className="py-1.5 pr-3">{e.obra ?? '—'}</td>
                       <td className="py-1.5 pr-3">{e.operador ?? '—'}</td>
-                      <td className="w-20 py-1.5 text-right">
+                      <td className="w-20 py-1.5 pr-3 text-right">
                         {e.estado === 'no_apto' && (
-                          <Link to="/novedades" className="text-indigo-700 hover:underline">
+                          <Link to={`/novedades?ver=${e.id}`} className="text-indigo-700 hover:underline">
                             Liberar
                           </Link>
                         )}
                       </td>
-                    </tr>
+                    </FilaClic>
                   ))}
                 </tbody>
               </table>
@@ -158,15 +164,17 @@ export function HoyPage() {
               ) : (
                 <ul className="mt-2 divide-y text-sm">
                   {t.data.novedades.lista.slice(0, 8).map((n) => (
-                    <li key={n.id} className="flex gap-2 py-1.5">
-                      <span className="w-16 shrink-0 font-mono font-medium">{n.equipo}</span>
-                      <span className="flex-1">
-                        {n.item}
-                        {n.critico && <span className="ml-1 text-xs font-semibold text-red-600">crítica</span>}
-                      </span>
-                      <span className={`shrink-0 text-xs ${n.vencida ? 'font-semibold text-red-600' : 'text-slate-500'}`}>
-                        {textoVence(n.vence_en) ?? haceCuanto(n.abierta_en)}
-                      </span>
+                    <li key={n.id}>
+                      <Link to={`/novedades?ver=${n.id}`} title="Ver la novedad" className="fila-clic flex gap-2 px-3 py-1.5">
+                        <span className="w-16 shrink-0 font-mono font-medium">{n.equipo}</span>
+                        <span className="flex-1">
+                          {n.item}
+                          {n.critico && <span className="ml-1 text-xs font-semibold text-red-600">crítica</span>}
+                        </span>
+                        <span className={`shrink-0 text-xs ${n.vencida ? 'font-semibold text-red-600' : 'text-slate-500'}`}>
+                          {textoVence(n.vence_en) ?? haceCuanto(n.abierta_en)}
+                        </span>
+                      </Link>
                     </li>
                   ))}
                 </ul>
@@ -185,13 +193,19 @@ export function HoyPage() {
               ) : (
                 <ul className="mt-2 divide-y text-sm">
                   {t.data.vobo_pendientes.lista.slice(0, 8).map((p) => (
-                    <li key={p.id} className="flex gap-2 py-1.5">
-                      <span className="w-16 shrink-0 text-slate-500">{fechaCorta.format(new Date(p.fecha))}</span>
-                      <span className="w-16 shrink-0 font-mono font-medium">{p.equipo}</span>
-                      <span className="flex-1">{p.operador}</span>
-                      <span className={`shrink-0 text-xs ${p.concepto === 'RESTR' ? 'font-semibold text-amber-800' : p.concepto === 'NO_APTO' ? 'font-semibold text-red-600' : 'text-slate-500'}`}>
-                        {p.concepto === 'NO_APTO' ? 'NO APTO' : p.concepto === 'RESTR' ? 'RESTR.' : 'APTO'}
-                      </span>
+                    <li key={p.id}>
+                      <Link
+                        to={`/reportes?tipo=preoperacional&desde=${p.fecha}&hasta=${p.fecha}&abrir=${p.id}`}
+                        title="Ver el preoperacional"
+                        className="fila-clic flex gap-2 px-3 py-1.5"
+                      >
+                        <span className="w-16 shrink-0 text-slate-500">{fechaCorta.format(new Date(p.fecha))}</span>
+                        <span className="w-16 shrink-0 font-mono font-medium">{p.equipo}</span>
+                        <span className="flex-1">{p.operador}</span>
+                        <span className={`shrink-0 text-xs ${p.concepto === 'RESTR' ? 'font-semibold text-amber-800' : p.concepto === 'NO_APTO' ? 'font-semibold text-red-600' : 'text-slate-500'}`}>
+                          {p.concepto === 'NO_APTO' ? 'NO APTO' : p.concepto === 'RESTR' ? 'RESTR.' : 'APTO'}
+                        </span>
+                      </Link>
                     </li>
                   ))}
                 </ul>

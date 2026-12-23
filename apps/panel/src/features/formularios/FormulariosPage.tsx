@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
 import { traerCatalogos } from '../reportes/consulta';
+import { FilaClic } from '../marco/Fila';
 import {
   CAMPO_NUEVO,
   consultaCampos,
@@ -18,8 +19,8 @@ import {
 
 const entrada = 'w-full rounded-md border border-slate-300 px-2 py-1 text-sm disabled:opacity-40';
 const botonSecundario =
-  'shrink-0 rounded-md border border-slate-300 px-3 py-1 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-40';
-const boton = 'w-28 shrink-0 rounded-md bg-indigo-600 px-3 py-1 text-sm text-white disabled:opacity-40';
+  'shrink-0 rounded-md border border-slate-300 bg-white px-3 py-1 text-sm text-slate-700 not-disabled:hover:border-indigo-500 not-disabled:hover:bg-indigo-50 disabled:opacity-40';
+const boton = 'w-28 shrink-0 rounded-md bg-indigo-600 not-disabled:hover:bg-indigo-500 px-3 py-1 text-sm text-white disabled:opacity-40';
 
 const consultaCatalogos = { queryKey: ['catalogos'], queryFn: traerCatalogos, staleTime: 5 * 60_000 };
 
@@ -200,8 +201,12 @@ export function FormulariosPage() {
     };
     return (
       <Fragment key={c.id}>
-        <tr className={`border-b ${c.activo ? '' : 'text-slate-400'}`}>
-          <td className="py-2 pr-3">
+        <FilaClic
+          abierta={aqui !== null}
+          alAbrir={aqui ? undefined : () => alternar(c.activo ? 'editar' : 'quitar')}
+          className={`border-b ${c.activo ? '' : 'text-slate-400'}`}
+        >
+          <td className="py-2 pr-3 pl-3">
             {c.etiqueta}
             {c.tipo === 'lista' && <span className="block text-xs text-slate-500">{c.opciones.join(' · ')}</span>}
           </td>
@@ -229,7 +234,7 @@ export function FormulariosPage() {
               </button>
             </div>
           </td>
-        </tr>
+        </FilaClic>
         {aqui && (
           <tr className="border-b">
             <td colSpan={6} className="py-2">
@@ -290,7 +295,7 @@ export function FormulariosPage() {
             <thead className="border-b text-left text-xs text-slate-500">
               <tr>
                 {['Ítem', 'Respuesta', 'Obligatorio', 'Lo llena', 'Máquinas'].map((t) => (
-                  <th key={t} className="py-2 pr-3 font-medium">{t}</th>
+                  <th key={t} className="py-2 pr-3 font-medium first:pl-3">{t}</th>
                 ))}
                 <th className="py-2" />
               </tr>

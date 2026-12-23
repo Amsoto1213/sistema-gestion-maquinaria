@@ -1,8 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { resultadoDeError, type Resultado } from '../firma/firma';
 import { DetalleEvidencias } from '../evidencias/DetalleEvidencias';
 import { MensajeResultado } from '../firma/Resultado';
+import { BotonDetalle, FilaClic } from '../marco/Fila';
 import { ESTADOS, fechaCorta, horaColombia } from '../reportes/formato';
 import { darVobo, type PreoperacionalFila } from './consulta';
 import { CONCEPTOS, horaLocalAIso, itemsMalos, ordenarParaVobo } from './formato';
@@ -16,7 +18,10 @@ const lectura = (v: number | null) => (v === null ? '—' : v.toLocaleString('es
 export function TablaPreoperacional({ filas, atenuada }: { filas: PreoperacionalFila[]; atenuada: boolean }) {
   const cliente = useQueryClient();
   const [seleccion, setSeleccion] = useState<Set<string>>(new Set());
-  const [abierto, setAbierto] = useState<string | null>(null);
+  // Desde Hoy se llega con ?abrir=<id>: ese reporte sale ya abierto.
+  const [params] = useSearchParams();
+  const [abierto, setAbierto] = useState<string | null>(params.get('abrir'));
+  const alternarDetalle = (id: string) => setAbierto((a) => (a === id ? null : id));
   const [autorizado, setAutorizado] = useState('');
   const [mensaje, setMensaje] = useState<Resultado | null>(null);
 
@@ -70,7 +75,7 @@ export function TablaPreoperacional({ filas, atenuada }: { filas: Preoperacional
           type="button"
           disabled={seleccionados.length === 0 || vobo.isPending}
           onClick={() => vobo.mutate()}
-          className="ml-auto rounded-md bg-indigo-700 px-4 py-1.5 text-white hover:bg-indigo-600 disabled:opacity-40"
+          className="ml-auto rounded-md bg-indigo-700 not-disabled:hover:bg-indigo-500 px-4 py-1.5 text-white disabled:opacity-40"
         >
           {vobo.isPending ? 'Guardando…' : `Dar Vo.Bo. (${seleccionados.length})`}
         </button>
@@ -88,6 +93,7 @@ export function TablaPreoperacional({ filas, atenuada }: { filas: Preoperacional
                 onChange={() => setSeleccion(todosMarcados ? new Set() : new Set(pendientes.map((p) => p.id)))}
               />
             </th>
+            <th className="w-8 px-1 py-2" />
             {['Fecha', 'Obra', 'Equipo', 'Operador', 'Concepto', 'Ítems en M', 'Lectura inicial', 'Estado', 'Vo.Bo.', 'Recibido'].map((t) => (
               <th key={t} className="px-3 py-2 font-medium whitespace-nowrap">{t}</th>
             ))}
@@ -100,8 +106,8 @@ export function TablaPreoperacional({ filas, atenuada }: { filas: Preoperacional
             const pendiente = p.vobo_en === null && p.estado !== 'anulado';
             return (
               <Fragment key={p.id}>
-                <tr className="border-b last:border-0 hover:bg-slate-50">
-                  <td className="px-3 py-2">
+                <FilaClic abierta={abierto === p.id} alAbrir={() => alternarDetalle(p.id)} className="border-b last:border-0">
+                  <td className="px-3 py-2" data-sin-clic>
                     {pendiente && (
                       <input
                         type="checkbox"
@@ -110,6 +116,9 @@ export function TablaPreoperacional({ filas, atenuada }: { filas: Preoperacional
                         onChange={() => alternar(p.id)}
                       />
                     )}
+                  </td>
+                  <td className="px-1 py-2">
+                    <BotonDetalle abierto={abierto === p.id} alternar={() => alternarDetalle(p.id)} />
                   </td>
                   <td className="px-3 py-2 whitespace-nowrap">{fechaCorta(p.fecha)}</td>
                   <td className="px-3 py-2">{p.obra?.nombre ?? '—'}</td>
@@ -121,18 +130,8 @@ export function TablaPreoperacional({ filas, atenuada }: { filas: Preoperacional
                     </span>
                   </td>
                   <td className="px-3 py-2">
-                    {malos.length === 0 ? (
-                      '—'
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setAbierto(abierto === p.id ? null : p.id)}
-                        className="text-indigo-700 hover:underline"
-                      >
-                        {malos.length} {malos.length === 1 ? 'ítem' : 'ítems'}
-                        {malos.some((m) => m.critico) && ' (crítico)'} {abierto === p.id ? '▲' : '▼'}
-                      </button>
-                    )}
+                    {malos.length === 0 ? '—' : `${malos.length} ${malos.length === 1 ? 'ítem' : 'ítems'}`}
+                    {malos.some((m) => m.critico) && ' (crítico)'}
                   </td>
                   <td className="px-3 py-2 text-right whitespace-nowrap">
                     {lectura(p.lectura_inicial)} {p.lectura_inicial !== null && p.equipo?.unidad}
@@ -151,10 +150,10 @@ export function TablaPreoperacional({ filas, atenuada }: { filas: Preoperacional
                     {p.autorizado_en && <p className="text-xs text-slate-500">Autorizó {horaColombia(p.autorizado_en)}</p>}
                   </td>
                   <td className="px-3 py-2 whitespace-nowrap text-slate-500">{horaColombia(p.recibido_en)}</td>
-                </tr>
+                </FilaClic>
                 {abierto === p.id && (
                   <tr className="border-b bg-slate-50">
-                    <td />
+                    <td colSpan={2} />
                     <td colSpan={10} className="px-3 py-2">
                       <DetalleEvidencias reporteClientId={p.client_id} malos={malos} />
                     </td>

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('../../lib/supabase', () => ({ supabase: {} }));
 
 import {
-  agrupar, diferenciaHora, filasExcelRendimiento, filtrosRendimiento, periodoPorDefecto, porcentaje, totales,
+  agrupar, diferenciaHora, filasExcelRendimiento, filtrosRendimiento, periodoPorDefecto, porcentaje, totales, urlReportes,
   COLUMNAS_EXCEL_RENDIMIENTO, marcaEstimado, medicion, type FilaRendimiento,
 } from './rendimiento';
 
@@ -66,5 +66,16 @@ describe('consumo de tanqueo a tanqueo', () => {
   it('sin galones o sin medidor no dice nada', () => {
     expect(medicion(fila({ galones: 0 }))).toBe('');
     expect(medicion(fila({ unidad: 'ninguna' }))).toBe('');
+  });
+});
+
+describe('del rendimiento a los reportes', () => {
+  const filtros = { desde: '2026-12-01', hasta: '2026-12-16', obra: '' };
+
+  it('lleva el equipo y las mismas fechas, con el tipo de reporte que corresponde', () => {
+    const url = (f: Partial<FilaRendimiento>) => urlReportes({ ...fila(f), equipo_id: 'eq' }, filtros);
+    expect(url({ unidad: 'h', viajes: 0 })).toBe('/reportes?equipo=eq&desde=2026-12-01&hasta=2026-12-16');
+    expect(url({ unidad: 'km', viajes: 3 })).toContain('tipo=viajes&equipo=eq');
+    expect(url({ unidad: 'ninguna', viajes: 0 })).toContain('tipo=tanqueos&equipo=eq');
   });
 });

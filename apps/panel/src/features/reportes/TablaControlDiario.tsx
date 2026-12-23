@@ -1,6 +1,7 @@
 import { Fragment, useState } from 'react';
 import { CorreccionReporte } from '../correcciones/CorreccionReporte';
 import { FirmasControl } from '../evidencias/FirmasControl';
+import { BotonDetalle, FilaClic } from '../marco/Fila';
 import type { ReporteDiarioFila } from './consulta';
 import { ESTADOS, faltaFirmaObra, fechaCorta, horaColombia, textoActividad, textoNovedades, textoRecibo } from './formato';
 
@@ -9,6 +10,7 @@ const lectura = (v: number | null) => (v === null ? '—' : v.toLocaleString('es
 /** Controles diarios. Los firman en el celular el operario y el representante de la obra (HU-37). */
 export function TablaControlDiario({ filas, atenuada }: { filas: ReporteDiarioFila[]; atenuada: boolean }) {
   const [abierto, setAbierto] = useState<string | null>(null);
+  const alternarDetalle = (id: string) => setAbierto((a) => (a === id ? null : id));
   const sinFirma = filas.filter(faltaFirmaObra).length;
 
   return (
@@ -32,16 +34,9 @@ export function TablaControlDiario({ filas, atenuada }: { filas: ReporteDiarioFi
         <tbody className={atenuada ? 'opacity-50' : ''}>
           {filas.map((r) => (
               <Fragment key={r.id}>
-              <tr className="border-b last:border-0 hover:bg-slate-50">
+              <FilaClic abierta={abierto === r.id} alAbrir={() => alternarDetalle(r.id)} className="border-b last:border-0">
                 <td className="px-1 py-2">
-                  <button
-                    type="button"
-                    onClick={() => setAbierto(abierto === r.id ? null : r.id)}
-                    aria-label={abierto === r.id ? 'Cerrar detalle' : 'Ver firmas, corregir o anular'}
-                    className="w-6 rounded text-slate-500 hover:bg-slate-200"
-                  >
-                    {abierto === r.id ? '−' : '+'}
-                  </button>
+                  <BotonDetalle abierto={abierto === r.id} alternar={() => alternarDetalle(r.id)} />
                 </td>
                 <td className="px-3 py-2 whitespace-nowrap">{fechaCorta(r.fecha)}</td>
                 <td className="px-3 py-2 whitespace-nowrap text-slate-600">{textoRecibo('control', r)}</td>
@@ -80,7 +75,7 @@ export function TablaControlDiario({ filas, atenuada }: { filas: ReporteDiarioFi
                   ) : faltaFirmaObra(r) ? 'Sin firma' : '—'}
                 </td>
                 <td className="px-3 py-2 whitespace-nowrap text-slate-500">{horaColombia(r.recibido_en)}</td>
-              </tr>
+              </FilaClic>
               {abierto === r.id && (
                 <tr className="border-b bg-slate-50">
                   <td />

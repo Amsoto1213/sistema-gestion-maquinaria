@@ -75,7 +75,7 @@ export function BandejaAlertas({ perfilId }: { perfilId: string }) {
       <button
         type="button"
         onClick={() => setAbierta((v) => !v)}
-        className={`rounded-md px-3 py-1 ${n > 0 ? (hayNoApto ? 'bg-red-600 text-white' : 'bg-amber-500 text-white') : 'text-white hover:bg-marino-claro'}`}
+        className={`rounded-md px-3 py-1 ${n > 0 ? (hayNoApto ? 'bg-red-600 text-white hover:bg-red-700' : 'bg-amber-500 text-white hover:bg-amber-600') : 'text-white hover:bg-white/20'}`}
         aria-label={`Alertas: ${n} sin ver`}
       >
         Alertas{n > 0 && ` (${n})`}
@@ -95,11 +95,16 @@ export function BandejaAlertas({ perfilId }: { perfilId: string }) {
                       <span className={`rounded px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${tipo?.clase ?? ''}`}>
                         {tipo?.etiqueta ?? a.tipo}
                       </span>
-                      <div className="flex-1">
+                      <Link
+                        to={a.equipo ? `/novedades?ver=${a.equipo.id}` : '/novedades'}
+                        onClick={() => setAbierta(false)}
+                        title="Ver la novedad"
+                        className="flex-1 rounded px-2 py-0.5 hover:bg-indigo-50"
+                      >
                         <p className="font-medium">{a.equipo?.codigo}</p>
                         <p className="text-slate-700">{a.mensaje}</p>
                         <p className="text-xs text-slate-500">{horaColombia(a.creada_en)}</p>
-                      </div>
+                      </Link>
                       <button
                         type="button"
                         onClick={() => vistas.mutate([a.id])}
@@ -119,7 +124,7 @@ export function BandejaAlertas({ perfilId }: { perfilId: string }) {
                   type="button"
                   disabled={vistas.isPending}
                   onClick={() => vistas.mutate(lista.map((a) => a.id), { onSuccess: () => setAbierta(false) })}
-                  className="rounded-md border px-3 py-1 hover:bg-slate-50 disabled:opacity-50"
+                  className="rounded-md border px-3 py-1 not-disabled:hover:border-indigo-500 not-disabled:hover:bg-indigo-50 disabled:opacity-50"
                 >
                   Marcar todas como vistas
                 </button>

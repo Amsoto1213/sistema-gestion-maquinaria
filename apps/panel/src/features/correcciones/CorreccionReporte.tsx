@@ -29,9 +29,9 @@ import {
 
 const entrada = "w-full rounded-md border border-slate-300 px-2 py-1 text-sm";
 const boton =
-  "w-36 shrink-0 rounded-md border border-slate-300 px-3 py-1 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-40";
+  "w-36 shrink-0 rounded-md border border-slate-300 bg-white px-3 py-1 text-sm text-slate-700 not-disabled:hover:border-indigo-500 not-disabled:hover:bg-indigo-50 disabled:opacity-40";
 const botonPrincipal =
-  "w-40 shrink-0 rounded-md bg-indigo-600 px-3 py-1 text-sm text-white disabled:opacity-40";
+  "w-40 shrink-0 rounded-md bg-indigo-600 not-disabled:hover:bg-indigo-500 px-3 py-1 text-sm text-white disabled:opacity-40";
 const fechaHora = new Intl.DateTimeFormat("es-CO", {
   day: "numeric",
   month: "short",

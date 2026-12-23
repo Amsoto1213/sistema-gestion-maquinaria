@@ -201,6 +201,7 @@ export function ReportesPage() {
             <p className="p-6 text-slate-500">No hay reportes con estos filtros.</p>
           ) : esPreop ? (
             <TablaPreoperacional
+              key={params.get('abrir') ?? ''}
               filas={pagina.data.filas as PreoperacionalFila[]}
               atenuada={pagina.isPlaceholderData}
             />
@@ -233,7 +234,7 @@ export function ReportesPage() {
 }
 
 const entrada = 'mt-1 rounded-md border border-slate-300 bg-white px-2 py-1.5';
-const paso = 'rounded-md border px-3 py-1 disabled:opacity-40';
+const paso = 'rounded-md border px-3 py-1 not-disabled:hover:border-indigo-500 not-disabled:hover:bg-indigo-50 disabled:opacity-40';
 
 function Campo({ etiqueta, children }: { etiqueta: string; children: React.ReactNode }) {
   return (

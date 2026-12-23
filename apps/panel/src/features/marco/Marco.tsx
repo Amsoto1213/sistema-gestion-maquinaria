@@ -6,7 +6,7 @@ import { MarcaHyn } from '../marca/MarcaHyn';
 type Perfil = { id: string; nombre: string };
 
 const enlace = ({ isActive }: { isActive: boolean }) =>
-  `border-b-2 px-3 py-1 text-white ${isActive ? 'border-naranja font-medium' : 'rounded-md border-transparent opacity-80 hover:bg-marino-claro hover:opacity-100'}`;
+  `rounded-t-md border-b-2 px-3 py-1 text-white transition-colors ${isActive ? 'border-naranja bg-white/10 font-medium' : 'border-transparent opacity-80 hover:bg-white/20 hover:opacity-100'}`;
 
 /** Encabezado común del panel: secciones, alertas y salir. */
 export function Marco() {
@@ -34,7 +34,7 @@ export function Marco() {
         <div className="ml-auto flex items-center gap-4 text-sm">
           <BandejaAlertas perfilId={perfil.id} />
           <span className="text-white">{perfil.nombre}</span>
-          <button type="button" onClick={() => supabase.auth.signOut()} className="text-white underline-offset-4 hover:underline">
+          <button type="button" onClick={() => supabase.auth.signOut()} className="rounded-md px-3 py-1 text-white hover:bg-white/20">
             Salir
           </button>
         </div>

@@ -79,7 +79,7 @@ export function FirmaPage() {
             type="button"
             disabled={vacio || guardar.isPending}
             onClick={() => guardar.mutate()}
-            className="rounded-md bg-indigo-700 px-4 py-2 text-white hover:bg-indigo-600 disabled:opacity-40"
+            className="rounded-md bg-indigo-700 not-disabled:hover:bg-indigo-500 px-4 py-2 text-white disabled:opacity-40"
           >
             {guardar.isPending ? 'Guardando…' : 'Guardar firma'}
           </button>

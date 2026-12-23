@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { filtrosAUrl } from '../reportes/filtros';
 import { supabase } from '../../lib/supabase';
 import type { Celda } from '../reportes/excel';
 
@@ -57,6 +58,12 @@ export function filtrosRendimiento(params: URLSearchParams, ahora = new Date()):
   const hasta = fecha.safeParse(params.get('hasta')).data ?? def.hasta;
   const obra = z.uuid().safeParse(params.get('obra')).data ?? '';
   return desde > hasta ? { desde: hasta, hasta: desde, obra } : { desde, hasta, obra };
+}
+
+/** Los reportes de donde salen los números de un equipo, con las mismas fechas y obra. */
+export function urlReportes(f: Pick<FilaRendimiento, 'equipo_id' | 'unidad' | 'viajes'>, filtros: FiltrosRendimiento): string {
+  const tipo = f.unidad === 'ninguna' ? 'tanqueos' : f.viajes > 0 ? 'viajes' : 'control_diario';
+  return `/reportes?${filtrosAUrl({ tipo, equipo: f.equipo_id, ...filtros })}`;
 }
 
 export async function traerRendimiento(f: FiltrosRendimiento): Promise<FilaRendimiento[]> {

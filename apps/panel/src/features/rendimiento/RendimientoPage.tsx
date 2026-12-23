@@ -1,7 +1,8 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { traerObras } from '../catalogos/catalogos';
+import { FilaClic } from '../marco/Fila';
 import { descargarHoja } from '../reportes/excel';
 import {
   agrupar,
@@ -15,13 +16,14 @@ import {
   porcentaje,
   totales,
   traerRendimiento,
+  urlReportes,
   type FilaRendimiento,
   type FiltrosRendimiento,
 } from './rendimiento';
 
 const entrada = 'rounded-md border border-slate-300 px-2 py-1 text-sm';
-const botonSecundario = 'shrink-0 rounded-md border border-slate-300 px-3 py-1 text-sm text-slate-700 hover:bg-slate-50';
-const botonPrincipal = 'w-40 shrink-0 rounded-md bg-indigo-600 px-3 py-1 text-sm text-white disabled:opacity-40';
+const botonSecundario = 'shrink-0 rounded-md border border-slate-300 bg-white px-3 py-1 text-sm text-slate-700 not-disabled:hover:border-indigo-500 not-disabled:hover:bg-indigo-50';
+const botonPrincipal = 'w-40 shrink-0 rounded-md bg-indigo-600 not-disabled:hover:bg-indigo-500 px-3 py-1 text-sm text-white disabled:opacity-40';
 const ESPERA_FILTRO_MS = 400;
 
 function Kpi({ titulo, valor, nota }: { titulo: string; valor: string; nota?: string }) {
@@ -37,10 +39,12 @@ function Kpi({ titulo, valor, nota }: { titulo: string; valor: string; nota?: st
 const th = 'py-2 pr-3 text-right font-medium';
 const td = 'py-2 pr-3 text-right tabular-nums';
 
-function Equipo({ f }: { f: FilaRendimiento }) {
+function Equipo({ f, a }: { f: FilaRendimiento; a: string }) {
   return (
-    <td className="py-2 pr-3">
-      <span className="font-mono font-medium">{f.codigo}</span>
+    <td className="py-2 pr-3 pl-3">
+      <Link to={a} title="Ver sus reportes" className="font-mono font-medium text-indigo-700 hover:underline">
+        {f.codigo}
+      </Link>
       {f.a_revisar > 0 && (
         <span className="ml-2 rounded bg-amber-100 px-1.5 text-xs text-amber-800" title="Reportes del periodo que están a revisar">
           {f.a_revisar} a revisar
@@ -61,12 +65,13 @@ function Grupo({ titulo, nota, children }: { titulo: string; nota: string; child
   );
 }
 
-function TablaHoras({ filas }: { filas: FilaRendimiento[] }) {
+function TablaHoras({ filas, filtros }: { filas: FilaRendimiento[]; filtros: FiltrosRendimiento }) {
+  const ir = useNavigate();
   return (
     <table className="w-full text-sm">
       <thead className="border-b text-left text-xs text-slate-500">
         <tr>
-          <th className="py-2 pr-3 font-medium">Equipo</th>
+          <th className="py-2 pr-3 pl-3 font-medium">Equipo</th>
           <th className={th}>Horas</th>
           <th className={th}>Galones</th>
           <th className={th}>Gal/h</th>
@@ -82,8 +87,8 @@ function TablaHoras({ filas }: { filas: FilaRendimiento[] }) {
         {filas.map((f) => {
           const dif = diferenciaHora(f);
           return (
-            <tr key={f.equipo_id} className="border-b last:border-0">
-              <Equipo f={f} />
+            <FilaClic key={f.equipo_id} alAbrir={() => void ir(urlReportes(f, filtros))} className="border-b last:border-0">
+              <Equipo f={f} a={urlReportes(f, filtros)} />
               <td className={td}>{num(f.horas, 1)}</td>
               <td className={td}>{num(f.galones, 1)}</td>
               <td className={`${td} font-medium`}>{marcaEstimado(f, f.gal_hora)}{num(f.gal_hora)}</td>
@@ -98,7 +103,7 @@ function TablaHoras({ filas }: { filas: FilaRendimiento[] }) {
               <td className={td}>
                 {f.dias_standby} · {f.dias_novedad}
               </td>
-            </tr>
+            </FilaClic>
           );
         })}
       </tbody>
@@ -106,12 +111,13 @@ function TablaHoras({ filas }: { filas: FilaRendimiento[] }) {
   );
 }
 
-function TablaKm({ filas }: { filas: FilaRendimiento[] }) {
+function TablaKm({ filas, filtros }: { filas: FilaRendimiento[]; filtros: FiltrosRendimiento }) {
+  const ir = useNavigate();
   return (
     <table className="w-full text-sm">
       <thead className="border-b text-left text-xs text-slate-500">
         <tr>
-          <th className="py-2 pr-3 font-medium">Equipo</th>
+          <th className="py-2 pr-3 pl-3 font-medium">Equipo</th>
           <th className={th}>Km</th>
           <th className={th}>Galones</th>
           <th className={th}>Km/gal</th>
@@ -124,8 +130,8 @@ function TablaKm({ filas }: { filas: FilaRendimiento[] }) {
       </thead>
       <tbody>
         {filas.map((f) => (
-          <tr key={f.equipo_id} className="border-b last:border-0">
-            <Equipo f={f} />
+          <FilaClic key={f.equipo_id} alAbrir={() => void ir(urlReportes(f, filtros))} className="border-b last:border-0">
+            <Equipo f={f} a={urlReportes(f, filtros)} />
             <td className={td}>{num(f.km, 0)}</td>
             <td className={td}>{num(f.galones, 1)}</td>
             <td className={`${td} font-medium`}>{marcaEstimado(f, f.km_gal)}{num(f.km_gal)}</td>
@@ -137,19 +143,20 @@ function TablaKm({ filas }: { filas: FilaRendimiento[] }) {
             <td className={td}>{f.viajes || '—'}</td>
             <td className={td}>{f.m3 ? num(f.m3, 1) : '—'}</td>
             <td className={td}>{f.ciclo_min !== null ? `${num(f.ciclo_min, 0)} min` : '—'}</td>
-          </tr>
+          </FilaClic>
         ))}
       </tbody>
     </table>
   );
 }
 
-function TablaMenores({ filas }: { filas: FilaRendimiento[] }) {
+function TablaMenores({ filas, filtros }: { filas: FilaRendimiento[]; filtros: FiltrosRendimiento }) {
+  const ir = useNavigate();
   return (
     <table className="w-full text-sm">
       <thead className="border-b text-left text-xs text-slate-500">
         <tr>
-          <th className="py-2 pr-3 font-medium">Equipo</th>
+          <th className="py-2 pr-3 pl-3 font-medium">Equipo</th>
           <th className={th}>Tanqueos</th>
           <th className={th}>Galones</th>
           <th className={th}>Gal/día</th>
@@ -158,13 +165,13 @@ function TablaMenores({ filas }: { filas: FilaRendimiento[] }) {
       </thead>
       <tbody>
         {filas.map((f) => (
-          <tr key={f.equipo_id} className="border-b last:border-0">
-            <Equipo f={f} />
+          <FilaClic key={f.equipo_id} alAbrir={() => void ir(urlReportes(f, filtros))} className="border-b last:border-0">
+            <Equipo f={f} a={urlReportes(f, filtros)} />
             <td className={td}>{f.tanqueos}</td>
             <td className={td}>{num(f.galones, 1)}</td>
             <td className={`${td} font-medium`}>{num(f.gal_dia)}</td>
             <td className={td}>{pesos(f.costo_combustible || null)}</td>
-          </tr>
+          </FilaClic>
         ))}
       </tbody>
     </table>
@@ -281,17 +288,17 @@ export function RendimientoPage() {
               titulo="Maquinaria por horas"
               nota="Gal/h de tanqueo a tanqueo: galones de cada tanqueo / horas del horómetro desde el anterior; el primer tanqueo de cada máquina es la base. Con ≈ es estimado (galones / horas del periodo) porque aún no hay dos tanqueos con horómetro. El costo por hora es solo combustible; al lado, lo que cobra H&N por hora."
             >
-              <TablaHoras filas={grupos.horas} />
+              <TablaHoras filas={grupos.horas} filtros={filtros} />
             </Grupo>
           )}
           {grupos.km.length > 0 && (
             <Grupo titulo="Volquetas y vehículos" nota="Km/gal de tanqueo a tanqueo: km del odómetro desde el tanqueo anterior / galones; con ≈ es estimado. Km = lectura mayor menos menor del periodo.">
-              <TablaKm filas={grupos.km} />
+              <TablaKm filas={grupos.km} filtros={filtros} />
             </Grupo>
           )}
           {grupos.menores.length > 0 && (
             <Grupo titulo="Equipos menores" nota="Sin horómetro: galones por día laborable del periodo (lunes a sábado).">
-              <TablaMenores filas={grupos.menores} />
+              <TablaMenores filas={grupos.menores} filtros={filtros} />
             </Grupo>
           )}
           {filas.length === 0 && <p className="text-sm text-slate-500">No hay equipos ni reportes en ese periodo.</p>}

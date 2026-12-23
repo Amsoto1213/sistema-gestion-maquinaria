@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
+import { FilaClic } from '../marco/Fila';
 import { useOutletContext } from 'react-router';
 import { descargarLibro } from '../reportes/excel';
 import { hoyColombia } from '../rendimiento/rendimiento';
@@ -25,8 +26,8 @@ import {
 } from './resumenes';
 
 const entrada = 'rounded-md border border-slate-300 px-2 py-1 text-sm';
-const botonSecundario = 'shrink-0 rounded-md border border-slate-300 px-3 py-1 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-40';
-const botonPrincipal = 'w-36 shrink-0 rounded-md bg-indigo-600 px-3 py-1 text-sm text-white disabled:opacity-40';
+const botonSecundario = 'shrink-0 rounded-md border border-slate-300 bg-white px-3 py-1 text-sm text-slate-700 not-disabled:hover:border-indigo-500 not-disabled:hover:bg-indigo-50 disabled:opacity-40';
+const botonPrincipal = 'w-36 shrink-0 rounded-md bg-indigo-600 not-disabled:hover:bg-indigo-500 px-3 py-1 text-sm text-white disabled:opacity-40';
 
 /** Componente genérico: KPI + tabla + exportar, para cualquier fila de `resumenes`. */
 function TarjetaResumen({ r, desde, hasta, diaInicio }: { r: Resumen; desde: string; hasta: string; diaInicio: number }) {
@@ -96,7 +97,7 @@ function TarjetaResumen({ r, desde, hasta, diaInicio }: { r: Resumen; desde: str
                 <thead className="border-b text-left text-xs text-slate-500">
                   <tr>
                     {visibles.map((c) => (
-                      <th key={c.campo} className={`py-2 pr-3 font-medium ${c.formato === 'texto' ? '' : 'text-right'}`}>
+                      <th key={c.campo} className={`py-2 pr-3 font-medium first:pl-3 ${c.formato === 'texto' ? '' : 'text-right'}`}>
                         {c.titulo}
                       </th>
                     ))}
@@ -110,11 +111,15 @@ function TarjetaResumen({ r, desde, hasta, diaInicio }: { r: Resumen; desde: str
                     const abierta = abiertas.has(i);
                     return (
                       <Fragment key={i}>
-                        <tr className={`border-b last:border-0 ${alerta ? 'bg-amber-50' : ''}`}>
+                        <FilaClic
+                          abierta={abierta}
+                          alAbrir={sub.length > 0 ? () => alternar(i) : undefined}
+                          className={`border-b last:border-0 ${alerta ? 'bg-amber-50' : ''}`}
+                        >
                           {visibles.map((c) => (
                             <td
                               key={c.campo}
-                              className={`py-1.5 pr-3 ${c.formato === 'texto' ? '' : 'text-right tabular-nums'} ${
+                              className={`py-1.5 pr-3 first:pl-3 ${c.formato === 'texto' ? '' : 'text-right tabular-nums'} ${
                                 c.formato === 'alerta' && f[c.campo] === true ? 'font-semibold text-amber-800' : ''
                               }`}
                             >
@@ -135,7 +140,7 @@ function TarjetaResumen({ r, desde, hasta, diaInicio }: { r: Resumen; desde: str
                               </button>
                             </td>
                           )}
-                        </tr>
+                        </FilaClic>
                         {detalle?.columnas && abierta && (
                           <tr className="border-b bg-slate-50">
                             <td colSpan={visibles.length + 1} className="px-3 py-2">

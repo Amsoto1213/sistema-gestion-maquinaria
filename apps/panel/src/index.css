@@ -35,6 +35,15 @@
   :root {
     color-scheme: only light;
   }
+  :is(button, select, input[type='checkbox'], input[type='radio']):not(:disabled),
+  label:has(input[type='checkbox']:not(:disabled)) {
+    cursor: pointer;
+  }
+  /* Con el teclado (Tab) se ve dónde se está. */
+  :focus-visible {
+    outline: 2px solid var(--color-indigo-500);
+    outline-offset: 2px;
+  }
   body {
     @apply bg-slate-50 text-slate-900 antialiased;
   }
@@ -43,6 +52,26 @@
 @layer utilities {
   /* Enlaces: el marino puro se confunde con el texto normal; van en un azul más vivo. */
   .text-indigo-700 { color: #1d4f91; }
+
+  /*
+   * Lo que abre algo se ilumina al pasar el mouse (guía de UI §6): azul suave y
+   * una barra a la izquierda. La que está abierta se queda así.
+   */
+  .fila-clic { cursor: pointer; transition: background-color 100ms; }
+  .fila-clic:hover,
+  tr.fila-abierta,
+  .fila-clic.fila-abierta { background-color: var(--color-indigo-50); }
+  tr.fila-clic:hover > td:first-child,
+  tr.fila-abierta > td:first-child,
+  :not(tr).fila-clic:hover,
+  :not(tr).fila-clic.fila-abierta {
+    background-image: linear-gradient(var(--color-indigo-500), var(--color-indigo-500));
+    background-repeat: no-repeat;
+    background-size: 4px 100%;
+  }
+
+  /* Campos y listas también avisan que se pueden tocar. */
+  :is(select, input, textarea):not(:disabled):hover { border-color: var(--color-indigo-500); }
 
   /* Franja naranja del logo bajo el encabezado y sobre la tarjeta de entrada. */
   .franja-marca {
