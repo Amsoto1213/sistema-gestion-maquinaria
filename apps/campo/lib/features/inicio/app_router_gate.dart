@@ -77,6 +77,7 @@ class _AppRouterGateState extends ConsumerState<AppRouterGate> {
               inicio: InicioCombustiblePage(),
               tituloInicio: 'Combustible',
               iconoInicio: Icons.local_gas_station_outlined,
+              conNovedades: false,
             );
           case Destino.panelAdmin:
             return const PantallaSimple(

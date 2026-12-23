@@ -106,6 +106,7 @@ void main() {
     captura = _CapturaFalsa(camaraFalla: camaraFalla);
     await tester.pumpWidget(ProviderScope(
       overrides: [
+        appDatabaseProvider.overrideWithValue(db),
         authRepositoryProvider.overrideWithValue(_ConSesion()),
         datosCampoRepositoryProvider.overrideWithValue(_DatosFijos(datos)),
         capturaAdjuntosProvider.overrideWithValue(captura),

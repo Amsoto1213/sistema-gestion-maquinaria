@@ -21,6 +21,7 @@ const TABLA: Partial<Record<Solicitud['entidad'], { tabla: string; persona: stri
   reporte_diario: { tabla: 'reportes_diarios', persona: 'operador_id' },
   tanqueo: { tabla: 'tanqueos', persona: 'despachado_por' },
   viaje_material: { tabla: 'viajes_material', persona: 'conductor_id' },
+  novedad: { tabla: 'novedades', persona: 'reportada_por' },
 };
 
 Deno.serve(async (req) => {

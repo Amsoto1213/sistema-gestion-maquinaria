@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:campo/features/novedades/novedades_repository.dart';
 import 'package:campo/features/tanqueos/con_pestana_tanqueo.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +12,8 @@ void main() {
     Future<bool> Function() puede, {
     Stream<void>? cambios,
     Future<void> Function({required bool completo})? traer,
+    Future<BloqueoEquipo?> Function()? bloqueo,
+    bool conNovedades = true,
   }) async {
     await tester.pumpWidget(ProviderScope(
       child: MaterialApp(
@@ -19,6 +22,9 @@ void main() {
           tituloInicio: 'Control diario',
           iconoInicio: Icons.assignment_outlined,
           tanquear: const Scaffold(body: Text('pantalla de tanqueo')),
+          conNovedades: conNovedades,
+          novedades: const Scaffold(body: Text('sus novedades')),
+          leerBloqueo: bloqueo ?? () async => null,
           misReportes: const Scaffold(body: Text('lista de lo que hizo')),
           puedeTanquear: puede,
           cambios: cambios ?? const Stream.empty(),
@@ -41,6 +47,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('lista de lo que hizo'), findsNothing);
     expect(find.text('pantalla de su máquina'), findsOneWidget);
+  });
+
+  testWidgets('Novedades sale a quien tiene máquina, no al encargado', (tester) async {
+    await abrir(tester, () async => false);
+    await tester.tap(find.byKey(const Key('pestana-novedades')));
+    await tester.pumpAndSettle();
+    expect(find.text('sus novedades'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await abrir(tester, () async => false, conNovedades: false);
+    expect(find.byKey(const Key('pestana-novedades')), findsNothing);
+  });
+
+  testWidgets('si bloquean la máquina con la app abierta, el aviso sale solo y se va al liberarla', (tester) async {
+    BloqueoEquipo? bloqueo;
+    final cambios = StreamController<void>.broadcast();
+    addTearDown(cambios.close);
+    await abrir(tester, () async => false, cambios: cambios.stream, bloqueo: () async => bloqueo,
+        traer: ({required completo}) async => cambios.add(null));
+    expect(find.byKey(const Key('aviso-bloqueo')), findsNothing);
+    bloqueo = const BloqueoEquipo(equipo: 'EXC-02', motivo: 'Manguera rota');
+    await tester.pump(ConPestanaTanqueo.cadaCuanto);
+    await tester.pumpAndSettle();
+    expect(find.text('Equipo EXC-02 bloqueado. No lo opere.'), findsOneWidget);
+    expect(find.text('Manguera rota'), findsOneWidget);
+    bloqueo = null;
+    await tester.pump(ConPestanaTanqueo.cadaCuanto);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('aviso-bloqueo')), findsNothing);
   });
 
   testWidgets('con permiso: pestaña Tanquear que abre la pantalla de tanqueo', (tester) async {

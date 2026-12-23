@@ -260,21 +260,21 @@ function HistorialObras({ e }: { e: Equipo }) {
   );
 }
 
-/** HU-28: cada novedad del preoperacional hasta su orden de trabajo (base de la hoja de vida). */
+/** HU-28: cada novedad, del preoperacional o de campo, hasta su cierre (base de la hoja de vida). */
 function HistorialNovedades({ e }: { e: Equipo }) {
   const n = useQuery({ queryKey: ['novedades-equipo', e.id], queryFn: () => traerNovedadesEquipo(e.id) });
   if (n.isPending) return <p className="text-sm text-slate-500">Cargando…</p>;
   if (n.isError) return <p className="text-sm text-red-600">{n.error.message}</p>;
-  if (n.data.length === 0) return <p className="text-sm text-slate-500">{e.codigo} no ha tenido novedades en el preoperacional.</p>;
+  if (n.data.length === 0) return <p className="text-sm text-slate-500">{e.codigo} no ha tenido novedades.</p>;
   return (
     <table className="w-full text-sm">
       <thead className="text-left text-xs text-slate-500">
         <tr>
-          <th className="py-1 pr-3 font-medium">Ítem</th>
+          <th className="py-1 pr-3 font-medium">Novedad</th>
           <th className="py-1 pr-3 font-medium">Tipo</th>
           <th className="py-1 pr-3 font-medium">Abierta</th>
           <th className="py-1 pr-3 text-right font-medium">Días</th>
-          <th className="py-1 pr-3 font-medium">Orden de trabajo</th>
+          <th className="py-1 pr-3 font-medium">Orden de trabajo o nota</th>
           <th className="py-1 pr-3 font-medium">Mecánico</th>
           <th className="py-1 pr-3 font-medium">Corregida</th>
         </tr>
@@ -286,10 +286,10 @@ function HistorialNovedades({ e }: { e: Equipo }) {
               {x.item}
               {x.vecesReportada > 1 && <span className="block text-xs text-slate-500">Reportada {x.vecesReportada} veces</span>}
             </td>
-            <td className="py-1 pr-3">{x.critico ? 'Crítica (NO APTO)' : 'No crítica (RESTR.)'}</td>
+            <td className="py-1 pr-3">{x.tipo}</td>
             <td className="py-1 pr-3">{fechaCorta.format(new Date(x.abiertaEn))}</td>
             <td className="py-1 pr-3 text-right tabular-nums">{diasAbierta(x)}</td>
-            <td className="py-1 pr-3">{x.ordenTrabajo ?? '—'}</td>
+            <td className="py-1 pr-3">{x.ordenTrabajo ?? x.nota ?? '—'}</td>
             <td className="py-1 pr-3">{x.mecanico ?? '—'}</td>
             <td className="py-1 pr-3">
               {x.abierta ? <span className="rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-800">Abierta</span> : x.corregidaEn ? fechaCorta.format(new Date(x.corregidaEn)) : '—'}
@@ -309,7 +309,7 @@ function Historial({ e }: { e: Equipo }) {
         <HistorialObras e={e} />
       </div>
       <div>
-        <p className="mb-1 text-sm font-medium">Novedades del preoperacional</p>
+        <p className="mb-1 text-sm font-medium">Novedades</p>
         <HistorialNovedades e={e} />
       </div>
     </div>

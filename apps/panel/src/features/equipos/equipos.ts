@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Database } from '../../lib/database.types';
 import { supabase } from '../../lib/supabase';
+import { tituloNovedad } from '../novedades/historial';
 import { leerPesos } from '../catalogos/catalogos';
 
 export type EstadoManual = 'operativo' | 'varado' | 'mantenimiento' | 'fuera_servicio';
@@ -309,35 +310,43 @@ export async function traerHistorial(equipoId: string): Promise<EventoHistorial[
   }));
 }
 
-// HU-28: novedades del preoperacional de la máquina, abiertas y cerradas (hoja de vida) --
+// HU-28: novedades de la máquina, abiertas y cerradas (hoja de vida) --
 
 export type NovedadHistorial = {
   item: string;
-  critico: boolean;
+  tipo: string;
   abiertaEn: string;
   vecesReportada: number;
   abierta: boolean;
   ordenTrabajo: string | null;
   mecanico: string | null;
   corregidaEn: string | null;
+  /** Cómo se cerró una de campo que no bloqueó (HU-41). */
+  nota: string | null;
 };
+
+export function tipoHistorial(n: { origen: string; critico: boolean }) {
+  if (n.origen === 'campo') return n.critico ? 'De campo, bloqueó el equipo' : 'De campo';
+  return n.critico ? 'Crítica (NO APTO)' : 'No crítica (RESTR.)';
+}
 
 export async function traerNovedadesEquipo(equipoId: string): Promise<NovedadHistorial[]> {
   const { data, error } = await supabase
     .from('novedades')
-    .select('critico, abierta_en, veces_reportada, estado, orden_trabajo, mecanico_nombre, corregida_en, cerrada_en, item:plantilla_items(numero, texto)')
+    .select('origen, tipo, descripcion, nota_cierre, critico, abierta_en, veces_reportada, estado, orden_trabajo, mecanico_nombre, corregida_en, cerrada_en, item:plantilla_items(numero, texto)')
     .eq('equipo_id', equipoId)
     .order('abierta_en', { ascending: false });
   if (error) throw new Error('No se pudieron cargar las novedades.');
   return data.map((n) => ({
-    item: n.item ? `${n.item.numero}. ${n.item.texto}` : '—',
-    critico: n.critico,
+    item: tituloNovedad(n),
+    tipo: tipoHistorial(n),
     abiertaEn: n.abierta_en,
     vecesReportada: n.veces_reportada,
     abierta: n.estado === 'abierta',
     ordenTrabajo: n.orden_trabajo,
     mecanico: n.mecanico_nombre,
     corregidaEn: n.corregida_en ?? n.cerrada_en,
+    nota: n.nota_cierre,
   }));
 }
 

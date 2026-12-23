@@ -1888,6 +1888,100 @@ begin
   perform public._afirmar((select count(*) = 2 from public.cambios_reporte('reportes_diarios', v) where motivo = 'Firma en la pantalla del panel'),
     'las dos firmas del panel quedan en el historial');
 end $$;
+-- HU-41: novedades que reporta la persona de campo -------------------------------------------
+reset role;
+insert into public.equipos (codigo, tipo, unidad, estado_manual) select 'EXC-41', tipo, unidad, 'operativo' from public.equipos where codigo = 'EXC-01';
+select public._como('admin');
+select public.asignar('00000000-0000-0000-0000-000000000002', (select id from public.obras where activa order by nombre limit 1),
+                      public._eq('EXC-41'), now() - interval '2 hours');
+select public._como('op2');
+set local role authenticated;
+create temp table _nov as select public.reportar_novedad(jsonb_build_object('client_id', '00000000-0000-0000-0000-000000005001',
+  'equipo_id', public._eq('EXC-01'), 'tipo', 'dano', 'descripcion', ' Se rompió una manguera ', 'capturado_en', now() - interval '1 hour')) r;
+select public._afirmar((public.reportar_novedad('{"client_id": "00000000-0000-0000-0000-000000005001", "tipo": "dano", "descripcion": "otra"}') ->> 'duplicado')::boolean,
+  'reenviar una novedad no duplica');
+select public.reportar_novedad(jsonb_build_object('client_id', '00000000-0000-0000-0000-000000005002', 'tipo', 'raro', 'descripcion', '  ',
+  'capturado_en', now() + interval '3 days'));
+select public._afirmar(jsonb_array_length(public.mis_novedades() -> 'novedades') = 2 and public.mis_novedades() ->> 'bloqueo' is null,
+  'la persona ve sus novedades y reportar no bloquea');
+select public._afirmar((select count(*) = 0 from public.novedades), 'la persona de campo no lee la tabla directamente');
+do $$ begin
+  perform public.bloquear_por_novedad((select (r ->> 'id')::uuid from _nov));
+  raise exception 'FALLÓ: un operador bloqueó';
+exception when insufficient_privilege then perform public._afirmar(true, 'solo la administradora bloquea'); end $$;
+do $$ begin
+  perform public.resolver_novedad((select (r ->> 'id')::uuid from _nov), 'descartada', 'no');
+  raise exception 'FALLÓ: un operador descartó';
+exception when insufficient_privilege then perform public._afirmar(true, 'solo la administradora resuelve o descarta'); end $$;
+select public._como('op1');
+do $$ begin
+  perform public.reportar_novedad('{"client_id": "00000000-0000-0000-0000-000000005001", "descripcion": "x"}');
+  raise exception 'FALLÓ: usó la novedad de otro';
+exception when insufficient_privilege then perform public._afirmar(true, 'nadie reenvía la novedad de otra persona'); end $$;
+select public._afirmar(public.mis_novedades() -> 'novedades' = '[]', 'nadie ve las novedades de otra persona');
+reset role;
+select public._afirmar((select equipo_id = public._eq('EXC-41') and descripcion = 'Se rompió una manguera' and not critico and vence_en is null
+                               and obra_id is not null and reportada_por = '00000000-0000-0000-0000-000000000002'
+                          from public.novedades where client_id = '00000000-0000-0000-0000-000000005001'),
+  'la máquina, la obra y la persona las pone el servidor');
+select public._afirmar((select descripcion = 'Sin descripción' and tipo = 'inconveniente' and abierta_en <= now()
+                          from public.novedades where client_id = '00000000-0000-0000-0000-000000005002'),
+  'una novedad incompleta o con la hora adelantada también entra');
+select public._afirmar((select count(*) = 2 from public.alertas where tipo = 'novedad_campo' and equipo_id = public._eq('EXC-41') and vista_en is null),
+  'cada novedad avisa una sola vez');
+select public.recalcular_estado_equipo(public._eq('EXC-41'));
+select public._afirmar((select estado = 'operativo' from public.equipos where codigo = 'EXC-41'), 'reportar no cambia el estado de la máquina');
+select public._como('admin');
+set local role authenticated;
+select public._afirmar(exists (select 1 from jsonb_array_elements(public.tablero_hoy() -> 'novedades' -> 'lista') x where x ->> 'item' = 'Se rompió una manguera'),
+  'el tablero de hoy muestra las de campo');
+reset role;
+select public._afirmar(exists (select 1 from public.resumen_r2_novedades_abiertas(current_date, current_date, 1) where tipo = 'Reportada en campo'),
+  'el resumen de novedades abiertas también');
+set local role authenticated;
+do $$
+declare
+  v uuid := (select (r ->> 'id')::uuid from _nov);
+  w uuid := (select id from public.novedades where client_id = '00000000-0000-0000-0000-000000005002');
+begin
+  begin
+    perform public.resolver_novedad(w, 'descartada', '  ');
+    raise exception 'FALLÓ: descartó sin motivo';
+  exception when others then perform public._afirmar(sqlerrm like 'Escriba qué se hizo%', 'descartar pide el motivo'); end;
+  perform public.resolver_novedad(w, 'descartada', ' Era una prueba ');
+  perform public._afirmar((select estado = 'cerrada' and cierre = 'descartada' and nota_cierre = 'Era una prueba' and cerrada_por = auth.uid()
+                             from public.novedades where id = w), 'descartar no borra: queda con motivo y quién');
+  perform public._afirmar((select vista_en is not null from public.alertas where novedad_id = w), 'al decidir, la alerta queda vista');
+  begin
+    perform public.resolver_novedad(w, 'resuelta', 'otra vez');
+    raise exception 'FALLÓ: cerró dos veces';
+  exception when others then perform public._afirmar(sqlerrm like '%ya cerrada', 'una cerrada no se vuelve a cerrar'); end;
+  perform public.bloquear_por_novedad(v);
+  perform public._afirmar((select estado = 'no_apto' from public.equipos where codigo = 'EXC-41'), 'bloquear deja la máquina No apta');
+  begin
+    perform public.resolver_novedad(v, 'descartada', 'no era nada');
+    raise exception 'FALLÓ: descartó una bloqueada';
+  exception when others then perform public._afirmar(sqlerrm like '%bloqueada: libérela%', 'una bloqueada solo se libera con orden de trabajo'); end;
+end $$;
+select public._como('op2');
+select public._afirmar(public.mis_novedades() -> 'bloqueo' ->> 'motivo' = 'Se rompió una manguera'
+                       and public.mis_novedades() -> 'novedades' @> '[{"resultado": "bloqueada"}, {"resultado": "descartada", "nota_cierre": "Era una prueba"}]',
+  'la persona ve el bloqueo y qué decidió la administradora');
+select public._como('admin');
+select public._afirmar(public.liberar_equipo(public._eq('EXC-41'), 'OT-41', 'Mecánico') = 1, 'se libera como cualquier No apto');
+select public._afirmar((select estado = 'operativo' from public.equipos where codigo = 'EXC-41')
+                       and (select cierre = 'corregida' and orden_trabajo = 'OT-41' from public.novedades where client_id = '00000000-0000-0000-0000-000000005001'),
+  'liberada: la máquina vuelve a operar y la novedad queda en el registro');
+select public._como('op2');
+select public._afirmar(public.mis_novedades() ->> 'bloqueo' is null, 'la persona deja de ver el bloqueo');
+select public._como('admin');
+do $$ begin
+  perform public.resolver_novedad((select id from public.novedades where origen = 'preoperacional' and estado = 'abierta' limit 1), 'descartada', 'x');
+  raise exception 'FALLÓ: descartó una del preoperacional';
+exception when others then
+  perform public._afirmar(sqlerrm like '%orden de trabajo' or sqlerrm like '%inexistente%', 'una del preoperacional no se descarta'); end $$;
+reset role;
+
 -- Permisos: sin sesión no se llama ninguna función, tampoco las que se creen después.
 create function public._nueva() returns int language sql as 'select 1';
 select public._afirmar((select coalesce(string_agg(p.proname, ', '), '') = '' from pg_proc p

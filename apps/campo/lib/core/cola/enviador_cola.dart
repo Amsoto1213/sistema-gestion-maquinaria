@@ -148,6 +148,7 @@ class EnviadorCola {
     'viaje_material': 'viajes_material',
     'tanqueo': 'tanqueos',
     'firma_obra': '${prefijoRpc}firmar_por_obra',
+    'novedad': '${prefijoRpc}reportar_novedad',
   };
 
   static const prefijoRpc = 'rpc:';

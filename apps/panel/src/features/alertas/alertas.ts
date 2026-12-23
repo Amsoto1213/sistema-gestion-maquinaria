@@ -1,5 +1,6 @@
-// Bandeja de alertas del preoperacional (HU-09): NO APTO, RESTR. y novedades
-// vencidas. Las crea el servidor (enviar_preoperacional y el job de pg_cron).
+// Bandeja de alertas (HU-09, HU-41): NO APTO, RESTR., novedades de campo y
+// vencidas. Las crea el servidor (enviar_preoperacional, reportar_novedad y el
+// job de pg_cron).
 import { supabase } from '../../lib/supabase';
 
 const COLUMNAS = `
@@ -25,7 +26,7 @@ export async function traerAlertasSinVer(): Promise<Alerta[]> {
   return ordenarAlertas(await consultarSinVer());
 }
 
-const PRIORIDAD: Record<string, number> = { no_apto: 0, novedad_vencida: 1, restringido: 2 };
+const PRIORIDAD: Record<string, number> = { no_apto: 0, novedad_campo: 1, novedad_vencida: 2, restringido: 3 };
 
 export function ordenarAlertas<T extends { tipo: string; creada_en: string }>(alertas: T[]): T[] {
   return [...alertas].sort((a, b) => {
@@ -38,6 +39,7 @@ export function ordenarAlertas<T extends { tipo: string; creada_en: string }>(al
 
 export const TIPOS_ALERTA: Record<string, { etiqueta: string; clase: string }> = {
   no_apto: { etiqueta: 'NO APTO', clase: 'bg-red-600 text-white' },
+  novedad_campo: { etiqueta: 'Novedad', clase: 'bg-amber-100 text-amber-900' },
   restringido: { etiqueta: 'RESTR.', clase: 'bg-amber-500 text-white' },
   novedad_vencida: { etiqueta: 'Vencida', clase: 'bg-red-100 text-red-900' },
 };

@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/providers.dart';
 import '../mis_reportes/mis_reportes_page.dart';
+import '../novedades/novedades_page.dart';
+import '../novedades/novedades_repository.dart';
 import 'datos_combustible.dart';
 import 'inicio_combustible_page.dart';
 
@@ -16,6 +18,10 @@ import 'inicio_combustible_page.dart';
 ///
 /// "Mis reportes" (HU-40) sale siempre, de última: lo que esa persona ha hecho,
 /// para pedir una corrección.
+///
+/// "Novedades" (HU-41) sale a quien tiene máquina: reporta un daño o un
+/// inconveniente y ve qué decidió la administradora. Si ella bloqueó la máquina,
+/// el aviso queda fijo abajo en todas las pestañas.
 ///
 /// El permiso se lee de la caché de `datos_campo`: funciona sin señal. Con la
 /// app abierta, la pestaña aparece (o se va) sola: se pregunta al servidor al
@@ -29,6 +35,9 @@ class ConPestanaTanqueo extends ConsumerStatefulWidget {
     required this.iconoInicio,
     this.tanquear,
     this.misReportes,
+    this.conNovedades = true,
+    this.novedades,
+    this.leerBloqueo,
     this.puedeTanquear,
     this.cambios,
     this.traer,
@@ -45,6 +54,15 @@ class ConPestanaTanqueo extends ConsumerStatefulWidget {
   /// Para pruebas; por defecto la lista de sus reportes.
   final Widget? misReportes;
 
+  /// El encargado de combustible no tiene máquina: no lleva la pestaña.
+  final bool conNovedades;
+
+  /// Para pruebas; por defecto la lista de sus novedades.
+  final Widget? novedades;
+
+  /// Para pruebas; por defecto lo último que trajo `mis_novedades`.
+  final Future<BloqueoEquipo?> Function()? leerBloqueo;
+
   /// Para pruebas; por defecto lee la caché de `datos_campo`.
   final Future<bool> Function()? puedeTanquear;
 
@@ -60,7 +78,7 @@ class ConPestanaTanqueo extends ConsumerStatefulWidget {
   ConsumerState<ConPestanaTanqueo> createState() => _ConPestanaTanqueoState();
 }
 
-enum _Pestana { inicio, tanquear, misReportes }
+enum _Pestana { inicio, tanquear, novedades, misReportes }
 
 class _ConPestanaTanqueoState extends ConsumerState<ConPestanaTanqueo> {
   late final AppLifecycleListener _app;
@@ -70,6 +88,7 @@ class _ConPestanaTanqueoState extends ConsumerState<ConPestanaTanqueo> {
   bool _trayendo = false;
   String? _huella;
   bool _puede = false;
+  BloqueoEquipo? _bloqueo;
   _Pestana _pestana = _Pestana.inicio;
 
   /// La pestaña de tanqueo se construye la primera vez que se abre: así quien
@@ -125,6 +144,13 @@ class _ConPestanaTanqueoState extends ConsumerState<ConPestanaTanqueo> {
   }
 
   Future<void> _traer({required bool completo}) async {
+    if (widget.conNovedades) {
+      try {
+        await ref.read(novedadesRepositoryProvider).refrescar();
+      } catch (_) {
+        // Sin señal o el servidor aún no la tiene: lo demás sigue igual.
+      }
+    }
     final repo = ref.read(datosCampoRepositoryProvider);
     final huella = await repo.huellaPermisosTanqueo().timeout(const Duration(seconds: 15));
     if (completo || huella != _huella) await repo.refrescar().timeout(const Duration(seconds: 30));
@@ -139,10 +165,18 @@ class _ConPestanaTanqueoState extends ConsumerState<ConPestanaTanqueo> {
     return DatosCombustible.puedeTanquearAparte(datos);
   }
 
+  Future<BloqueoEquipo?> _leerBloqueo() async {
+    if (!widget.conNovedades) return null;
+    return (widget.leerBloqueo ?? ref.read(novedadesRepositoryProvider).bloqueo)();
+  }
+
   Future<void> _revisar() async {
     final puede = await _leerPermiso();
-    if (!mounted || puede == _puede) return;
+    final bloqueo = await _leerBloqueo();
+    if (!mounted) return;
+    if (puede == _puede && bloqueo?.equipo == _bloqueo?.equipo && bloqueo?.motivo == _bloqueo?.motivo) return;
     setState(() {
+      _bloqueo = bloqueo;
       _puede = puede;
       // Si le quitaron el permiso estando en Tanquear, vuelve a su pantalla.
       if (!puede) {
@@ -155,6 +189,7 @@ class _ConPestanaTanqueoState extends ConsumerState<ConPestanaTanqueo> {
   List<_Pestana> get _pestanas => [
         _Pestana.inicio,
         if (_puede) _Pestana.tanquear,
+        if (widget.conNovedades) _Pestana.novedades,
         _Pestana.misReportes,
       ];
 
@@ -174,11 +209,22 @@ class _ConPestanaTanqueoState extends ConsumerState<ConPestanaTanqueo> {
         children: [
           widget.inicio,
           if (_tanqueoAbierto) widget.tanquear ?? const InicioCombustiblePage(titulo: 'Tanquear') else const SizedBox.shrink(),
-          // Se arma cada vez que la abre: así trae lo último.
+          // Se arman cada vez que las abre: así traen lo último.
+          if (_pestana == _Pestana.novedades) widget.novedades ?? const NovedadesPage() else const SizedBox.shrink(),
           if (_pestana == _Pestana.misReportes) widget.misReportes ?? const MisReportesPage() else const SizedBox.shrink(),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (_bloqueo case final b?) _AvisoBloqueo(bloqueo: b),
+          _barra(),
+        ],
+      ),
+    );
+  }
+
+  Widget _barra() => NavigationBar(
         key: const Key('pestanas'),
         selectedIndex: _pestanas.indexOf(_pestana),
         onDestinationSelected: _elegir,
@@ -191,12 +237,43 @@ class _ConPestanaTanqueoState extends ConsumerState<ConPestanaTanqueo> {
               selectedIcon: Icon(Icons.local_gas_station),
               label: 'Tanquear',
             ),
+          if (widget.conNovedades)
+            const NavigationDestination(
+              key: Key('pestana-novedades'),
+              icon: Icon(Icons.report_problem_outlined),
+              selectedIcon: Icon(Icons.report_problem),
+              label: 'Novedades',
+            ),
           const NavigationDestination(
             key: Key('pestana-mis-reportes'),
             icon: Icon(Icons.list_alt_outlined),
             selectedIcon: Icon(Icons.list_alt),
             label: 'Mis reportes',
           ),
+        ],
+      );
+}
+
+/// La administradora bloqueó la máquina: fijo sobre las pestañas.
+class _AvisoBloqueo extends StatelessWidget {
+  const _AvisoBloqueo({required this.bloqueo});
+
+  final BloqueoEquipo bloqueo;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const Key('aviso-bloqueo'),
+      width: double.infinity,
+      color: Colors.red.shade800,
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Equipo ${bloqueo.equipo} bloqueado. No lo opere.',
+              style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600)),
+          Text(bloqueo.motivo,
+              maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 16)),
         ],
       ),
     );

@@ -85,7 +85,7 @@ describe('HU-06: cambiar el operador', () => {
 });
 
 describe('HU-28: días de una novedad', () => {
-  const n = { item: '3. Frenos', critico: true, abiertaEn: '2026-12-10T12:00:00Z', vecesReportada: 1, abierta: false, ordenTrabajo: 'OT-1', mecanico: 'Luis', corregidaEn: '2026-12-13T15:00:00Z' };
+  const n = { item: '3. Frenos', tipo: 'Crítica (NO APTO)', nota: null, abiertaEn: '2026-12-10T12:00:00Z', vecesReportada: 1, abierta: false, ordenTrabajo: 'OT-1', mecanico: 'Luis', corregidaEn: '2026-12-13T15:00:00Z' };
   it('cerrada: de abierta a corregida', () => {
     expect(diasAbierta(n)).toBe(3);
   });

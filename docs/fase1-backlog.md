@@ -63,7 +63,7 @@ Diez épicas entran al MVP y release 1.0; tres quedan para después, con el mode
 
 ## 4. Product Backlog
 
-El backlog tiene 35 ítems y 148 puntos: 137 entran en los 6 sprints del plan y 11 quedan para después. El 22-dic-2026 se sumaron el Sprint 7 (HU-32 a HU-36, 29 puntos; ver `sprints/S7.md`) y el Sprint 8 (HU-37 a HU-40, 23 puntos; ver `sprints/S8.md`). Prioridad MoSCoW (M = Must, S = Should, C = Could). Puntos en escala Fibonacci, a recalibrar con la velocidad real del Sprint 1.
+El backlog tiene 36 ítems y 153 puntos: 137 entran en los 6 sprints del plan y 11 quedan para después. El 22-dic-2026 se sumaron el Sprint 7 (HU-32 a HU-36, 29 puntos; ver `sprints/S7.md`) y el Sprint 8 (HU-37 a HU-41, 28 puntos; ver `sprints/S8.md`). Prioridad MoSCoW (M = Must, S = Should, C = Could). Puntos en escala Fibonacci, a recalibrar con la velocidad real del Sprint 1.
 
 ### E1. Acceso y roles
 
@@ -114,6 +114,7 @@ El backlog tiene 35 ítems y 148 puntos: 137 entran en los 6 sprints del plan y 
 | HU-38 | Como administradora quiero que cada reporte tenga número propio para citarlo en los comprobantes | Número del servidor que no cambia; si hay recibo en papel se usa ese. Conductor y encargado también firman | M | 5 | S8 |
 | HU-39 | Como administradora quiero sacar los comprobantes en Word para enviarlos con la cuenta de cobro | Recibos de horas, viajes y tanqueos con membrete de H&N, solo al pedirlos y con fechas libres. Avisa antes cuántos van sin firma o por revisar. Lo que falta va en blanco | M | 8 | S8 |
 | HU-40 | Como usuario de campo quiero pedir la corrección de cualquier reporte mío | Viajes, tanqueos, preoperacional y días anteriores. Corregir un dato firmado pide firmar de nuevo; las firmas anteriores quedan en el historial | M | 5 | S8 |
+| HU-41 | Como persona de campo quiero reportar un daño o inconveniente en cualquier momento de la jornada | Operador, conductor y mecánico, desde la pestaña **Novedades** de la app: qué pasó y fotos opcionales; máquina, obra y hora automáticas; funciona sin señal. Le llega una alerta a la administradora, que decide: bloquear el equipo, marcar resuelta o descartar con motivo. Reportar no bloquea. Nada se borra: el historial del panel filtra por máquina, fecha y resultado, y la persona ve qué se decidió | M | 5 | S8 |
 
 ### E6. Materiales (volquetas)
 
@@ -300,7 +301,7 @@ Seis sprints de 2 semanas llevan a la release 1.0 el 22 de enero de 2027, con un
 | S5 | Tablero y rendimiento | HU-22, HU-24, HU-29, HU-04, HU-05 | 26 | Tablero del día y tabla gal/h con datos del piloto; la administradora oculta un resumen y cambia el corte semanal |
 | S6 | Cierre y salida a toda la flota | HU-23, HU-12, HU-06, HU-28, HU-30 | 17 | Admin crea un usuario, restablece una clave y reasigna un equipo; corrección auditada; novedad cerrada con orden de trabajo; capacitación del resto de la flota |
 | S7 | Ítems configurables y cuentas de cobro | HU-32, HU-33, HU-34, HU-35, HU-36 | 29 | La administradora agrega un ítem y sale en el celular; reporte general de una obra y su cuenta de cobro |
-| S8 | Firmas en obra y comprobantes | HU-37, HU-38, HU-39, HU-40 | 23 | El representante firma en el celular y sale el Word de comprobantes de una obra |
+| S8 | Firmas en obra y comprobantes | HU-37, HU-38, HU-39, HU-40, HU-41 | 28 | El representante firma en el celular y sale el Word de comprobantes de una obra |
 
 El 16-dic-2026 Amilcar adelantó al S4 la gestión de usuarios y claves (HU-02, HU-03), porque el piloto necesita crear a los encargados de combustible y entregar claves, y el permiso de tanqueo nuevo (HU-31), que va en la misma ficha de la persona. S4 queda en 31 puntos, S5 en 26 y S6 en 17. Antes, S5 y S6 quedaban en 26 y 24 puntos, por encima de los 21 del resto. Si la velocidad real de S1 no alcanza, HU-30 es el primer recorte y pasa a una R1.1 después del 22 de enero.
 

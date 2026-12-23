@@ -297,17 +297,23 @@ isOneToOne: false
                   ]
                 },"novedades": {
                   Row: {
-                    "abierta_en": string,"alerta_vencida_en": string | null,"cerrada_en": string | null,"cerrada_por": string | null,"corregida_en": string | null,"critico": boolean,"descripcion": string | null,"equipo_id": string,"estado": Database["public"]['Enums']["estado_novedad"],"id": string,"mecanico_id": string | null,"mecanico_nombre": string | null,"orden_trabajo": string | null,"plantilla_item_id": string,"preoperacional_id": string,"ultimo_preoperacional_id": string | null,"veces_reportada": number,"vence_en": string | null
+                    "abierta_en": string,"alerta_vencida_en": string | null,"bloqueada_en": string | null,"bloqueada_por": string | null,"cerrada_en": string | null,"cerrada_por": string | null,"cierre": string | null,"client_id": string | null,"corregida_en": string | null,"critico": boolean,"descripcion": string | null,"equipo_id": string,"estado": Database["public"]['Enums']["estado_novedad"],"id": string,"mecanico_id": string | null,"mecanico_nombre": string | null,"nota_cierre": string | null,"obra_id": string | null,"orden_trabajo": string | null,"origen": string,"plantilla_item_id": string | null,"preoperacional_id": string | null,"recibida_en": string | null,"reportada_por": string | null,"tipo": string | null,"ultimo_preoperacional_id": string | null,"veces_reportada": number,"vence_en": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "abierta_en": string,"alerta_vencida_en"?: string | null,"cerrada_en"?: string | null,"cerrada_por"?: string | null,"corregida_en"?: string | null,"critico": boolean,"descripcion"?: string | null,"equipo_id": string,"estado"?: Database["public"]['Enums']["estado_novedad"],"id"?: string,"mecanico_id"?: string | null,"mecanico_nombre"?: string | null,"orden_trabajo"?: string | null,"plantilla_item_id": string,"preoperacional_id": string,"ultimo_preoperacional_id"?: string | null,"veces_reportada"?: number,"vence_en"?: string | null
+                    "abierta_en": string,"alerta_vencida_en"?: string | null,"bloqueada_en"?: string | null,"bloqueada_por"?: string | null,"cerrada_en"?: string | null,"cerrada_por"?: string | null,"cierre"?: string | null,"client_id"?: string | null,"corregida_en"?: string | null,"critico": boolean,"descripcion"?: string | null,"equipo_id": string,"estado"?: Database["public"]['Enums']["estado_novedad"],"id"?: string,"mecanico_id"?: string | null,"mecanico_nombre"?: string | null,"nota_cierre"?: string | null,"obra_id"?: string | null,"orden_trabajo"?: string | null,"origen"?: string,"plantilla_item_id"?: string | null,"preoperacional_id"?: string | null,"recibida_en"?: string | null,"reportada_por"?: string | null,"tipo"?: string | null,"ultimo_preoperacional_id"?: string | null,"veces_reportada"?: number,"vence_en"?: string | null
                   }
                   Update: {
-                    "abierta_en"?: string,"alerta_vencida_en"?: string | null,"cerrada_en"?: string | null,"cerrada_por"?: string | null,"corregida_en"?: string | null,"critico"?: boolean,"descripcion"?: string | null,"equipo_id"?: string,"estado"?: Database["public"]['Enums']["estado_novedad"],"id"?: string,"mecanico_id"?: string | null,"mecanico_nombre"?: string | null,"orden_trabajo"?: string | null,"plantilla_item_id"?: string,"preoperacional_id"?: string,"ultimo_preoperacional_id"?: string | null,"veces_reportada"?: number,"vence_en"?: string | null
+                    "abierta_en"?: string,"alerta_vencida_en"?: string | null,"bloqueada_en"?: string | null,"bloqueada_por"?: string | null,"cerrada_en"?: string | null,"cerrada_por"?: string | null,"cierre"?: string | null,"client_id"?: string | null,"corregida_en"?: string | null,"critico"?: boolean,"descripcion"?: string | null,"equipo_id"?: string,"estado"?: Database["public"]['Enums']["estado_novedad"],"id"?: string,"mecanico_id"?: string | null,"mecanico_nombre"?: string | null,"nota_cierre"?: string | null,"obra_id"?: string | null,"orden_trabajo"?: string | null,"origen"?: string,"plantilla_item_id"?: string | null,"preoperacional_id"?: string | null,"recibida_en"?: string | null,"reportada_por"?: string | null,"tipo"?: string | null,"ultimo_preoperacional_id"?: string | null,"veces_reportada"?: number,"vence_en"?: string | null
                   }
                   Relationships: [
                     {
+      foreignKeyName: "novedades_bloqueada_por_fkey"
+      columns: ["bloqueada_por"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "novedades_cerrada_por_fkey"
       columns: ["cerrada_por"]
 isOneToOne: false
@@ -326,6 +332,12 @@ isOneToOne: false
       referencedRelation: "perfiles"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "novedades_obra_id_fkey"
+      columns: ["obra_id"]
+isOneToOne: false
+      referencedRelation: "obras"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "novedades_plantilla_item_id_fkey"
       columns: ["plantilla_item_id"]
 isOneToOne: false
@@ -336,6 +348,12 @@ isOneToOne: false
       columns: ["preoperacional_id"]
 isOneToOne: false
       referencedRelation: "preoperacionales"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "novedades_reportada_por_fkey"
+      columns: ["reportada_por"]
+isOneToOne: false
+      referencedRelation: "perfiles"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "novedades_ultimo_preoperacional_id_fkey"
@@ -922,6 +940,9 @@ isOneToOne: false
 "asignar_operador":
 { Args: { "p_desde"?: string,"p_equipo": string,"p_perfil": string }; Returns: string
                            },
+"bloquear_por_novedad":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
 "cambiar_operador":
 { Args: { "p_desde"?: string,"p_equipo": string,"p_perfil": string }; Returns: string
                            },
@@ -1056,6 +1077,9 @@ isOneToOne: false
 "mi_rol":
 { Args: Record<PropertyKey, never>; Returns: Database["public"]['Enums']["rol_usuario"]
                            },
+"mis_novedades":
+{ Args: { "p_dias"?: number }; Returns: Json
+                           },
 "mis_reportes":
 { Args: { "p_dias"?: number }; Returns: Json
                            },
@@ -1096,6 +1120,12 @@ isOneToOne: false
 { Args: { "p_desde": string,"p_hasta": string,"p_obra"?: string }; Returns: {
               "a_revisar": number,"ciclo_min": number,"clase": Database["public"]['Enums']["clase_equipo"],"codigo": string,"costo_combustible": number,"costo_hora": number,"costo_km": number,"dias_novedad": number,"dias_reportados": number,"dias_standby": number,"equipo_id": string,"gal_dia": number,"gal_hora": number,"galones": number,"galones_sin_costo": number,"horas": number,"km": number,"km_gal": number,"m3": number,"obra": string,"tanqueos": number,"tarifa_hora": number,"tipo": string,"tipo_nombre": string,"tramos": number,"unidad": Database["public"]['Enums']["unidad_lectura"],"utilizacion": number,"valor_cobrado": number,"viajes": number
             }[]
+                           },
+"reportar_novedad":
+{ Args: { "p": Json }; Returns: Json
+                           },
+"resolver_novedad":
+{ Args: { "p_cierre": string,"p_id": string,"p_nota": string }; Returns: undefined
                            },
 "resumen_r1_flota_por_obra":
 { Args: { "p_desde": string,"p_dia_inicio": number,"p_hasta": string }; Returns: {
@@ -1148,10 +1178,13 @@ isOneToOne: false
                            },
 "ubicar_equipo":
 { Args: { "p_desde"?: string,"p_equipo": string,"p_obra": string }; Returns: string
+                           },
+"ver_alertas_novedad":
+{ Args: { "p_id": string }; Returns: undefined
                            }
           }
           Enums: {
-            "calificacion": "B"|"M"|"NA","categoria_adjunto": "foto"|"firma"|"adjunto","clase_equipo": "mayor"|"menor","concepto_preop": "APTO"|"RESTR"|"NO_APTO","entidad_adjunto": "preoperacional"|"preoperacional_item"|"reporte_diario"|"tanqueo"|"viaje_material"|"firma_perfil"|"novedad","estado_equipo": "operativo"|"restringido"|"varado"|"mantenimiento"|"no_apto"|"fuera_servicio","estado_novedad": "abierta"|"cerrada","estado_reporte": "enviado"|"a_revisar"|"anulado","estado_solicitud": "pendiente"|"atendida"|"cancelada","familia_formato": "VC"|"VL"|"EX"|"ML"|"CP","modo_semana": "calendario"|"dia_inicio"|"rango","novedad_diaria": "varado"|"varado_combustible"|"pinchado"|"mantenimiento"|"otro"|"lluvia"|"sin_acceso"|"sin_frente","proveedor_archivo": "sharepoint"|"supabase","rol_usuario": "admin"|"operador"|"combustible"|"volquetero"|"mecanico","tipo_alerta": "no_apto"|"restringido"|"novedad_vencida","tipo_combustible": "ACPM"|"gasolina","unidad_lectura": "h"|"km"|"ninguna"
+            "calificacion": "B"|"M"|"NA","categoria_adjunto": "foto"|"firma"|"adjunto","clase_equipo": "mayor"|"menor","concepto_preop": "APTO"|"RESTR"|"NO_APTO","entidad_adjunto": "preoperacional"|"preoperacional_item"|"reporte_diario"|"tanqueo"|"viaje_material"|"firma_perfil"|"novedad","estado_equipo": "operativo"|"restringido"|"varado"|"mantenimiento"|"no_apto"|"fuera_servicio","estado_novedad": "abierta"|"cerrada","estado_reporte": "enviado"|"a_revisar"|"anulado","estado_solicitud": "pendiente"|"atendida"|"cancelada","familia_formato": "VC"|"VL"|"EX"|"ML"|"CP","modo_semana": "calendario"|"dia_inicio"|"rango","novedad_diaria": "varado"|"varado_combustible"|"pinchado"|"mantenimiento"|"otro"|"lluvia"|"sin_acceso"|"sin_frente","proveedor_archivo": "sharepoint"|"supabase","rol_usuario": "admin"|"operador"|"combustible"|"volquetero"|"mecanico","tipo_alerta": "no_apto"|"restringido"|"novedad_vencida"|"novedad_campo","tipo_combustible": "ACPM"|"gasolina","unidad_lectura": "h"|"km"|"ninguna"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -1267,7 +1300,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "calificacion": ["B", "M", "NA"],"categoria_adjunto": ["foto", "firma", "adjunto"],"clase_equipo": ["mayor", "menor"],"concepto_preop": ["APTO", "RESTR", "NO_APTO"],"entidad_adjunto": ["preoperacional", "preoperacional_item", "reporte_diario", "tanqueo", "viaje_material", "firma_perfil", "novedad"],"estado_equipo": ["operativo", "restringido", "varado", "mantenimiento", "no_apto", "fuera_servicio"],"estado_novedad": ["abierta", "cerrada"],"estado_reporte": ["enviado", "a_revisar", "anulado"],"estado_solicitud": ["pendiente", "atendida", "cancelada"],"familia_formato": ["VC", "VL", "EX", "ML", "CP"],"modo_semana": ["calendario", "dia_inicio", "rango"],"novedad_diaria": ["varado", "varado_combustible", "pinchado", "mantenimiento", "otro", "lluvia", "sin_acceso", "sin_frente"],"proveedor_archivo": ["sharepoint", "supabase"],"rol_usuario": ["admin", "operador", "combustible", "volquetero", "mecanico"],"tipo_alerta": ["no_apto", "restringido", "novedad_vencida"],"tipo_combustible": ["ACPM", "gasolina"],"unidad_lectura": ["h", "km", "ninguna"]
+            "calificacion": ["B", "M", "NA"],"categoria_adjunto": ["foto", "firma", "adjunto"],"clase_equipo": ["mayor", "menor"],"concepto_preop": ["APTO", "RESTR", "NO_APTO"],"entidad_adjunto": ["preoperacional", "preoperacional_item", "reporte_diario", "tanqueo", "viaje_material", "firma_perfil", "novedad"],"estado_equipo": ["operativo", "restringido", "varado", "mantenimiento", "no_apto", "fuera_servicio"],"estado_novedad": ["abierta", "cerrada"],"estado_reporte": ["enviado", "a_revisar", "anulado"],"estado_solicitud": ["pendiente", "atendida", "cancelada"],"familia_formato": ["VC", "VL", "EX", "ML", "CP"],"modo_semana": ["calendario", "dia_inicio", "rango"],"novedad_diaria": ["varado", "varado_combustible", "pinchado", "mantenimiento", "otro", "lluvia", "sin_acceso", "sin_frente"],"proveedor_archivo": ["sharepoint", "supabase"],"rol_usuario": ["admin", "operador", "combustible", "volquetero", "mecanico"],"tipo_alerta": ["no_apto", "restringido", "novedad_vencida", "novedad_campo"],"tipo_combustible": ["ACPM", "gasolina"],"unidad_lectura": ["h", "km", "ninguna"]
           }
         }
 } as const
