@@ -1,10 +1,17 @@
+import 'dart:async';
+
 import 'package:campo/features/tanqueos/con_pestana_tanqueo.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  Future<void> abrir(WidgetTester tester, Future<bool> Function() puede) async {
+  Future<void> abrir(
+    WidgetTester tester,
+    Future<bool> Function() puede, {
+    Stream<void>? cambios,
+    Future<void> Function({required bool completo})? traer,
+  }) async {
     await tester.pumpWidget(ProviderScope(
       child: MaterialApp(
         home: ConPestanaTanqueo(
@@ -13,6 +20,8 @@ void main() {
           iconoInicio: Icons.assignment_outlined,
           tanquear: const Scaffold(body: Text('pantalla de tanqueo')),
           puedeTanquear: puede,
+          cambios: cambios ?? const Stream.empty(),
+          traer: traer ?? ({required completo}) async {},
         ),
       ),
     ));
@@ -57,5 +66,37 @@ void main() {
     expect(find.byKey(const Key('pestanas')), findsNothing);
     expect(find.text('pantalla de su máquina'), findsOneWidget);
     expect(find.text('pantalla de tanqueo'), findsNothing);
+  });
+
+  testWidgets('permiso dado con la app abierta: la pestaña sale sola en un minuto', (tester) async {
+    var puede = false;
+    final cambios = StreamController<void>.broadcast();
+    addTearDown(cambios.close);
+    final pedidos = <bool>[];
+    await abrir(tester, () async => puede, cambios: cambios.stream, traer: ({required completo}) async {
+      pedidos.add(completo);
+      // Lo que hace el servidor: los datos nuevos llegan a la caché y esta avisa.
+      if (puede) cambios.add(null);
+    });
+    expect(find.byKey(const Key('pestanas')), findsNothing);
+
+    puede = true; // la administradora le da el permiso
+    await tester.pump(ConPestanaTanqueo.cadaCuanto);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('pestana-tanquear')), findsOneWidget);
+    expect(pedidos, [false, false]);
+  });
+
+  testWidgets('al volver a la app trae los datos; sin señal sigue como estaba', (tester) async {
+    final pedidos = <bool>[];
+    await abrir(tester, () async => true, traer: ({required completo}) async {
+      pedidos.add(completo);
+      throw Exception('sin señal');
+    });
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(pedidos, [false, true]);
+    expect(find.byKey(const Key('pestana-tanquear')), findsOneWidget);
   });
 }

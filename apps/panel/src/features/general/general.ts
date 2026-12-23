@@ -1,9 +1,9 @@
 import { itemsParaExcel, type Campo } from '../formularios/formularios';
-import { fechaCorta, ESTADOS, textoActividad, textoNovedades } from '../reportes/formato';
+import { fechaCorta, ESTADOS, textoActividad, textoNovedades, textoRecibo } from '../reportes/formato';
 import type { ReporteDiarioFila } from '../reportes/consulta';
 import type { Celda } from '../reportes/excel';
 import { sumarDias } from '../resumenes/resumenes';
-import { textoDestino, textoPago, textoReceptor, totalesPago, type TanqueoFila } from '../tanqueos/consulta';
+import { textoDestino, textoPago, textoReceptor, totalesPago, valorDe, type TanqueoFila, type TotalPago } from '../tanqueos/consulta';
 import type { ViajeFila } from '../viajes/consulta';
 import { textoMaterial, textoOrigen } from '../viajes/formato';
 import { descanso, diaCorto } from './festivos';
@@ -35,9 +35,7 @@ const suma = (v: (number | null)[]) => v.reduce<number>((s, x) => s + (x ?? 0), 
 const redondo = (v: number, dec: number) => Math.round(v * 10 ** dec) / 10 ** dec;
 const porFecha = (a: { fecha: string; capturado_en: string }, b: { fecha: string; capturado_en: string }) =>
   a.fecha.localeCompare(b.fecha) || a.capturado_en.localeCompare(b.capturado_en);
-const valorDe = (t: TanqueoFila) =>
-  t.valor_cop !== null ? Number(t.valor_cop) : t.precio_galon !== null ? Number(t.galones) * Number(t.precio_galon) : null;
-const recibos = (ts: TanqueoFila[]) => ts.map((t) => t.recibo).filter(Boolean).join(', ') || '—';
+const recibos = (ts: TanqueoFila[]) => ts.map((t) => textoRecibo('tanqueo', t)).join(', ') || '—';
 const numero = (v: number | null) => (v === null ? '—' : v.toLocaleString('es-CO', { maximumFractionDigits: 1 }));
 const ddmm = (f: string) => fechaCorta(f).slice(0, 5);
 
@@ -101,7 +99,7 @@ export function calcular(d: DatosGeneral, hoy: string) {
       const antes = m.controles.filter((r) => r.fecha < f).at(-1);
       const despues = m.controles.find((r) => r.fecha > f);
       const nota = descanso(f);
-      const dato = (r: ReporteDiarioFila) => (r.recibo ? `${r.recibo} (${ddmm(r.fecha)}` : `el del ${ddmm(r.fecha)} (sin número`);
+      const dato = (r: ReporteDiarioFila) => `${textoRecibo('control', r)} (${ddmm(r.fecha)}`;
       buscar.push({
         fecha: f, equipo: m.codigo, tipo: nota ? 'Confirmar' : 'Recibo de horas',
         que: `Recibo de horas del ${ddmm(f)}${nota ? ` (${nota})` : ''}`,
@@ -112,18 +110,13 @@ export function calcular(d: DatosGeneral, hoy: string) {
       });
     }
   }
-  const falta = (r: { fecha: string }, equipo: string, que: string, pista: string) =>
-    buscar.push({ fecha: r.fecha, equipo, tipo: 'Número de recibo', que, pista });
-  for (const r of controles) if (!r.recibo) falta(r, r.equipo?.codigo ?? '', 'Número del recibo de horas', `Final ${numero(r.lectura_final)}, ${r.operador?.nombre ?? ''}`);
-  for (const t of tanqueos) if (!t.recibo) falta(t, textoDestino(t), 'Número del recibo del tanqueo', `${numero(Number(t.galones))} gal, despachó ${t.despachador?.nombre ?? '—'}`);
-  for (const v of viajes) if (!v.recibo) falta(v, v.equipo?.codigo ?? '', 'Número de la remisión del viaje', `${textoMaterial(v)}, ${v.conductor?.nombre ?? ''}`);
-  for (const [r, equipo] of [
-    ...controles.map((r) => [r, r.equipo?.codigo ?? ''] as const),
-    ...tanqueos.map((r) => [r, textoDestino(r)] as const),
-    ...viajes.map((r) => [r, r.equipo?.codigo ?? ''] as const),
+  for (const [r, equipo, reporte] of [
+    ...controles.map((r) => [r, r.equipo?.codigo ?? '', 'control'] as const),
+    ...tanqueos.map((r) => [r, textoDestino(r), 'tanqueo'] as const),
+    ...viajes.map((r) => [r, r.equipo?.codigo ?? '', 'viaje'] as const),
   ])
     if (r.estado === 'a_revisar')
-      buscar.push({ fecha: r.fecha, equipo, tipo: 'Dato por revisar', que: r.motivo_revision ?? 'Está a revisar', pista: r.recibo ? `Recibo ${r.recibo}` : 'Sin número de recibo' });
+      buscar.push({ fecha: r.fecha, equipo, tipo: 'Dato por revisar', que: r.motivo_revision ?? 'Está a revisar', pista: `Recibo ${textoRecibo(reporte, r)}` });
   buscar.sort((a, b) => a.fecha.localeCompare(b.fecha) || a.equipo.localeCompare(b.equipo));
 
   const origenes = new Map<string, { origen: string; material: string; viajes: number; m3: number }>();
@@ -165,10 +158,10 @@ export function hojasGeneral(d: DatosGeneral, g: General): HojaGeneral[] {
     });
   if (g.tanqueos.length > 0 || conControl.length > 0) {
     const fila = (codigo: string, tipo: string, p: ReturnType<typeof totalesPago>): Celda[] =>
-      [codigo, tipo, p.total.tanqueos, gal(p.total.galones), pesos(p.total.valor), pesos(p.hyn.valor), pesos(p.total.valor - p.hyn.valor)];
+      [codigo, tipo, p.total.tanqueos, gal(p.total.galones), pesos(p.total.valor), pesos(p.hyn.valor), pesos(p.porCobrar.valor), pesos(p.sinMarcar.valor)];
     resumen.push({
       titulo: 'Combustible por equipo',
-      columnas: [col('Código'), col('Equipo o destino', 24), col('Tanqueos'), col('Galones', 12, 'numero'), col('Valor total', 14, 'pesos'), col('Pagado por H&N', 14, 'pesos'), col('Total sin lo pagado por H&N', 16, 'pesos')],
+      columnas: [col('Código'), col('Equipo o destino', 24), col('Tanqueos'), col('Galones', 12, 'numero'), col('Valor total', 14, 'pesos'), col('Pagado por H&N', 14, 'pesos'), col('Por cobrar', 14, 'pesos'), col('Sin marcar quién pagó', 14, 'pesos')],
       filas: [
         ...g.maquinas.filter((m) => m.tanqueos.length > 0).map((m) => fila(m.codigo, m.tipo, m.pago)),
         ...(g.bodega.length > 0 ? [fila('—', 'Bodega', totalesPago(g.bodega))] : []),
@@ -220,8 +213,8 @@ export function hojasGeneral(d: DatosGeneral, g: General): HojaGeneral[] {
               const texto = otra ? `En otra obra: ${otra}` : `Sin registro${nota ? ` (${nota})` : ''}`;
               return [fechaCorta(f), diaCorto(f), '—', null, null, null, '', texto, '', ...items.columnas.map(() => ''), ''];
             }
-            const nota = [r.hubo_standby ? 'Standby' : '', textoActividad(r.actividad, r.actividad_otra), textoNovedades(r.novedades, r.novedad_otro), r.observaciones ?? ''].filter(Boolean).join(' · ');
-            return [fechaCorta(f), diaCorto(f), r.recibo ?? '—', r.lectura_inicial, r.lectura_final, r.trabajado, r.operador?.nombre ?? '', nota, ESTADOS[r.estado] ?? r.estado, ...items.celdas(r), ''];
+            const nota = [r.hubo_standby ? 'Standby' : '', textoActividad(r.actividad, r.actividad_otra), textoNovedades(r.novedades, r.novedad_otro), r.observaciones ?? '', r.hecho_por ? `Hecho en el panel por ${r.hecho_por.nombre}` : ''].filter(Boolean).join(' · ');
+            return [fechaCorta(f), diaCorto(f), textoRecibo('control', r), r.lectura_inicial, r.lectura_final, r.trabajado, r.operador?.nombre ?? '', nota, ESTADOS[r.estado] ?? r.estado, ...items.celdas(r), ''];
           }),
         totales: [['Total', '', '', m.inicial, m.final, m.trabajado, `${m.diasConRegistro} ${m.diasConRegistro === 1 ? 'día' : 'días'}`, '', '', ...items.columnas.map(() => ''), '']],
       })),
@@ -231,19 +224,22 @@ export function hojasGeneral(d: DatosGeneral, g: General): HojaGeneral[] {
   if (g.tanqueos.length > 0) {
     const items = itemsParaExcel(d.campos, 'tanqueo', g.tanqueos);
     const relleno = Array.from({ length: 5 + items.columnas.length + 1 }, () => '');
-    const noHyn = g.tanqueos.filter((t) => t.pagado_hyn !== true);
+    // Sin marcar no se le carga a nadie: va en su propio renglón hasta que la administradora lo defina.
+    const deQuien = (titulo: string, pago: TotalPago, pagado: boolean | null): Celda[] =>
+      [titulo, '', '', '', '', '', gal(pago.galones), null, pesos(pago.valor), null, `Recibos: ${recibos(g.tanqueos.filter((t) => t.pagado_hyn === pagado))}`, ...relleno.slice(2)];
     hojas.push({
       nombre: 'Combustible',
       bloques: [{
-        columnas: [col('Fecha'), col('Día', 6), col('Recibo', 10), col('Código', 10), col('Máquina o vehículo', 24), col('Galones', 10, 'numero'), col('Precio galón', 12, 'pesos'), col('Valor total', 14, 'pesos'), col('Horómetro o km', 13, 'numero'), col('Entregado por', 20), col('Recibido por', 20), col('Observaciones', 30), col('Quién pagó', 12), ...items.columnas, VERIFICADO],
+        columnas: [col('Fecha'), col('Día', 6), col('Recibo', 10), col('Código', 10), col('Máquina o vehículo', 24), col('Ciudad', 14), col('Galones', 10, 'numero'), col('Precio galón', 12, 'pesos'), col('Valor total', 14, 'pesos'), col('Horómetro o km', 13, 'numero'), col('Entregado por', 20), col('Recibido por', 20), col('Observaciones', 30), col('Quién pagó', 12), ...items.columnas, VERIFICADO],
         filas: g.tanqueos.map((t) => {
           const v = valorDe(t);
-          return [fechaCorta(t.fecha), diaCorto(t.fecha), t.recibo ?? '—', t.equipo?.codigo ?? '—', t.equipo ? [t.equipo.tipo, t.equipo.placa].filter(Boolean).join(' ') : 'Bodega', Number(t.galones), t.precio_galon === null ? null : Number(t.precio_galon), v === null ? null : pesos(v), t.lectura === null ? null : Number(t.lectura), t.despachador?.nombre ?? '', textoReceptor(t), t.motivo_revision ?? '', textoPago(t.pagado_hyn), ...items.celdas(t), ''];
+          return [fechaCorta(t.fecha), diaCorto(t.fecha), textoRecibo('tanqueo', t), t.equipo?.codigo ?? '—', t.equipo ? [t.equipo.tipo, t.equipo.placa].filter(Boolean).join(' ') : 'Bodega', t.ciudad ?? '', Number(t.galones), t.precio_galon === null ? null : Number(t.precio_galon), v === null ? null : pesos(v), t.lectura === null ? null : Number(t.lectura), t.despachador?.nombre ?? '', textoReceptor(t), t.motivo_revision ?? '', textoPago(t.pagado_hyn), ...items.celdas(t), ''];
         }),
         totales: [
-          ['Total', '', '', '', '', gal(g.pago.total.galones), null, pesos(g.pago.total.valor), null, ...relleno.slice(1)],
-          ['Pagado por H&N', '', '', '', '', gal(g.pago.hyn.galones), null, pesos(g.pago.hyn.valor), null, `Recibos: ${recibos(g.tanqueos.filter((t) => t.pagado_hyn === true))}`, ...relleno.slice(2)],
-          ['Sin lo pagado por H&N', '', '', '', '', gal(g.pago.total.galones - g.pago.hyn.galones), null, pesos(g.pago.total.valor - g.pago.hyn.valor), null, `Recibos: ${recibos(noHyn)}`, ...relleno.slice(2)],
+          ['Total', '', '', '', '', '', gal(g.pago.total.galones), null, pesos(g.pago.total.valor), null, ...relleno.slice(1)],
+          deQuien('Pagado por H&N', g.pago.hyn, true),
+          deQuien('Por cobrar', g.pago.porCobrar, false),
+          ...(g.pago.sinMarcar.tanqueos > 0 ? [deQuien('Sin marcar quién pagó', g.pago.sinMarcar, null)] : []),
         ],
       }],
     });
@@ -255,7 +251,7 @@ export function hojasGeneral(d: DatosGeneral, g: General): HojaGeneral[] {
       nombre: 'Viajes',
       bloques: [{
         columnas: [col('Fecha'), col('Día', 6), col('Recibo', 10), col('Cantera u origen', 20), col('Descargue', 20), col('Material', 24), col('Código', 10), col('Placa', 10), col('Viajes', 8), col('m³', 8, 'numero'), col('Conductor', 22), col('Estado', 11), ...items.columnas, VERIFICADO],
-        filas: g.viajes.map((v) => [fechaCorta(v.fecha), diaCorto(v.fecha), v.recibo ?? '—', textoOrigen(v), v.punto_descargue ?? v.obra?.nombre ?? '—', textoMaterial(v), v.equipo?.codigo ?? '', v.equipo?.placa ?? '', 1, Number(v.m3), v.conductor?.nombre ?? '', ESTADOS[v.estado] ?? v.estado, ...items.celdas(v), '']),
+        filas: g.viajes.map((v) => [fechaCorta(v.fecha), diaCorto(v.fecha), textoRecibo('viaje', v), textoOrigen(v), v.punto_descargue ?? v.obra?.nombre ?? '—', textoMaterial(v), v.equipo?.codigo ?? '', v.equipo?.placa ?? '', 1, Number(v.m3), v.conductor?.nombre ?? '', ESTADOS[v.estado] ?? v.estado, ...items.celdas(v), '']),
         totales: [['Total', '', '', '', '', '', '', '', g.viajes.length, redondo(suma(g.viajes.map((v) => Number(v.m3))), 2), '', '', ...items.columnas.map(() => ''), '']],
       }],
     });

@@ -6,6 +6,7 @@ import 'package:campo/core/cola/cola_salida_repository.dart';
 import 'package:campo/core/datos_campo/asignacion_campo.dart';
 import 'package:campo/core/db/app_database.dart';
 import 'package:campo/core/providers.dart';
+import 'package:campo/features/items/campos_formulario.dart';
 import 'package:campo/features/viajes/viaje_form_page.dart';
 import 'package:campo/features/viajes/viaje_providers.dart';
 import 'package:campo/features/viajes/viaje_repository.dart';
@@ -18,7 +19,8 @@ class _CapturaFalsa extends CapturaAdjuntos {
   @override
   Future<String?> foto() async => '/falsa/foto.jpg';
   @override
-  Future<String?> firma(BuildContext context, {required String titulo}) async => '/falsa/firma.png';
+  Future<String?> firma(BuildContext context, {required String titulo}) async =>
+      titulo == 'Su firma' ? '/falsa/conductor.png' : '/falsa/firma.png';
   @override
   Future<void> descartar(String? ruta) async {}
 }
@@ -49,7 +51,7 @@ void main() {
   });
   tearDown(() => db.close());
 
-  Future<void> abrir(WidgetTester tester) async {
+  Future<void> abrir(WidgetTester tester, {List<CampoFormulario> campos = const []}) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.reset);
@@ -66,10 +68,11 @@ void main() {
             body: TextButton(
               onPressed: () async {
                 resultado = await Navigator.of(context).push<SalidaViaje>(MaterialPageRoute(
-                  builder: (_) => const ViajeFormPage(
+                  builder: (_) => ViajeFormPage(
                     asignacion: asignacion,
-                    materiales: [Opcion(3, 'Zahorra')],
-                    canteras: ['Obra', 'Arroyo Hondo'],
+                    materiales: const [Opcion(3, 'Zahorra')],
+                    canteras: const ['Obra', 'Arroyo Hondo'],
+                    campos: campos,
                   ),
                 ));
               },
@@ -114,6 +117,29 @@ void main() {
     expect(await cola.pendientes(), isEmpty);
   });
 
+  testWidgets('ítem obligatorio vacío: no envía el viaje y dice cuál falta', (tester) async {
+    await abrir(tester, campos: const [
+      CampoFormulario(id: 'i1', etiqueta: 'Peaje', tipo: TipoCampo.siNo, obligatorio: true),
+    ]);
+    await tester.tap(find.byKey(const Key('material')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Zahorra').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('m3')), '7,5');
+    await tester.enterText(find.byKey(const Key('receptor')), 'Pedro');
+    for (var toque = 0; toque < 2; toque++) {
+      await tester.tap(find.byKey(const Key('guardar')));
+      await tester.pumpAndSettle();
+      expect(error(tester), 'Falta responder: Peaje.');
+    }
+    expect(find.text('Falta responder').hitTestable(), findsOneWidget);
+    expect(await cola.pendientes(), isEmpty);
+    // A medias sí se puede dejar en el celular.
+    await tester.tap(find.byKey(const Key('borrador')));
+    await tester.pumpAndSettle();
+    expect(resultado, SalidaViaje.borrador);
+  });
+
   testWidgets('con firma guarda en la cola y vuelve', (tester) async {
     await abrir(tester);
     await tester.tap(find.byKey(const Key('material')));
@@ -130,6 +156,12 @@ void main() {
     await tester.tap(find.byKey(const Key('firmar')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('guardar')));
+    await tester.pump();
+    expect(error(tester), 'Falta su firma.');
+    await tester.ensureVisible(find.byKey(const Key('firmar-propia')));
+    await tester.tap(find.byKey(const Key('firmar-propia')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('guardar')));
     await tester.pumpAndSettle();
 
     expect(resultado, SalidaViaje.enviado);
@@ -141,7 +173,8 @@ void main() {
     expect(p['recibo'], '2040');
     expect(p['obra_id'], 'o1');
     final adj = await db.select(db.adjuntosPendientes).get();
-    expect(adj.single.categoria, 'firma');
+    expect({for (final a in adj) '${a.categoria} ${a.orden}': a.ruta},
+        {'firma 1': '/falsa/firma.png', 'firma 2': '/falsa/conductor.png'});
   });
 
   testWidgets('Guardar y seguir deja el cargue en el celular sin enviarlo', (tester) async {

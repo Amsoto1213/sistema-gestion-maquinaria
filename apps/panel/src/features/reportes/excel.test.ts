@@ -5,7 +5,7 @@ vi.mock('../../lib/supabase', () => ({ supabase: {} }));
 
 import type { ReporteDiarioFila } from './consulta';
 import { COLUMNAS_EXCEL, filasParaExcel } from './excel';
-import { faltaFirmaObra } from './formato';
+import { faltaFirmaObra, textoRecibo } from './formato';
 
 const base: ReporteDiarioFila = {
   id: 'r-1',
@@ -15,6 +15,7 @@ const base: ReporteDiarioFila = {
   lectura_final: 1008.5,
   trabajado: 8.5,
   hubo_standby: true,
+  numero: 12,
   novedades: ['pinchado', 'otro'],
   novedad_otro: 'Manguera suelta',
   observaciones: null,
@@ -29,11 +30,25 @@ const base: ReporteDiarioFila = {
   actividad_otra: null,
   recibo: '3094',
   datos_extra: {},
+  hecho_por: null,
+  cuenta_id: null,
   actividad: { nombre: 'Excavación' },
-  equipo: { id: 'e1', codigo: 'EXC-1', tipo: 'Excavadora', marca: 'HITACHI', linea: 'ZX210', unidad: 'h', tarifa: { tarifa_hora: 140000 } },
-  obra: { nombre: 'Obra Prueba', responsable: 'Ing. Pérez', contratista: 'UT SLG 23' },
-  operador: { nombre: 'Fredy', usuario: 'fredy' },
+  equipo: { id: 'e1', codigo: 'EXC-1', tipo: 'Excavadora', marca: 'HITACHI', linea: 'ZX210', placa: null, serie: 'S-1', unidad: 'h', tarifa: { tarifa_hora: 140000 } },
+  obra: { nombre: 'Obra Prueba', direccion: null, responsable: 'Ing. Pérez', contratista: 'UT SLG 23' },
+  operador: { nombre: 'Fredy', usuario: 'fredy', cedula: null },
 };
+
+describe('número propio y standby (HU-38)', () => {
+  it('manda el recibo en papel; si no hay, el número del servidor', () => {
+    expect(textoRecibo('control', base)).toBe('3094');
+    expect(textoRecibo('control', { ...base, recibo: null })).toBe('H-0012');
+    expect(textoRecibo('viaje', { recibo: '', numero: 12345 })).toBe('V-12345');
+    // Una cuenta guardada antes de la HU-38 no trae número.
+    expect(textoRecibo('viaje', { recibo: null })).toBe('—');
+  });
+  it('las horas solo si las escribieron', () => {
+  });
+});
 
 describe('filasParaExcel', () => {
   it('una fila con tantas celdas como columnas', () => {

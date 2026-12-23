@@ -13,6 +13,7 @@ import { TablaControlDiario } from './TablaControlDiario';
 import { traerPaginaViajes, traerTodoViajes, type ViajeFila } from '../viajes/consulta';
 import { descargarExcelViajes } from '../viajes/excel';
 import { TablaViajes } from '../viajes/TablaViajes';
+import { ControlesFaltantes } from '../faltantes/ControlesFaltantes';
 import { PedidosCombustible } from '../tanqueos/PedidosCombustible';
 import { traerPaginaTanqueos, traerTodoTanqueos, type TanqueoFila } from '../tanqueos/consulta';
 import { descargarExcelTanqueos } from '../tanqueos/excel';
@@ -125,6 +126,7 @@ export function ReportesPage() {
       <main className="p-6">
         <AvisosEnvio />
         <PedidosCombustible />
+        {!esPreop && !esViajes && !esTanqueos && <ControlesFaltantes />}
         {/*
           Filtros a la izquierda (los que dependen del tipo van al final) y
           acciones en un bloque fijo a la derecha: los botones no se mueven

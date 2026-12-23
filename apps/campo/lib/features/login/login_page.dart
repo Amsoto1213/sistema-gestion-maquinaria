@@ -1,15 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../core/datos_campo/datos_campo_repository.dart';
 import '../../core/providers.dart';
 import '../../core/supabase/usuario.dart';
 import '../../core/tema/marca_hyn.dart';
-import '../inicio/destino.dart';
-import '../control_diario/control_diario_page.dart';
-import '../inicio/pantalla_simple.dart';
-import '../tanqueos/inicio_combustible_page.dart';
-import '../viajes/inicio_conductor_page.dart';
+import '../inicio/app_router_gate.dart';
+
+/// Por qué no se pudo entrar, en palabras. Decir "clave incorrecta" cuando lo
+/// que falla es la señal hace que la persona pruebe claves en vano.
+String mensajeDeEntrada(Object error) {
+  if (error is AuthRetryableFetchException || error is! AuthException) {
+    return 'No se pudo entrar. Revise la señal e intente de nuevo.';
+  }
+  if (error.code == 'user_banned') return 'Este usuario está desactivado. Hable con la administradora.';
+  if (error.statusCode == '429') return 'Muchos intentos seguidos. Espere un minuto.';
+  if (error.code == 'invalid_credentials' || error.statusCode == '400') return 'Usuario o clave incorrectos';
+  return 'No se pudo entrar. Intente de nuevo.';
+}
 
 /// Pantalla de usuario y clave. Sin correo (CLAUDE.md regla 6): la persona
 /// solo ve su usuario.
@@ -24,6 +32,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   final _usuarioCtrl = TextEditingController();
   final _claveCtrl = TextEditingController();
   bool _cargando = false;
+  bool _verClave = false;
   String? _error;
 
   @override
@@ -51,54 +60,20 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         });
       }
       return;
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         setState(() {
-          _error = 'Usuario o clave incorrectos';
+          _error = mensajeDeEntrada(e);
           _cargando = false;
         });
       }
       return;
     }
 
-    // Ya hay sesión: entrar siempre necesitó red, así que de una vez se
-    // trae y cachea datos_campo. Si justo ahora falla, se usa lo que ya
-    // hubiera guardado (no debería pasar en un primer login).
-    final repo = ref.read(datosCampoRepositoryProvider);
-    Map<String, dynamic>? datos;
-    try {
-      datos = await repo.refrescar();
-    } catch (_) {
-      datos = await repo.leerCache();
-    }
     if (!mounted) return;
-    setState(() => _cargando = false);
-    _irA(decidirDestino(haySesion: true, rol: DatosCampoRepository.rolDe(datos)));
-  }
-
-  void _irA(Destino destino) {
-    final Widget pantalla = switch (destino) {
-      Destino.controlDiario => const ControlDiarioPage(),
-      Destino.conductor => const InicioConductorPage(),
-      Destino.combustible => const InicioCombustiblePage(),
-      Destino.panelAdmin => const PantallaSimple(
-          titulo: 'Panel web',
-          mensaje:
-              'Entre al panel desde un computador: esta app es para el equipo de campo.',
-        ),
-      Destino.proximamente => const PantallaSimple(
-          titulo: 'Próximamente',
-          mensaje: 'Esta pantalla llega en un sprint futuro.',
-        ),
-      Destino.sinDatosSinSenal || Destino.login => const PantallaSimple(
-          titulo: 'Sin datos',
-          mensaje:
-              'No se pudo traer su información. Verifique la señal e intente entrar de nuevo.',
-        ),
-    };
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => pantalla),
-    );
+    // La puerta trae los datos de esta persona y abre su pantalla, con la
+    // pestaña de tanqueo si tiene permiso.
+    Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => const AppRouterGate()));
   }
 
   @override
@@ -124,8 +99,20 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   const SizedBox(height: 16),
                   TextField(
                     controller: _claveCtrl,
-                    decoration: const InputDecoration(labelText: 'Clave'),
-                    obscureText: true,
+                    key: const Key('clave'),
+                    decoration: InputDecoration(
+                      labelText: 'Clave',
+                      suffixIcon: IconButton(
+                        key: const Key('ver-clave'),
+                        onPressed: () => setState(() => _verClave = !_verClave),
+                        icon: Icon(_verClave ? Icons.visibility_off : Icons.visibility),
+                        tooltip: _verClave ? 'Ocultar la clave' : 'Ver la clave',
+                      ),
+                    ),
+                    obscureText: !_verClave,
+                    // A la vista, el teclado no debe corregirla ni aprenderla.
+                    autocorrect: false,
+                    enableSuggestions: false,
                     onSubmitted: (_) => _entrar(),
                   ),
                   if (_error != null) ...[

@@ -11,14 +11,17 @@ import {
   type ConItems,
   type Formulario,
 } from "../formularios/formularios";
+import { traerCatalogos } from "../reportes/consulta";
 import {
   armarCambios,
   CAMPOS,
+  conValorTotal,
   corregir,
   etiquetaCampo,
   textoValor,
   traerCambios,
   validarMotivo,
+  valorAMano,
   valoresDe,
   type Original,
   type TablaReporte,
@@ -41,6 +44,12 @@ const FORMULARIO: Record<TablaReporte, Formulario> = {
   reportes_diarios: "control_diario",
   tanqueos: "tanqueo",
   viajes_material: "viaje",
+};
+
+const consultaCatalogos = {
+  queryKey: ["catalogos"],
+  queryFn: traerCatalogos,
+  staleTime: 5 * 60_000,
 };
 
 /** Un ítem configurable (HU-33): lo que respondieron, editable con motivo. */
@@ -103,10 +112,12 @@ function HistorialCambios({
   tabla,
   id,
   items,
+  nombres,
 }: {
   tabla: TablaReporte;
   id: string;
   items: Item[];
+  nombres: ReadonlyMap<string, string>;
 }) {
   const c = useQuery({
     queryKey: ["cambios", tabla, id],
@@ -133,7 +144,7 @@ function HistorialCambios({
           {x.campos
             .map(
               (f) =>
-                `${items.find((x) => x.id === f.campo)?.etiqueta ?? etiquetaCampo(tabla, f.campo)} de ${textoValor(f.campo, f.antes)} a ${textoValor(f.campo, f.despues)}`,
+                `${items.find((x) => x.id === f.campo)?.etiqueta ?? etiquetaCampo(tabla, f.campo)} de ${textoValor(f.campo, f.antes, nombres)} a ${textoValor(f.campo, f.despues, nombres)}`,
             )
             .join("; ")}
         </li>
@@ -156,6 +167,19 @@ export function CorreccionReporte({
   const cliente = useQueryClient();
   const [valores, setValores] = useState(() => valoresDe(tabla, reporte));
   const todos = useQuery(consultaCampos);
+  // Máquinas y obras solo se piden si este reporte las deja corregir.
+  const catalogos = useQuery({
+    ...consultaCatalogos,
+    enabled: CAMPOS[tabla].some((c) => typeof c.opciones === "string"),
+  });
+  const nombres = new Map(
+    [
+      ...(catalogos.data?.equipos ?? []),
+      ...(catalogos.data?.obras ?? []),
+    ].map((o) => [o.id, o.etiqueta]),
+  );
+  // Un valor total escrito a mano no se toca al cambiar galones o precio.
+  const [aMano, setAMano] = useState(() => valorAMano(reporte));
   const items = camposDelReporte(todos.data ?? [], FORMULARIO[tabla], reporte);
   // Solo lo que la persona cambió; lo demás se lee del reporte.
   const [editados, setEditados] = useState<Record<string, string>>({});
@@ -205,11 +229,19 @@ export function CorreccionReporte({
     ),
   });
 
-  const poner = (campo: string, v: string) => (
-    setError(null),
-    setHecho(null),
-    setValores((x) => ({ ...x, [campo]: v }))
-  );
+  const poner = (campo: string, v: string) => {
+    setError(null);
+    setHecho(null);
+    if (campo === "valor_cop") setAMano(v.trim() !== "");
+    const recalcular =
+      tabla === "tanqueos" &&
+      !aMano &&
+      (campo === "galones" || campo === "precio_galon");
+    setValores((x) => {
+      const n = { ...x, [campo]: v };
+      return recalcular ? conValorTotal(n) : n;
+    });
+  };
 
   return (
     <div className="space-y-3 rounded-md border border-slate-300 bg-white p-3">
@@ -239,6 +271,29 @@ export function CorreccionReporte({
                 <option value="si">H&N</option>
                 <option value="no">Por cobrar</option>
               </select>
+            ) : c.tipo === "lista" ? (
+              <select
+                className={entrada}
+                disabled={
+                  anulado ||
+                  (typeof c.opciones === "string" && !catalogos.data)
+                }
+                value={valores[c.campo]}
+                onChange={(e) => poner(c.campo, e.target.value)}
+              >
+                {c.vacio && <option value="">{c.vacio}</option>}
+                {(typeof c.opciones === "string"
+                  ? (catalogos.data?.[c.opciones] ?? []).map((o) => [
+                      o.id,
+                      o.etiqueta,
+                    ])
+                  : (c.opciones ?? [])
+                ).map(([v, t]) => (
+                  <option key={v} value={v}>
+                    {t}
+                  </option>
+                ))}
+              </select>
             ) : (
               <input
                 className={entrada}
@@ -251,6 +306,11 @@ export function CorreccionReporte({
           </label>
         ))}
       </div>
+      {catalogos.isError && (
+        <p className="text-sm text-red-600">
+          No se pudieron cargar las máquinas y las obras.
+        </p>
+      )}
       {todos.isError && (
         <p className="text-sm text-red-600">{todos.error.message}</p>
       )}
@@ -322,6 +382,7 @@ export function CorreccionReporte({
         tabla={tabla}
         id={reporte.id}
         items={todos.data ?? []}
+        nombres={nombres}
       />
     </div>
   );

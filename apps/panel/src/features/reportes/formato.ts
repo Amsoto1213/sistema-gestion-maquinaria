@@ -59,3 +59,13 @@ export function fechaCorta(fecha: string): string {
 export function faltaFirmaObra(r: { representante_firmado_en: string | null; estado: string }): boolean {
   return r.representante_firmado_en === null && r.estado !== 'anulado';
 }
+
+const LETRA = { control: 'H', viaje: 'V', tanqueo: 'T' } as const;
+
+/**
+ * Número con que se cita un reporte (HU-38): el del recibo en papel si lo trae;
+ * si no, el que le puso el servidor (H horas, V viaje, T tanqueo), que no cambia.
+ */
+export function textoRecibo(tipo: keyof typeof LETRA, r: { recibo: string | null; numero?: number | null }): string {
+  return r.recibo || (r.numero ? `${LETRA[tipo]}-${String(r.numero).padStart(4, '0')}` : '—');
+}

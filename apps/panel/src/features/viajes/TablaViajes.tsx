@@ -3,11 +3,11 @@ import { Fragment, useState } from 'react';
 import { CorreccionReporte } from '../correcciones/CorreccionReporte';
 import { EvidenciasReporte } from '../evidencias/EvidenciasReporte';
 import type { Filtros } from '../reportes/filtros';
-import { ESTADOS, fechaCorta, horaColombia } from '../reportes/formato';
+import { ESTADOS, fechaCorta, horaColombia, textoRecibo } from '../reportes/formato';
 import { traerResumenViajes, type ViajeFila } from './consulta';
 import { horaSola, m3Texto, textoMaterial } from './formato';
 
-const COLUMNAS = ['Fecha', 'Obra', 'Volqueta', 'Conductor', 'Material', 'm³', 'Cargue', 'Descargue', 'Recibió', 'Estado', 'Recibido'];
+const COLUMNAS = ['Fecha', 'Recibo', 'Obra', 'Volqueta', 'Conductor', 'Material', 'm³', 'Cargue', 'Descargue', 'Recibió', 'Estado', 'Recibido'];
 
 /** Viajes de volqueta (HU-15): resumen del día por conductor y obra, y el detalle de cada viaje. */
 export function TablaViajes({ filas, filtros, atenuada }: { filas: ViajeFila[]; filtros: Filtros; atenuada: boolean }) {
@@ -73,6 +73,7 @@ export function TablaViajes({ filas, filtros, atenuada }: { filas: ViajeFila[]; 
                   </button>
                 </td>
                 <td className="px-3 py-2 whitespace-nowrap">{fechaCorta(v.fecha)}</td>
+                <td className="px-3 py-2 whitespace-nowrap text-slate-600">{textoRecibo('viaje', v)}</td>
                 <td className="px-3 py-2">{v.obra?.nombre ?? '—'}</td>
                 <td className="px-3 py-2 whitespace-nowrap" title={v.equipo?.placa ?? undefined}>{v.equipo?.codigo}</td>
                 <td className="px-3 py-2">{v.conductor?.nombre}</td>
@@ -97,10 +98,10 @@ export function TablaViajes({ filas, filtros, atenuada }: { filas: ViajeFila[]; 
                   <td />
                   <td colSpan={COLUMNAS.length} className="space-y-2 px-3 py-3 text-sm">
                     <p className="text-slate-700">
-                      Cantera: {v.cantera || '—'} · Remisión: {v.recibo || '—'} · Cargue en: {v.punto_cargue || '—'} · Descargue en: {v.punto_descargue || '—'}
+                      Cantera: {v.cantera || '—'} · Remisión en papel: {v.recibo || '—'} · Cargue en: {v.punto_cargue || '—'} · Descargue en: {v.punto_descargue || '—'}
                     </p>
                     {v.observaciones && <p className="text-slate-700">Observaciones: {v.observaciones}</p>}
-                    <EvidenciasReporte clientId={v.client_id} etiquetaFirma="Firma de quien recibe" />
+                    <EvidenciasReporte clientId={v.client_id} quienReporta="Firma del conductor" />
                     <CorreccionReporte tabla="viajes_material" reporte={v} />
                   </td>
                 </tr>

@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:campo/core/adjuntos/adjuntos_repository.dart';
 import 'package:campo/core/adjuntos/captura.dart';
 import 'package:campo/core/cola/cola_salida_repository.dart';
+import 'package:campo/core/cola/espera_envio.dart';
 import 'package:campo/core/db/app_database.dart';
 import 'package:campo/core/providers.dart';
 import 'package:campo/features/items/campos_formulario.dart';
@@ -41,18 +43,25 @@ void main() {
   });
   tearDown(() => db.close());
 
-  Future<void> abrir(WidgetTester tester, EquipoTanqueo e, {List<CampoFormulario> campos = const []}) async {
+  Future<void> abrir(WidgetTester tester, EquipoTanqueo e, {List<CampoFormulario> campos = const [], List<ObraBodega> obras = const [], Future<void> Function()? vaciar}) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(ProviderScope(
       overrides: [
         tanqueoRepositoryProvider.overrideWithValue(TanqueoRepository(
-            cola: cola, vaciarCola: () async => throw Exception('sin señal'), adjuntos: AdjuntosRepository(db))),
+            cola: cola, vaciarCola: vaciar ?? () async => throw Exception('sin señal'), adjuntos: AdjuntosRepository(db))),
         capturaAdjuntosProvider.overrideWithValue(_CapturaFalsa()),
       ],
-      child: MaterialApp(home: TanqueoFormPage(equipo: e, despachadoPor: 'comb-1', campos: campos)),
+      child: MaterialApp(home: TanqueoFormPage(equipo: e, despachadoPor: 'comb-1', campos: campos, obras: obras)),
     ));
+  }
+
+  Future<void> firmarPropia(WidgetTester tester) async {
+    await tester.scrollUntilVisible(find.byKey(const Key('firmar-propia')), 200, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.byKey(const Key('firmar-propia')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('firmar-propia')));
   }
 
   /// La firma queda abajo en la lista: se baja hasta verla, como en el celular.
@@ -61,6 +70,8 @@ void main() {
     await tester.ensureVisible(find.byKey(const Key('firmar')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('firmar')));
+    await tester.pumpAndSettle();
+    await firmarPropia(tester);
   }
 
   String error(WidgetTester tester) => tester.widget<Text>(find.byKey(const Key('error'))).data ?? '';
@@ -82,6 +93,10 @@ void main() {
     await tester.enterText(find.byKey(const Key('precio')), '10880');
     await tester.tap(find.byKey(const Key('guardar')));
     await tester.pump();
+    expect(error(tester), 'Escriba la ciudad del combustible.');
+    await tester.enterText(find.byKey(const Key('ciudad')), ' Mahates ');
+    await tester.tap(find.byKey(const Key('guardar')));
+    await tester.pump();
     expect(error(tester), 'Falta la firma de quien recibe.');
     await firmar(tester);
     await tester.pumpAndSettle();
@@ -92,63 +107,84 @@ void main() {
     expect(p['galones'], 35.5);
     expect(p['entregado_a_id'], 'op-1');
     expect(p['precio_galon'], 10880);
-    expect(p.containsKey('pagado_hyn'), isFalse, reason: 'sin marcar no se manda');
+    expect(p['ciudad'], 'Mahates');
+    expect(find.textContaining('pagó'), findsNothing, reason: 'quién pagó lo pone la administradora');
+    expect(p.containsKey('pagado_hyn'), isFalse);
   });
 
-  testWidgets('quién pagó: se marca, se quita y viaja en el tanqueo', (tester) async {
-    await abrir(tester, rana);
-    await tester.enterText(find.byKey(const Key('galones')), '2');
-    await tester.enterText(find.byKey(const Key('precio')), '15000');
-    await tester.enterText(find.byKey(const Key('recibe')), 'Pedro');
-    await tester.ensureVisible(find.byKey(const Key('quien-pago')));
-    await tester.tap(find.text('H&N'));
-    await tester.pump();
-    await tester.tap(find.text('H&N'));
-    await tester.pump();
-    expect(tester.widget<SegmentedButton<bool>>(find.byKey(const Key('quien-pago'))).selected, isEmpty);
-    await tester.tap(find.text('Lo cobran después'));
-    await tester.pump();
-    await firmar(tester);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('guardar')));
-    await tester.pumpAndSettle();
-    final p = jsonDecode((await cola.pendientes()).single.payload) as Map<String, dynamic>;
-    expect(p['pagado_hyn'], false);
-  });
-
-  testWidgets('ítem obligatorio sin responder: avisa una vez y el tanqueo sale igual', (tester) async {
+  testWidgets('ítem obligatorio sin responder: no guarda, lleva hasta él y luego sale con un toque', (tester) async {
     await abrir(tester, rana, campos: const [
       CampoFormulario(id: 'i1', etiqueta: 'Bomba', tipo: TipoCampo.texto, obligatorio: true),
       CampoFormulario(id: 'i2', etiqueta: 'Factura', tipo: TipoCampo.numero),
     ]);
     await tester.enterText(find.byKey(const Key('galones')), '2');
     await tester.enterText(find.byKey(const Key('precio')), '15000');
+    await tester.enterText(find.byKey(const Key('ciudad')), 'Cartagena');
     await tester.scrollUntilVisible(find.byKey(const Key('item-i2')), 200, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('item-i2')), '140');
     await tester.pumpAndSettle();
     expect(find.text('140'), findsOneWidget);
+    expect(find.text('Falta responder'), findsNothing);
     await tester.scrollUntilVisible(find.byKey(const Key('recibe')), 200, scrollable: find.byType(Scrollable).first);
     await tester.enterText(find.byKey(const Key('recibe')), 'Pedro');
     await firmar(tester);
     await tester.pumpAndSettle();
     final boton = tester.getTopLeft(find.byKey(const Key('guardar')));
-    await tester.tap(find.byKey(const Key('guardar')));
-    await tester.pump();
-    expect(error(tester), startsWith('Falta: Bomba'));
+    for (var toque = 0; toque < 2; toque++) {
+      await tester.tap(find.byKey(const Key('guardar')));
+      await tester.pumpAndSettle();
+      expect(error(tester), 'Falta responder: Bomba.');
+      expect(await cola.pendientes(), isEmpty);
+    }
+    expect(find.text('Falta responder').hitTestable(), findsOneWidget);
+    expect(find.byKey(const Key('item-i1')).hitTestable(), findsOneWidget);
     expect(tester.getTopLeft(find.byKey(const Key('guardar'))), boton);
+    await tester.enterText(find.byKey(const Key('item-i1')), 'Mahates');
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('guardar')));
     await tester.pumpAndSettle();
     final p = jsonDecode((await cola.pendientes()).single.payload) as Map<String, dynamic>;
-    expect(p['datos_extra'], {'i2': 140});
+    expect(p['datos_extra'], {'i1': 'Mahates', 'i2': 140});
   });
 
-  testWidgets('bodega: sin horómetro, sin máquina y en la obra del encargado', (tester) async {
-    await abrir(tester, const EquipoTanqueo.bodega(obraId: 'o1'));
+  const obras = [(id: 'o1', nombre: 'Mahates'), (id: 'o2', nombre: 'San Jacinto')];
+
+  testWidgets('bodega: sin obra no guarda; se escoge y viaja', (tester) async {
+    await abrir(tester, const EquipoTanqueo.bodega(obraId: null), obras: obras);
+    await tester.tap(find.byKey(const Key('guardar')));
+    await tester.pump();
+    expect(find.text('Escoja la obra.'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('obra-bodega')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('San Jacinto').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('galones')), '40');
+    await tester.enterText(find.byKey(const Key('precio')), '11170');
+    await tester.enterText(find.byKey(const Key('ciudad')), 'Cartagena');
+    await tester.enterText(find.byKey(const Key('recibe')), 'Antonio');
+    await firmar(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('guardar')));
+    await tester.pumpAndSettle();
+    final p = jsonDecode((await cola.pendientes()).single.payload) as Map<String, dynamic>;
+    expect(p['equipo_id'], isNull);
+    expect(p['obra_id'], 'o2');
+  });
+
+  testWidgets('con máquina no se pregunta la obra', (tester) async {
+    await abrir(tester, mayor, obras: obras);
+    expect(find.byKey(const Key('obra-bodega')), findsNothing);
+  });
+
+  testWidgets('bodega: sin horómetro, sin máquina y propone la obra del encargado', (tester) async {
+    await abrir(tester, const EquipoTanqueo.bodega(obraId: 'o1'), obras: obras);
+    expect(find.text('Mahates'), findsOneWidget);
     expect(find.text('Tanqueo · Bodega'), findsOneWidget);
     expect(find.byKey(const Key('lectura')), findsNothing);
     await tester.enterText(find.byKey(const Key('galones')), '40');
     await tester.enterText(find.byKey(const Key('precio')), '11170');
+    await tester.enterText(find.byKey(const Key('ciudad')), 'Cartagena');
     await tester.enterText(find.byKey(const Key('recibe')), 'Antonio');
     await firmar(tester);
     await tester.pumpAndSettle();
@@ -168,6 +204,7 @@ void main() {
     expect(find.byKey(const Key('lectura')), findsNothing);
     await tester.enterText(find.byKey(const Key('galones')), '20');
     await tester.enterText(find.byKey(const Key('precio')), '10880');
+    await tester.enterText(find.byKey(const Key('ciudad')), 'Cartagena');
     await firmar(tester);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('guardar')));
@@ -182,11 +219,19 @@ void main() {
     expect(find.byKey(const Key('lectura')), findsNothing);
     await tester.enterText(find.byKey(const Key('galones')), '2');
     await tester.enterText(find.byKey(const Key('precio')), '15990');
+    await tester.enterText(find.byKey(const Key('ciudad')), 'Cartagena');
     await tester.enterText(find.byKey(const Key('recibe')), 'Almacén');
     await tester.tap(find.byKey(const Key('sin-firma')));
     await tester.pump();
     await tester.tap(find.byKey(const Key('guardar')));
+    await tester.pump();
+    expect(error(tester), 'Falta su firma.');
+    await firmarPropia(tester);
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('guardar')));
+    await tester.pumpAndSettle();
+    final adj = await db.select(db.adjuntosPendientes).get();
+    expect(adj.single.orden, TanqueoRepository.ordenEncargado, reason: 'sin quien recibe, la del encargado no toma su lugar');
     final p = jsonDecode((await cola.pendientes()).single.payload) as Map<String, dynamic>;
     expect(p['lectura'], isNull);
     expect(p['equipo_id'], 'e3');
@@ -198,8 +243,9 @@ void main() {
     await tester.enterText(find.byKey(const Key('lectura')), '9515');
     await tester.enterText(find.byKey(const Key('galones')), '55,147');
     await tester.enterText(find.byKey(const Key('precio')), '10880');
+    await tester.enterText(find.byKey(const Key('ciudad')), 'Cartagena');
     await tester.pump();
-    expect(find.text('Valor: \$599.999 (galones × precio)'), findsOneWidget);
+    expect(find.text('Valor total: \$599.999 (galones × precio)'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('recibo')), '140');
     await firmar(tester);
     await tester.pumpAndSettle();
@@ -210,5 +256,24 @@ void main() {
     expect(p['precio_galon'], 10880);
     expect(p['valor_cop'], 599999);
     expect(p['recibo'], '140');
+  });
+
+  testWidgets('red lenta: un toque basta, el botón no se apaga y no se duplica', (tester) async {
+    await abrir(tester, rana, vaciar: () => Completer<void>().future); // la red nunca contesta
+    await tester.enterText(find.byKey(const Key('galones')), '2');
+    await tester.enterText(find.byKey(const Key('precio')), '15000');
+    await tester.enterText(find.byKey(const Key('ciudad')), 'Cartagena');
+    await tester.enterText(find.byKey(const Key('recibe')), 'Pedro');
+    await firmar(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('guardar')));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Guardando…'), findsOneWidget);
+    expect(tester.widget<FilledButton>(find.byKey(const Key('guardar'))).onPressed, isNotNull);
+    await tester.tap(find.byKey(const Key('guardar')));
+    await tester.pump(topeEsperaEnvio);
+    await tester.pumpAndSettle();
+    expect(find.byType(TanqueoFormPage), findsNothing);
+    expect(await cola.pendientes(), hasLength(1));
   });
 }

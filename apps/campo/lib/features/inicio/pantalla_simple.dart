@@ -3,9 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'cerrar_sesion.dart';
 
-/// Pantalla de un solo mensaje, con botón de salir. Para los roles sin
-/// formulario todavía (HU-01: "los demás roles ven 'próximamente'") y para
-/// el conductor/encargado/mecánico/admin mientras llegan sus historias.
+/// Pantalla de un solo mensaje, con botón de salir. Para quien no llena nada
+/// en la app (la administradora) o no tiene pantalla en esta versión.
 class PantallaSimple extends ConsumerWidget {
   const PantallaSimple({required this.titulo, required this.mensaje, super.key});
 

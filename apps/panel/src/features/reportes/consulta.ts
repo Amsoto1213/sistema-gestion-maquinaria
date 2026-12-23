@@ -8,13 +8,14 @@ export const MAX_EXPORTAR = 10_000;
 
 // Dos FK van a perfiles (operador y firmado_por): el embed nombra la del operador.
 const COLUMNAS = `
-  id, client_id, fecha, lectura_inicial, lectura_final, trabajado, hubo_standby,
+  id, client_id, fecha, lectura_inicial, lectura_final, trabajado, hubo_standby, numero,
   novedades, novedad_otro, observaciones, estado, motivo_revision,
-  firmado_en, representante_nombre, representante_cedula, representante_firmado_en, capturado_en, recibido_en, actividad_otra, recibo, datos_extra,
+  firmado_en, representante_nombre, representante_cedula, representante_firmado_en, capturado_en, recibido_en, actividad_otra, recibo, datos_extra, cuenta_id,
   actividad:actividades(nombre),
-  equipo:equipos(id, codigo, tipo, marca, linea, unidad, tarifa:tarifas_equipo(tarifa_hora)),
-  obra:obras(nombre, responsable, contratista),
-  operador:perfiles!reportes_diarios_operador_id_fkey(nombre, usuario)
+  equipo:equipos(id, codigo, tipo, marca, linea, unidad, placa, serie, tarifa:tarifas_equipo(tarifa_hora)),
+  obra:obras(nombre, direccion, responsable, contratista),
+  operador:perfiles!reportes_diarios_operador_id_fkey(nombre, usuario, cedula),
+  hecho_por:perfiles!reportes_diarios_hecho_por_fkey(nombre)
 `;
 
 function consultaBase(f: Filtros) {

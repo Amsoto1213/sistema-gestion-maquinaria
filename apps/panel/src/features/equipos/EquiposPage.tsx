@@ -201,6 +201,7 @@ function CambiarOperador({ e, personas, cerrar }: { e: Equipo; personas: Persona
             {personas.filter((p) => puedeManejar(e, p) || p.id === e.operadorId).map((p) => (
               <option key={p.id} value={p.id}>
                 {p.nombre}
+                {p.rol === 'mecanico' ? ' (mecánico)' : ''}
                 {p.maquina && p.maquina !== e.codigo ? ` · maneja ${p.maquina}` : ''}
               </option>
             ))}

@@ -1,3 +1,5 @@
+import 'package:flutter/widgets.dart';
+
 /// Ítems que la administradora agrega a un formulario (HU-33). Llegan en
 /// `datos_campo` y quedan en el caché: se llenan con o sin señal.
 enum TipoCampo { siNo, lista, numero, texto }
@@ -70,7 +72,11 @@ class RespuestasExtra {
   RespuestasExtra([Map<String, Object> iniciales = const {}]) : _valores = {...iniciales};
 
   final Map<String, Object> _valores;
-  String? _avisado;
+  final _claves = <String, GlobalKey>{};
+  bool _revisado = false;
+
+  /// Ubica el ítem en la pantalla, para poder llevar hasta él.
+  GlobalKey clave(String id) => _claves.putIfAbsent(id, GlobalKey.new);
 
   Object? operator [](String id) => _valores[id];
 
@@ -105,22 +111,43 @@ class RespuestasExtra {
   }
 
   /// El problema que hay que mostrar antes de enviar, o null si puede salir.
-  /// Un número mal escrito se corrige; un ítem obligatorio vacío solo se avisa
-  /// una vez: al tocar de nuevo, el reporte sale sin él (regla 3).
+  /// Un obligatorio vacío no deja enviar (decisión de H&N, 22-dic-2026). Solo
+  /// frena el celular: el servidor recibe lo que llegue de una app anterior.
   String? revisar(List<CampoFormulario> campos) {
+    _revisado = true;
     for (final c in campos) {
-      final v = _valores[c.id];
-      if (c.tipo == TipoCampo.numero && v is String && _numero(v) == null) {
-        return 'Revise ${c.etiqueta}: solo números.';
-      }
+      if (_malEscrito(c)) return 'Revise ${c.etiqueta}: solo números.';
+      if (_falta(c)) return 'Falta responder: ${c.etiqueta}.';
     }
-    final faltan = [for (final c in campos) if (c.obligatorio && _valores[c.id] == null) c.etiqueta];
-    if (faltan.isEmpty) return null;
-    final clave = faltan.join('|');
-    if (_avisado == clave) return null;
-    _avisado = clave;
-    final cuales = faltan.length == 1 ? faltan.first : '${faltan.first} y ${faltan.length - 1} más';
-    return 'Falta: $cuales. Si no lo tiene, toque otra vez.';
+    return null;
+  }
+
+  /// El aviso que va debajo del ítem, solo después de intentar enviar.
+  String? aviso(CampoFormulario c) => !_revisado
+      ? null
+      : _malEscrito(c)
+          ? 'Solo números'
+          : _falta(c)
+              ? 'Falta responder'
+              : null;
+
+  /// Lleva la pantalla al primer ítem con problema. No hace nada si no hay.
+  void llevarAlPendiente(List<CampoFormulario> campos) {
+    for (final c in campos) {
+      if (!_malEscrito(c) && !_falta(c)) continue;
+      final lugar = _claves[c.id]?.currentContext;
+      if (lugar != null) {
+        Scrollable.ensureVisible(lugar, alignment: 0.2, duration: const Duration(milliseconds: 300));
+      }
+      return;
+    }
+  }
+
+  bool _falta(CampoFormulario c) => c.obligatorio && _valores[c.id] == null;
+
+  bool _malEscrito(CampoFormulario c) {
+    final v = _valores[c.id];
+    return c.tipo == TipoCampo.numero && v is String && _numero(v) == null;
   }
 
   static double? _numero(String texto) {

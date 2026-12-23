@@ -59,8 +59,9 @@ export function esVehiculo(familia: string | null) {
   return familia === 'VC' || familia === 'VL';
 }
 
-/** Quién puede manejar el equipo: los vehículos, un conductor; las máquinas de trabajo, un operador. */
+/** Quién puede manejar el equipo: los vehículos, un conductor; las máquinas de trabajo, un operador; el mecánico, cualquiera. */
 export function puedeManejar(e: Pick<Equipo, 'vehiculo'>, p: Pick<PersonaCampo, 'rol'>) {
+  if (p.rol === 'mecanico') return true; // solo hace el preoperacional
   return e.vehiculo ? p.rol === 'volquetero' : p.rol === 'operador';
 }
 
@@ -256,15 +257,15 @@ export async function cambiarActivo(e: Equipo, activo: boolean) {
 
 // HU-06: operadores y conductores de las máquinas ----------------------------------------
 
-export type PersonaCampo = { id: string; nombre: string; rol: 'operador' | 'volquetero'; maquina: string | null };
+export type PersonaCampo = { id: string; nombre: string; rol: 'operador' | 'volquetero' | 'mecanico'; maquina: string | null };
 
-/** Operadores y conductores activos, con la máquina que manejan hoy (si manejan una). */
+/** Operadores, conductores y mecánicos activos, con la máquina que manejan hoy (si manejan una). */
 export async function traerPersonasCampo(equipos: Equipo[]): Promise<PersonaCampo[]> {
   const { data, error } = await supabase
     .from('perfiles')
     .select('id, nombre, rol')
     .eq('activo', true)
-    .in('rol', ['operador', 'volquetero'])
+    .in('rol', ['operador', 'volquetero', 'mecanico'])
     .order('nombre');
   if (error) throw error;
   const maquina = new Map(equipos.filter((e) => e.operadorId).map((e) => [e.operadorId as string, e.codigo]));

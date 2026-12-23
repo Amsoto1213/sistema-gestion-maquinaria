@@ -16,7 +16,7 @@ class EquipoTanqueo {
     required this.obraId,
   });
 
-  /// Combustible que el encargado lleva a la bodega de su obra (HU-34): no es
+  /// Combustible que el encargado lleva a la bodega de una obra (HU-34): no es
   /// una máquina, así que no lleva horómetro ni operador.
   const EquipoTanqueo.bodega({required this.obraId})
       : id = '',
@@ -102,6 +102,9 @@ class SolicitudPendiente {
   }
 }
 
+/// Una obra activa, para escoger a cuál va el combustible de Bodega.
+typedef ObraBodega = ({String id, String nombre});
+
 class DatosCombustible {
   const DatosCombustible({
     required this.perfilId,
@@ -109,6 +112,8 @@ class DatosCombustible {
     required this.obraNombre,
     required this.equipos,
     required this.solicitudes,
+    this.esEncargado = false,
+    this.obras = const [],
     this.obrasTanqueo = const [],
     this.equiposAutorizados = const {},
     this.datos,
@@ -116,6 +121,11 @@ class DatosCombustible {
 
   final String perfilId;
   final String? obraId;
+
+  final bool esEncargado;
+
+  /// Obras activas; vacía para quien no es encargado.
+  final List<ObraBodega> obras;
 
   /// Obra de su asignación; si puede tanquear en varias (HU-31), todas.
   final String obraNombre;
@@ -138,8 +148,10 @@ class DatosCombustible {
   List<CampoFormulario> camposDe(EquipoTanqueo e) =>
       CampoFormulario.de(datos, CampoFormulario.tanqueo, e.tipo, equipoId: e.id);
 
-  /// Solo el encargado lleva combustible a bodega: la obra es la suya.
-  EquipoTanqueo? get bodega => obraId == null ? null : EquipoTanqueo.bodega(obraId: obraId);
+  /// Solo el encargado lleva combustible a bodega. Sale propuesta su obra; en
+  /// el formulario puede escoger otra.
+  EquipoTanqueo? get bodega =>
+      esEncargado && (obraId != null || obras.isNotEmpty) ? EquipoTanqueo.bodega(obraId: obraId) : null;
 
   /// Primero los de su obra y sus máquinas autorizadas; los demás salen al buscar.
   List<EquipoTanqueo> deMiObra() {
@@ -185,10 +197,21 @@ class DatosCombustible {
     ];
     final autorizados = datos['equipos_tanqueo'];
     final esEncargado = perfil['rol'] == 'combustible';
+    final activasJson = datos['obras_bodega'];
+    final activas = <ObraBodega>[
+      if (activasJson is List)
+        for (final o in activasJson)
+          if (o is Map<String, dynamic> && o['id'] is String) (id: o['id'] as String, nombre: o['nombre'] as String? ?? ''),
+    ];
     final nombreAsignacion = obra is Map<String, dynamic> ? obra['nombre'] as String? ?? '' : '';
     return DatosCombustible(
       perfilId: perfil['id'] as String,
       datos: datos,
+      esEncargado: esEncargado,
+      // Datos guardados antes de este cambio: solo se conoce la suya.
+      obras: activas.isEmpty && esEncargado && obra is Map<String, dynamic> && obra['id'] is String
+          ? [(id: obra['id'] as String, nombre: obra['nombre'] as String? ?? '')]
+          : activas,
       // El operador con permiso está asignado a su máquina: sus obras para
       // tanquear son las de sus máquinas autorizadas, no la de su asignación.
       obraId: esEncargado && obra is Map<String, dynamic> ? obra['id'] as String? : null,

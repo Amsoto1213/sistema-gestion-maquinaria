@@ -19,8 +19,8 @@ describe('tanqueos', () => {
   it('Excel: recibo, galones con tres decimales y precio del galón', () => {
     const [fila] = filasTanqueosParaExcel([
       {
-        id: '1', client_id: 'c', fecha: '2026-12-16', lectura: 1008.5, combustible: 'gasolina', galones: 55.147,
-        precio_galon: 10880, valor_cop: 600000, recibo: '140', pagado_hyn: true, datos_extra: {}, entregado_a_nombre: null, estado: 'enviado', motivo_revision: null,
+        id: '1', client_id: 'c', equipo_id: 'e1', obra_id: 'o1', fecha: '2026-12-16', lectura: 1008.5, combustible: 'gasolina', galones: 55.147,
+        precio_galon: 10880, ciudad: 'Cartagena', valor_cop: 600000, recibo: '140', numero: 1, pagado_hyn: true, datos_extra: {}, entregado_a_nombre: null, estado: 'enviado', motivo_revision: null,
         capturado_en: '2026-12-16T15:00:00Z', recibido_en: '2026-12-16T15:00:01Z',
         equipo: { id: 'e1', codigo: 'EXC-1', tipo: 'EXCAVADORA', placa: null, unidad: 'h' },
         obra: { nombre: 'Obra Prueba' }, despachador: { nombre: 'Encargado' }, receptor: { nombre: 'Fredy' },
@@ -30,7 +30,7 @@ describe('tanqueos', () => {
       '16/12/2026', '140', 'Obra Prueba', 'EXC-1', 'EXCAVADORA', '', 1008.5, 'h', 'Gasolina', 55.147, 10880, 600000,
       'Encargado', 'Fredy',
     ]);
-    expect(fila.at(-1)).toBe('H&N');
+    expect(fila.slice(-2)).toEqual(['H&N', 'Cartagena']);
   });
 
   it('sin máquina es Bodega', () => {

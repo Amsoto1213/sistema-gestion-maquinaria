@@ -4,6 +4,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/adjuntos/boton_firma.dart';
 import '../../core/datos_campo/asignacion_campo.dart';
 import '../../core/providers.dart';
 import '../firma_obra/firma_obra_providers.dart';
@@ -203,6 +204,7 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
     final error = resultado.error ?? _respuestas.revisar(_campos);
     if (error != null) {
       setState(() => _error = error);
+      if (resultado.error == null) _respuestas.llevarAlPendiente(_campos);
       return null;
     }
     return resultado.lecturaFinal;
@@ -262,13 +264,21 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
     final n = await Navigator.of(context).push(
       MaterialPageRoute<int>(builder: (_) => FirmasPendientesPage(controles: _sinFirma)),
     );
-    if (n == null || !mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(n == 1 ? 'Reporte firmado.' : '$n reportes firmados.')));
+    if (!mounted) return;
+    if (n != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(n == 1 ? 'Reporte firmado.' : '$n reportes firmados.')));
+    }
+    // Primero la lista, que sale del celular: lo de abajo consulta la red y con
+    // mala señal dejaría ver como pendientes los recién firmados.
+    final sinFirma = await ref.read(firmaObraRepositoryProvider).pendientes();
+    if (!mounted) return;
+    setState(() => _sinFirma = sinFirma);
     await _refrescar();
   }
 
   Future<void> _enviar() async {
+    if (_enviando) return;
     final asignacion = _asignacion;
     if (asignacion == null) return;
     final lectura = _revisar(asignacion);
@@ -310,6 +320,8 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
       _sinFirma = sinFirma;
       _enviando = false;
     });
+    // Lo que siga subiendo por detrás: al terminar, la pantalla lo dice.
+    if (reporte?.enviado != true) await _alVolverLaRed();
   }
 
   @override
@@ -376,209 +388,191 @@ class _ControlDiarioPageState extends ConsumerState<ControlDiarioPage> {
   Widget _formulario(AsignacionCampo a) {
     final trabajado = _textoTrabajado;
     final preop = _preop;
-    return ListView(
+    return SingleChildScrollView(
+      // No es una lista perezosa: hay que poder llevar a un ítem fuera de la pantalla.
       padding: const EdgeInsets.all(16),
-      children: [
-        if (_llevaPreop && preop == null)
-          _PedirPreoperacional(exigido: false, onAbrir: _abrirPreoperacional),
-        if (preop != null)
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_llevaPreop && preop == null)
+            _PedirPreoperacional(exigido: false, onAbrir: _abrirPreoperacional),
+          if (preop != null)
+            Card(
+              child: ListTile(
+                leading: ConceptoChip(concepto: preop.concepto),
+                title: const Text('Preoperacional de hoy'),
+                subtitle: Text(instruccionPreop(preop)),
+                onTap: _abrirPreoperacional,
+              ),
+            ),
           Card(
-            child: ListTile(
-              leading: ConceptoChip(concepto: preop.concepto),
-              title: const Text('Preoperacional de hoy'),
-              subtitle: Text(instruccionPreop(preop)),
-              onTap: _abrirPreoperacional,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _Bloqueado(etiqueta: 'Obra', valor: a.obraNombre),
+                  _Bloqueado(
+                    etiqueta: 'Equipo',
+                    valor: [a.equipoCodigo, a.equipoDescripcion]
+                        .where((s) => s.isNotEmpty)
+                        .join(' · '),
+                  ),
+                  _Bloqueado(etiqueta: 'Fecha', valor: fechaColombiaLegible(DateTime.now())),
+                ],
+              ),
             ),
           ),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _Bloqueado(etiqueta: 'Obra', valor: a.obraNombre),
-                _Bloqueado(
-                  etiqueta: 'Equipo',
-                  valor: [a.equipoCodigo, a.equipoDescripcion]
-                      .where((s) => s.isNotEmpty)
-                      .join(' · '),
-                ),
-                _Bloqueado(etiqueta: 'Fecha', valor: fechaColombiaLegible(DateTime.now())),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
-        TextField(
-          controller: _lecturaCtrl,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          style: const TextStyle(fontSize: 24),
-          decoration: InputDecoration(labelText: _etiquetaLectura),
-          onChanged: (_) => _cambio(),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          trabajado ??
-              (a.lecturaAnterior == null
-                  ? 'Es el primer reporte de este equipo.'
-                  : 'Anterior: ${formatoLectura(a.lecturaAnterior!)}'),
-          style: const TextStyle(fontSize: 13, color: Colors.black54),
-        ),
-        if (a.actividades.isNotEmpty) ...[
           const SizedBox(height: 16),
-          const Text('Actividad', style: TextStyle(fontSize: 18)),
-          Wrap(
-            key: const Key('actividades'),
-            spacing: 8,
-            children: [
-              for (final act in a.actividades)
+          TextField(
+            controller: _lecturaCtrl,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            style: const TextStyle(fontSize: 24),
+            decoration: InputDecoration(labelText: _etiquetaLectura),
+            onChanged: (_) => _cambio(),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            trabajado ??
+                (a.lecturaAnterior == null
+                    ? 'Es el primer reporte de este equipo.'
+                    : 'Anterior: ${formatoLectura(a.lecturaAnterior!)}'),
+            style: const TextStyle(fontSize: 13, color: Colors.black54),
+          ),
+          if (a.actividades.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            const Text('Actividad', style: TextStyle(fontSize: 18)),
+            Wrap(
+              key: const Key('actividades'),
+              spacing: 8,
+              children: [
+                for (final act in a.actividades)
+                  ChoiceChip(
+                    label: Text(act.nombre),
+                    selected: !_actividadOtra && _actividadId == act.id,
+                    onSelected: (sel) => setState(() {
+                      _actividadId = sel ? act.id : null;
+                      _actividadOtra = false;
+                      _error = null;
+                    }),
+                  ),
                 ChoiceChip(
-                  label: Text(act.nombre),
-                  selected: !_actividadOtra && _actividadId == act.id,
+                  key: const Key('actividad-otra'),
+                  label: const Text('Otra'),
+                  selected: _actividadOtra,
                   onSelected: (sel) => setState(() {
-                    _actividadId = sel ? act.id : null;
-                    _actividadOtra = false;
+                    _actividadOtra = sel;
+                    if (sel) _actividadId = null;
                     _error = null;
                   }),
                 ),
-              ChoiceChip(
-                key: const Key('actividad-otra'),
-                label: const Text('Otra'),
-                selected: _actividadOtra,
-                onSelected: (sel) => setState(() {
-                  _actividadOtra = sel;
-                  if (sel) _actividadId = null;
-                  _error = null;
-                }),
-              ),
-            ],
-          ),
-          if (_actividadOtra)
-            TextField(
-              key: const Key('actividad-otra-texto'),
-              controller: _actividadOtraCtrl,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(labelText: '¿Cuál actividad?'),
-              onChanged: (_) => setState(() => _error = null),
+              ],
             ),
-        ],
-        const SizedBox(height: 16),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('¿Hubo standby?', style: TextStyle(fontSize: 18)),
-          subtitle: Text(_standby ? 'Sí' : 'No'),
-          value: _standby,
-          onChanged: (v) {
-            _standby = v;
-            _cambio();
-          },
-        ),
-        const SizedBox(height: 8),
-        const Text('Novedades', style: TextStyle(fontSize: 18)),
-        Wrap(
-          spacing: 8,
-          children: [
-            for (final n in NovedadDiaria.values)
-              if (!_equipoNoApto || novedadesPermitidasNoApto.contains(n))
-              FilterChip(
-                label: Text(n.etiqueta),
-                selected: _novedades.contains(n),
-                onSelected: (sel) => setState(() {
-                  sel ? _novedades.add(n) : _novedades.remove(n);
-                  _error = null;
-                }),
+            if (_actividadOtra)
+              TextField(
+                key: const Key('actividad-otra-texto'),
+                controller: _actividadOtraCtrl,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(labelText: '¿Cuál actividad?'),
+                onChanged: (_) => setState(() => _error = null),
               ),
           ],
-        ),
-        if (_novedades.contains(NovedadDiaria.otro))
+          const SizedBox(height: 16),
+          const Text('¿Hubo standby?', style: TextStyle(fontSize: 18)),
+          const SizedBox(height: 8),
+          SegmentedButton<bool>(
+            key: const Key('standby'),
+            expandedInsets: EdgeInsets.zero,
+            segments: const [
+              ButtonSegment(value: true, label: Text('Sí', style: TextStyle(fontSize: 18))),
+              ButtonSegment(value: false, label: Text('No', style: TextStyle(fontSize: 18))),
+            ],
+            selected: {_standby},
+            onSelectionChanged: (s) {
+              _standby = s.first;
+              _cambio();
+            },
+          ),
+          const SizedBox(height: 8),
+          const Text('Novedades', style: TextStyle(fontSize: 18)),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final n in NovedadDiaria.values)
+                if (!_equipoNoApto || novedadesPermitidasNoApto.contains(n))
+                FilterChip(
+                  label: Text(n.etiqueta),
+                  selected: _novedades.contains(n),
+                  onSelected: (sel) => setState(() {
+                    sel ? _novedades.add(n) : _novedades.remove(n);
+                    _error = null;
+                  }),
+                ),
+            ],
+          ),
+          if (_novedades.contains(NovedadDiaria.otro))
+            TextField(
+              controller: _otroCtrl,
+              decoration: const InputDecoration(labelText: '¿Qué pasó?'),
+              onChanged: (_) => setState(() => _error = null),
+            ),
+          const SizedBox(height: 16),
           TextField(
-            controller: _otroCtrl,
-            decoration: const InputDecoration(labelText: '¿Qué pasó?'),
-            onChanged: (_) => setState(() => _error = null),
+            key: const Key('recibo-control'),
+            controller: _reciboCtrl,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: 'Recibo N.º (opcional)'),
           ),
-        const SizedBox(height: 16),
-        TextField(
-          key: const Key('recibo-control'),
-          controller: _reciboCtrl,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(labelText: 'Recibo N.º (opcional)'),
-        ),
-        const SizedBox(height: 16),
-        CamposExtra(campos: _campos, respuestas: _respuestas, onCambio: () => setState(() => _error = null)),
-        TextField(
-          controller: _observacionesCtrl,
-          maxLines: 3,
-          decoration: const InputDecoration(labelText: 'Observaciones (opcional)'),
-        ),
-        const SizedBox(height: 20),
-        const Text('Firmas', style: TextStyle(fontSize: 18)),
-        const SizedBox(height: 8),
-        _BotonFirma(
-          key: const Key('firmar-operario'),
-          firmado: _firmaOperario != null,
-          texto: 'Su firma',
-          onPressed: _firmarOperario,
-        ),
-        const SizedBox(height: 8),
-        _BotonFirma(
-          key: const Key('firmar-obra'),
-          firmado: _representante != null,
-          texto: 'Firma del representante de la obra',
-          onPressed: _firmarRepresentante,
-        ),
-        if (_representante != null)
-          Text(_representante!.nombre, style: const TextStyle(fontSize: 16, color: Colors.black54))
-        else
-          CheckboxListTile(
-            key: const Key('sin-representante'),
-            contentPadding: EdgeInsets.zero,
-            value: _sinRepresentante,
-            onChanged: (v) => setState(() {
-              _sinRepresentante = v ?? false;
-              _error = null;
-            }),
-            title: const Text('No está. Firma otro día.'),
+          const SizedBox(height: 16),
+          CamposExtra(campos: _campos, respuestas: _respuestas, onCambio: () => setState(() => _error = null)),
+          TextField(
+            controller: _observacionesCtrl,
+            maxLines: 3,
+            decoration: const InputDecoration(labelText: 'Observaciones (opcional)'),
           ),
-        if (_error != null) ...[
-          const SizedBox(height: 12),
-          Text(_error!, style: const TextStyle(color: Colors.red, fontSize: 16)),
+          const SizedBox(height: 20),
+          const Text('Firmas', style: TextStyle(fontSize: 18)),
+          const SizedBox(height: 8),
+          BotonFirma(
+            key: const Key('firmar-operario'),
+            firmado: _firmaOperario != null,
+            texto: 'Su firma',
+            onPressed: _firmarOperario,
+          ),
+          const SizedBox(height: 8),
+          BotonFirma(
+            key: const Key('firmar-obra'),
+            firmado: _representante != null,
+            texto: 'Firma de la obra',
+            onPressed: _firmarRepresentante,
+          ),
+          if (_representante != null)
+            Text(_representante!.nombre, style: const TextStyle(fontSize: 16, color: Colors.black54))
+          else
+            CheckboxListTile(
+              key: const Key('sin-representante'),
+              contentPadding: EdgeInsets.zero,
+              value: _sinRepresentante,
+              onChanged: (v) => setState(() {
+                _sinRepresentante = v ?? false;
+                _error = null;
+              }),
+              title: const Text('No está. Firma otro día.'),
+            ),
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            Text(_error!, style: const TextStyle(color: Colors.red, fontSize: 16)),
+          ],
+          const SizedBox(height: 24),
+          SizedBox(
+            height: 52,
+            child: FilledButton(
+              // Nunca se apaga: mientras guarda, otro toque no hace nada.
+              onPressed: _enviar,
+              child: Text(_enviando ? 'Guardando…' : 'Enviar', style: const TextStyle(fontSize: 18)),
+            ),
+          ),
         ],
-        const SizedBox(height: 24),
-        SizedBox(
-          height: 52,
-          child: FilledButton(
-            onPressed: _enviando ? null : _enviar,
-            child: _enviando
-                ? const SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('Enviar', style: TextStyle(fontSize: 18)),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Botón de una firma: cambia de aspecto cuando ya se firmó.
-class _BotonFirma extends StatelessWidget {
-  const _BotonFirma({super.key, required this.firmado, required this.texto, required this.onPressed});
-
-  final bool firmado;
-  final String texto;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      height: 52,
-      child: (firmado ? FilledButton.tonalIcon : OutlinedButton.icon)(
-        onPressed: onPressed,
-        icon: Icon(firmado ? Icons.check : Icons.draw),
-        label: Text(firmado ? 'Firmado (cambiar)' : texto),
       ),
     );
   }

@@ -39,7 +39,12 @@ Future<void> cerrarSesionSegura(BuildContext context, WidgetRef ref) async {
     return;
   }
 
-  await ref.read(authRepositoryProvider).cerrarSesion();
+  try {
+    await ref.read(authRepositoryProvider).cerrarSesion().timeout(const Duration(seconds: 5));
+  } catch (_) {
+    // Sin señal el servidor no se entera, pero en el celular la sesión ya se
+    // borró: hay que seguir, o la pantalla se queda en la persona que salió.
+  }
   await ref.read(datosCampoRepositoryProvider).limpiarCache();
   await cola.borrarTodo();
   if (!context.mounted) return;

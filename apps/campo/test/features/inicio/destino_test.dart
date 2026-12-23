@@ -20,11 +20,10 @@ void main() {
       expect(decidirDestino(haySesion: true, rol: 'volquetero'), Destino.conductor);
     });
 
-    test('los demás roles ven próximamente', () {
+    test('encargado, mecánico y un rol que esta versión no conoce', () {
       expect(decidirDestino(haySesion: true, rol: 'combustible'), Destino.combustible);
-      for (final rol in ['mecanico']) {
-        expect(decidirDestino(haySesion: true, rol: rol), Destino.proximamente);
-      }
+      expect(decidirDestino(haySesion: true, rol: 'mecanico'), Destino.mecanico);
+      expect(decidirDestino(haySesion: true, rol: 'nuevo'), Destino.actualizar);
     });
 
     test('con sesión pero sin datos en caché ni red: sinDatosSinSenal', () {

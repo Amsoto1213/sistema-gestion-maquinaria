@@ -3,6 +3,8 @@ import 'package:campo/core/cola/cola_salida_repository.dart';
 import 'package:campo/core/datos_campo/datos_campo_repository.dart';
 import 'package:campo/core/db/app_database.dart';
 import 'package:campo/core/providers.dart';
+import 'package:campo/core/supabase/auth_repository.dart';
+import 'package:campo/features/inicio/app_router_gate.dart';
 import 'package:campo/features/preoperacional/preoperacional_page.dart';
 import 'package:campo/features/preoperacional/preoperacional_providers.dart';
 import 'package:campo/features/preoperacional/preoperacional_repository.dart';
@@ -30,6 +32,13 @@ class _CapturaFalsa extends CapturaAdjuntos {
   Future<void> descartar(String? ruta) async => descartadas.add(ruta);
 }
 
+class _ConSesion implements AuthRepository {
+  @override
+  bool get haySesion => true;
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
 /// `datos_campo` sin red: devuelve lo que se le pase.
 class _DatosFijos implements DatosCampoRepository {
   _DatosFijos(this.datos);
@@ -44,6 +53,10 @@ class _DatosFijos implements DatosCampoRepository {
   Future<void> guardarEnCache(Map<String, dynamic> datos) async {}
   @override
   Future<void> limpiarCache() async {}
+  @override
+  Stream<void> alCambiar() => const Stream.empty();
+  @override
+  Future<String> huellaPermisosTanqueo() async => '';
 }
 
 Map<String, dynamic> datosCon(int nItems) => {
@@ -88,11 +101,12 @@ void main() {
 
   late _CapturaFalsa captura;
 
-  Future<void> abrir(WidgetTester tester, Map<String, dynamic> datos, {bool camaraFalla = false}) async {
+  Future<void> abrir(WidgetTester tester, Map<String, dynamic> datos, {bool camaraFalla = false, Widget inicio = const PreoperacionalPage()}) async {
     final cola = ColaSalidaRepository(db);
     captura = _CapturaFalsa(camaraFalla: camaraFalla);
     await tester.pumpWidget(ProviderScope(
       overrides: [
+        authRepositoryProvider.overrideWithValue(_ConSesion()),
         datosCampoRepositoryProvider.overrideWithValue(_DatosFijos(datos)),
         capturaAdjuntosProvider.overrideWithValue(captura),
         preoperacionalRepositoryProvider.overrideWithValue(PreoperacionalRepository(
@@ -101,10 +115,24 @@ void main() {
           consultarRemoto: (f, e) async => throw Exception('sin señal'),
         )),
       ],
-      child: const MaterialApp(home: PreoperacionalPage()),
+      child: MaterialApp(home: inicio),
     ));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('el mecánico abre en su preoperacional; tanquea solo con permiso', (tester) async {
+    for (final tanquea in [false, true]) {
+      final datos = datosCon(5)
+        ..['perfil'] = {'id': 'mec-1', 'rol': 'mecanico', 'nombre': 'Calixto'}
+        ..['tanquea'] = tanquea;
+      await tester.pumpWidget(const SizedBox());
+      await abrir(tester, datos, inicio: const AppRouterGate());
+      expect(find.byType(PreoperacionalPage), findsOneWidget);
+      expect(find.text('Enviar'), findsOneWidget);
+      expect(find.byKey(const Key('pedir-combustible')), findsNothing);
+      expect(find.byKey(const Key('pestana-tanquear')), tanquea ? findsOneWidget : findsNothing);
+    }
+  });
 
   testWidgets('sin señal: Todo bueno, un crítico en M, NO APTO y queda guardado', (tester) async {
     await tester.binding.setSurfaceSize(const Size(360, 720)); // gama baja

@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../core/adjuntos/adjuntos_repository.dart';
 import '../../core/cola/cola_salida_repository.dart';
+import '../../core/cola/espera_envio.dart';
 import '../../core/datos_campo/asignacion_campo.dart';
 import '../firma_obra/firma_obra_repository.dart';
 import 'control_diario_form.dart';
@@ -172,7 +173,7 @@ class ReporteDiarioRepository {
       if (representante != null) FirmaObraRepository.adjuntoRepresentante(clientId, representante.ruta),
     ]);
     await programarEnvio?.call();
-    await intentarEnviar();
+    await intentarEnviar(tope: topeEsperaEnvio);
     return clientId;
   }
 
@@ -202,11 +203,7 @@ class ReporteDiarioRepository {
   }
 
   /// Sin señal falla en silencio: el reporte sigue en la cola.
-  Future<void> intentarEnviar() async {
-    try {
-      await vaciarCola();
-    } catch (_) {}
-  }
+  Future<void> intentarEnviar({Duration? tope}) => vaciarSinFallar(vaciarCola, tope: tope);
 
   /// El reporte de hoy, si ya hay uno: primero lo local (aunque esté sin
   /// enviar) y, si no, lo que tenga el servidor (otro celular, reinstalación).

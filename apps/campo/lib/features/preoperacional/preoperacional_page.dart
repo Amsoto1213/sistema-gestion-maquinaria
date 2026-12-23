@@ -5,6 +5,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/adjuntos/boton_firma.dart';
 import '../../core/adjuntos/captura.dart';
 import '../../core/datos_campo/asignacion_campo.dart';
 import '../../core/providers.dart';
@@ -26,10 +27,13 @@ import 'preoperacional_resumen_view.dart';
 /// [alTerminar]: si viene, se muestra el botón para seguir (p. ej., al
 /// control diario). Sin él, esta es la pantalla de inicio del rol.
 class PreoperacionalPage extends ConsumerStatefulWidget {
-  const PreoperacionalPage({super.key, this.alTerminar, this.textoSeguir});
+  const PreoperacionalPage({super.key, this.alTerminar, this.textoSeguir, this.pideCombustible = true});
 
   final VoidCallback? alTerminar;
   final String? textoSeguir;
+
+  /// El mecánico no pide combustible: solo tanquea lo que le autoricen.
+  final bool pideCombustible;
 
   @override
   ConsumerState<PreoperacionalPage> createState() => _PreoperacionalPageState();
@@ -176,7 +180,7 @@ class _PreoperacionalPageState extends ConsumerState<PreoperacionalPage> {
 
   Future<void> _firmar() async {
     final captura = _captura;
-    final ruta = await captura.firma(context, titulo: 'Firma del operador');
+    final ruta = await captura.firma(context, titulo: 'Su firma');
     if (ruta == null || !mounted) return;
     final anterior = _firma;
     setState(() {
@@ -197,6 +201,7 @@ class _PreoperacionalPageState extends ConsumerState<PreoperacionalPage> {
   }
 
   Future<void> _enviar() async {
+    if (_enviando) return;
     final asignacion = _asignacion;
     final plantilla = _plantilla;
     if (asignacion == null || plantilla == null) return;
@@ -245,6 +250,8 @@ class _PreoperacionalPageState extends ConsumerState<PreoperacionalPage> {
       _deHoy = deHoy;
       _enviando = false;
     });
+    // Lo que siga subiendo por detrás: al terminar, la pantalla lo dice.
+    if (deHoy?.enviado != true) await _alVolverLaRed();
   }
 
   Future<bool> _confirmarNoApto() async {
@@ -270,7 +277,7 @@ class _PreoperacionalPageState extends ConsumerState<PreoperacionalPage> {
         title: const Text('Preoperacional'),
         actions: [
           // Abierto desde el control diario, el botón ya está allá.
-          if (widget.alTerminar == null) const BotonPedirCombustible(),
+          if (widget.alTerminar == null && widget.pideCombustible) const BotonPedirCombustible(),
           if (widget.alTerminar == null)
             IconButton(
               onPressed: () => cerrarSesionSegura(context, ref),
@@ -348,11 +355,9 @@ class _PreoperacionalPageState extends ConsumerState<PreoperacionalPage> {
                   SizedBox(
                     height: 52,
                     child: FilledButton(
-                      onPressed: _enviando ? null : _enviar,
-                      child: _enviando
-                          ? const SizedBox(
-                              width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
-                          : const Text('Enviar', style: TextStyle(fontSize: 18)),
+                      // Nunca se apaga: mientras guarda, otro toque no hace nada.
+                      onPressed: _enviar,
+                      child: Text(_enviando ? 'Guardando…' : 'Enviar', style: const TextStyle(fontSize: 18)),
                     ),
                   ),
                 ],
@@ -646,15 +651,11 @@ class _FirmaOperador extends StatelessWidget {
                 ),
               ),
             const SizedBox(height: 8),
-            SizedBox(
-              height: 48,
-              child: ruta == null
-                  ? FilledButton.tonalIcon(
-                      onPressed: onFirmar,
-                      icon: const Icon(Icons.draw),
-                      label: const Text('Firmar', style: TextStyle(fontSize: 16)),
-                    )
-                  : OutlinedButton(onPressed: onFirmar, child: const Text('Firmar de nuevo')),
+            BotonFirma(
+              firmado: ruta != null,
+              texto: 'Firmar',
+              textoFirmado: 'Firmar de nuevo',
+              onPressed: onFirmar,
             ),
           ],
         ),

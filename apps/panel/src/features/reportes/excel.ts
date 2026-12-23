@@ -1,7 +1,7 @@
 import { itemsParaExcel, type Campo } from '../formularios/formularios';
 import type { Workbook } from 'exceljs';
 import type { ReporteDiarioFila } from './consulta';
-import { ESTADOS, fechaCorta, horaColombia, textoActividad, textoNovedades, valorHoras } from './formato';
+import { ESTADOS, fechaCorta, horaColombia, textoActividad, textoNovedades, textoRecibo, valorHoras } from './formato';
 
 export const COLUMNAS_EXCEL = [
   { titulo: 'Fecha', ancho: 11 },
@@ -28,6 +28,7 @@ export const COLUMNAS_EXCEL = [
   { titulo: 'Tarifa hora', ancho: 12 },
   { titulo: 'Valor horas', ancho: 13 },
   { titulo: 'Recibo', ancho: 9 },
+  { titulo: 'Hecho en el panel por', ancho: 22 },
 ] as const;
 
 export type Celda = string | number | null;
@@ -58,7 +59,8 @@ export function filasParaExcel(reportes: ReporteDiarioFila[]): Celda[][] {
     horaColombia(r.recibido_en),
     r.equipo?.tarifa?.tarifa_hora ?? null,
     valorHoras(r.trabajado, r.equipo?.unidad, r.equipo?.tarifa?.tarifa_hora),
-    r.recibo ?? '',
+    textoRecibo('control', r),
+    r.hecho_por?.nombre ?? '',
   ]);
 }
 

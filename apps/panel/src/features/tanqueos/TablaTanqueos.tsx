@@ -1,13 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
+import { Link } from 'react-router';
 import { CorreccionReporte } from '../correcciones/CorreccionReporte';
 import { EvidenciasReporte } from '../evidencias/EvidenciasReporte';
-import { ESTADOS, fechaCorta, horaColombia } from '../reportes/formato';
-import type { Filtros } from '../reportes/filtros';
+import { ESTADOS, fechaCorta, horaColombia, textoRecibo } from '../reportes/formato';
+import { filtrosAUrl, type Filtros } from '../reportes/filtros';
 import { marcarPago, textoDestino, textoPago, textoReceptor, totalesPago, traerTodoTanqueos, type TanqueoFila, type TotalPago } from './consulta';
 
 const num = (v: number | null, dec = 1) => (v === null ? '—' : Number(v).toLocaleString('es-CO', { maximumFractionDigits: dec }));
-const COLUMNAS = ['Fecha', 'Recibo', 'Obra', 'Equipo', 'Lectura', 'Combustible', 'Galones', 'Precio galón', 'Valor', 'Quién pagó', 'Despachó', 'Recibió', 'Estado', 'Hora'];
+const COLUMNAS = ['Fecha', 'Recibo', 'Obra', 'Equipo', 'Lectura', 'Combustible', 'Ciudad', 'Galones', 'Precio galón', 'Valor total', 'Quién pagó', 'Despachó', 'Recibió', 'Estado', 'Hora'];
 
 const boton = 'w-28 shrink-0 rounded-md border border-slate-300 px-3 py-1 text-slate-700 hover:bg-slate-50 disabled:opacity-40';
 
@@ -32,7 +33,7 @@ function TotalesPago({ filtros }: { filtros: Filtros }) {
       <table className="text-left">
         <thead className="text-slate-600">
           <tr>
-            {['Quién pagó', 'Tanqueos', 'Galones', 'Valor'].map((x) => (
+            {['Quién pagó', 'Tanqueos', 'Galones', 'Valor total'].map((x) => (
               <th key={x} className="pr-6 font-medium">{x}</th>
             ))}
           </tr>
@@ -48,6 +49,14 @@ function TotalesPago({ filtros }: { filtros: Filtros }) {
           ))}
         </tbody>
       </table>
+      {t.sinMarcar.tanqueos > 0 && (
+        <p className="mt-1 text-amber-800">
+          Falta marcar quién pagó {t.sinMarcar.tanqueos}.{' '}
+          {filtros.pago !== 'sin_marcar' && (
+            <Link className="underline" to={`/reportes?${filtrosAUrl({ ...filtros, pago: 'sin_marcar', pagina: 1 })}`}>Ver cuáles</Link>
+          )}
+        </p>
+      )}
       <p className="mt-1 text-xs text-slate-500">
         Todo lo filtrado, sin anulados.
         {t.total.sinValor > 0 && ` ${t.total.sinValor} sin valor ni precio: no suman en pesos.`}
@@ -157,17 +166,22 @@ export function TablaTanqueos({ filas, filtros, atenuada }: { filas: TanqueoFila
                   </button>
                 </td>
                 <td className="px-3 py-2 whitespace-nowrap">{fechaCorta(t.fecha)}</td>
-                <td className="px-3 py-2 whitespace-nowrap text-slate-600">{t.recibo ?? '—'}</td>
+                <td className="px-3 py-2 whitespace-nowrap text-slate-600">{textoRecibo('tanqueo', t)}</td>
                 <td className="px-3 py-2">{t.obra?.nombre ?? '—'}</td>
                 <td className="px-3 py-2 whitespace-nowrap" title={t.equipo?.tipo}>{textoDestino(t)}</td>
                 <td className="px-3 py-2 text-right">
                   {num(t.lectura)} {t.lectura !== null && t.equipo && t.equipo.unidad !== 'ninguna' && t.equipo?.unidad}
                 </td>
                 <td className="px-3 py-2">{t.combustible === 'gasolina' ? 'Gasolina' : 'ACPM'}</td>
+                <td className="px-3 py-2">{t.ciudad ?? '—'}</td>
                 <td className="px-3 py-2 text-right">{num(t.galones, 3)}</td>
                 <td className="px-3 py-2 text-right">{t.precio_galon === null ? '—' : `$${num(t.precio_galon, 0)}`}</td>
                 <td className="px-3 py-2 text-right">{t.valor_cop === null ? '—' : `$${num(t.valor_cop, 0)}`}</td>
-                <td className="px-3 py-2 whitespace-nowrap">{textoPago(t.pagado_hyn)}</td>
+                <td className="px-3 py-2 whitespace-nowrap">
+                  <span className={t.pagado_hyn === null && t.estado !== 'anulado' ? 'rounded bg-amber-100 px-2 py-0.5 text-amber-900' : ''}>
+                    {textoPago(t.pagado_hyn)}
+                  </span>
+                </td>
                 <td className="px-3 py-2">{t.despachador?.nombre}</td>
                 <td className="px-3 py-2">{textoReceptor(t)}</td>
                 <td className="px-3 py-2 whitespace-nowrap">
@@ -185,8 +199,11 @@ export function TablaTanqueos({ filas, filtros, atenuada }: { filas: TanqueoFila
                 <tr className="border-b bg-slate-50">
                   <td colSpan={2} />
                   <td colSpan={COLUMNAS.length} className="space-y-3 px-3 py-3">
-                    <EvidenciasReporte clientId={t.client_id} etiquetaFirma="Firma de quien recibe" />
-                    <CorreccionReporte tabla="tanqueos" reporte={t} />
+                    <EvidenciasReporte clientId={t.client_id} quienReporta="Firma de quien despachó" />
+                    <CorreccionReporte
+                      tabla="tanqueos"
+                      reporte={{ ...t, entregado_a_nombre: t.entregado_a_nombre ?? t.receptor?.nombre ?? null }}
+                    />
                   </td>
                 </tr>
               )}

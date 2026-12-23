@@ -29,6 +29,7 @@ class InicioCombustiblePage extends ConsumerStatefulWidget {
 
 class _InicioCombustiblePageState extends ConsumerState<InicioCombustiblePage> {
   StreamSubscription<List<ConnectivityResult>>? _red;
+  StreamSubscription<void>? _cache;
   bool _cargando = true;
   DatosCombustible? _datos;
   List<TanqueoDeHoy> _todos = const [];
@@ -38,6 +39,8 @@ class _InicioCombustiblePageState extends ConsumerState<InicioCombustiblePage> {
   void initState() {
     super.initState();
     _cargar(conRed: true);
+    // Una máquina recién autorizada sale sin cerrar la pantalla.
+    _cache = ref.read(datosCampoRepositoryProvider).alCambiar().listen((_) => _cargar());
     _red = Connectivity().onConnectivityChanged.listen((estados) {
       if (estados.any((e) => e != ConnectivityResult.none)) _cargar(conRed: true);
     });
@@ -46,6 +49,7 @@ class _InicioCombustiblePageState extends ConsumerState<InicioCombustiblePage> {
   @override
   void dispose() {
     _red?.cancel();
+    _cache?.cancel();
     super.dispose();
   }
 
@@ -74,14 +78,19 @@ class _InicioCombustiblePageState extends ConsumerState<InicioCombustiblePage> {
         await Navigator.of(context).push<EquipoTanqueo>(MaterialPageRoute(builder: (_) => ElegirEquipoPage(datos: d)));
     if (e == null || !mounted) return;
     final guardado = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => TanqueoFormPage(equipo: e, despachadoPor: d.perfilId, campos: d.camposDe(e))),
+      MaterialPageRoute(builder: (_) => TanqueoFormPage(equipo: e, despachadoPor: d.perfilId, campos: d.camposDe(e), obras: d.obras)),
     );
     await _cargar();
     if (guardado == true && mounted) {
       final ultimo = _hoy.isEmpty ? null : _hoy.first;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(ultimo?.enviado == true ? 'Tanqueo enviado.' : 'Tanqueo guardado. Sale solo cuando haya señal.'),
+        content: Text(ultimo?.enviado == true ? 'Tanqueo enviado.' : 'Tanqueo guardado. Se está enviando; sin señal, sale solo.'),
       ));
+      // Lo que siga subiendo por detrás: al terminar, la lista lo dice.
+      if (ultimo?.enviado != true) {
+        await ref.read(tanqueoRepositoryProvider).intentarEnviar();
+        if (mounted) await _cargar();
+      }
     }
   }
 

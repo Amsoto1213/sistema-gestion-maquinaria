@@ -7,6 +7,7 @@ import '../../core/datos_campo/datos_campo_repository.dart';
 import '../../core/notificaciones/notificaciones.dart';
 import '../../core/providers.dart';
 import '../login/login_page.dart';
+import '../preoperacional/preoperacional_page.dart';
 import 'destino.dart';
 import '../control_diario/control_diario_page.dart';
 import 'pantalla_simple.dart';
@@ -79,10 +80,16 @@ class _AppRouterGateState extends ConsumerState<AppRouterGate> {
               mensaje:
                   'Entre al panel desde un computador: esta app es para el equipo de campo.',
             );
-          case Destino.proximamente:
+          case Destino.mecanico:
+            return const ConPestanaTanqueo(
+              inicio: PreoperacionalPage(pideCombustible: false),
+              tituloInicio: 'Preoperacional',
+              iconoInicio: Icons.fact_check_outlined,
+            );
+          case Destino.actualizar:
             return const PantallaSimple(
-              titulo: 'Próximamente',
-              mensaje: 'Esta pantalla llega en un sprint futuro.',
+              titulo: 'Actualice la app',
+              mensaje: 'Esta versión no tiene su pantalla.\nInstale la más nueva o hable con la administradora.',
             );
           case Destino.sinDatosSinSenal:
             return Scaffold(

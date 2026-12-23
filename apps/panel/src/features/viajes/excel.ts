@@ -1,6 +1,6 @@
 import { itemsParaExcel, type Campo } from '../formularios/formularios';
 import { descargarHoja, type Celda } from '../reportes/excel';
-import { ESTADOS, fechaCorta, horaColombia } from '../reportes/formato';
+import { ESTADOS, fechaCorta, horaColombia, textoRecibo } from '../reportes/formato';
 import type { ViajeFila } from './consulta';
 import { horaSola, textoMaterial } from './formato';
 
@@ -44,7 +44,7 @@ export function filasViajesParaExcel(viajes: ViajeFila[]): Celda[][] {
     ESTADOS[v.estado] ?? v.estado,
     v.motivo_revision ?? '',
     horaColombia(v.recibido_en),
-    v.recibo ?? '',
+    textoRecibo('viaje', v),
   ]);
 }
 

@@ -1,5 +1,4 @@
-/// A qué pantalla manda el login (HU-01): "por ahora operador → control
-/// diario; los demás roles ven 'próximamente'". Función pura (sin Flutter
+/// A qué pantalla manda el login (HU-01), según el rol. Función pura (sin Flutter
 /// ni Supabase) para poder probarla sin arrancar la app.
 enum Destino {
   login,
@@ -8,7 +7,10 @@ enum Destino {
   conductor,
   // Encargado de combustible: tanqueos y pedidos pendientes (HU-13, HU-14).
   combustible,
-  proximamente,
+  // Mecánico: solo el preoperacional de su máquina, y tanqueo si lo autorizan.
+  mecanico,
+  // Rol creado después de esta versión de la app.
+  actualizar,
   panelAdmin,
   // Hay sesión pero nunca se guardó datos_campo en caché y no hay red
   // para pedirlo ahora: no hay con qué decidir la pantalla del rol.
@@ -27,7 +29,10 @@ Destino decidirDestino({required bool haySesion, required String? rol}) {
       return Destino.combustible;
     case 'admin':
       return Destino.panelAdmin;
+    case 'mecanico':
+      return Destino.mecanico;
     default:
-      return Destino.proximamente;
+      // Un rol que esta versión no conoce.
+      return Destino.actualizar;
   }
 }

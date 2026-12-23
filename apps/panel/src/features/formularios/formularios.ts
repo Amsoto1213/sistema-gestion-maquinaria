@@ -2,9 +2,9 @@ import { supabase } from '../../lib/supabase';
 
 /** HU-33: ítems que la administradora agrega al control diario, al tanqueo y al viaje. */
 export const FORMULARIOS = [
-  { valor: 'control_diario', etiqueta: 'Control diario', base: 'Lectura final, actividad, standby, novedades, recibo y observaciones' },
-  { valor: 'tanqueo', etiqueta: 'Tanqueo', base: 'Lectura, combustible, galones, precio, valor, recibo, quién pagó, quién recibe, firma y fotos' },
-  { valor: 'viaje', etiqueta: 'Viaje de material', base: 'Material, cantera, m³, remisión, horas y puntos, quién recibe, firma, fotos y observaciones' },
+  { valor: 'control_diario', etiqueta: 'Control diario', base: 'Lectura final, actividad, standby y sus horas, novedades, recibo, firmas y observaciones' },
+  { valor: 'tanqueo', etiqueta: 'Tanqueo', base: 'Lectura, combustible, galones, precio, valor, recibo, quién recibe, firmas y fotos' },
+  { valor: 'viaje', etiqueta: 'Viaje de material', base: 'Material, cantera, m³, remisión, horas y puntos, quién recibe, firmas, fotos y observaciones' },
 ] as const;
 export type Formulario = (typeof FORMULARIOS)[number]['valor'];
 

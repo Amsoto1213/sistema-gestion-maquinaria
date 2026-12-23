@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../core/adjuntos/adjuntos_repository.dart';
 import '../../core/cola/cola_salida_repository.dart';
+import '../../core/cola/espera_envio.dart';
 import '../../core/datos_campo/asignacion_campo.dart';
 import '../control_diario/fecha_colombia.dart';
 import 'concepto.dart';
@@ -174,7 +175,7 @@ class PreoperacionalRepository {
         ),
     ]);
     await programarEnvio?.call();
-    await intentarEnviar();
+    await intentarEnviar(tope: topeEsperaEnvio);
     return concepto;
   }
 
@@ -186,11 +187,7 @@ class PreoperacionalRepository {
   }
 
   /// Sin señal falla en silencio: el preoperacional sigue en la cola.
-  Future<void> intentarEnviar() async {
-    try {
-      await vaciarCola();
-    } catch (_) {}
-  }
+  Future<void> intentarEnviar({Duration? tope}) => vaciarSinFallar(vaciarCola, tope: tope);
 
   /// El de hoy para el equipo asignado: primero lo local (aunque esté sin
   /// enviar) y, si no, lo que tenga el servidor (reinstalación).

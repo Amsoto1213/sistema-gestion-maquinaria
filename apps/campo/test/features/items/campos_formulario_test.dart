@@ -62,11 +62,16 @@ void main() {
       expect(r.revisar(const [metros]), isNotNull);
     });
 
-    test('un obligatorio vacío se avisa una vez y después sale', () {
+    test('un obligatorio vacío no deja enviar y dice cuál falta', () {
       final r = RespuestasExtra();
-      expect(r.revisar(const [bomba]), 'Falta: Bomba. Si no lo tiene, toque otra vez.');
-      expect(r.revisar(const [bomba]), isNull);
-      expect(r.leer(const [bomba]), isEmpty);
+      expect(r.aviso(bomba), isNull, reason: 'no regaña antes de intentar enviar');
+      expect(r.revisar(const [metros, bomba]), 'Falta responder: Bomba.');
+      expect(r.aviso(bomba), 'Falta responder');
+      expect(r.aviso(metros), isNull);
+      expect(r.revisar(const [bomba]), isNotNull, reason: 'otro toque no lo deja pasar');
+      r.poner('b', 'Mahates');
+      expect(r.revisar(const [metros, bomba]), isNull);
+      expect(r.aviso(bomba), isNull);
     });
 
     test('un "No" es una respuesta', () {

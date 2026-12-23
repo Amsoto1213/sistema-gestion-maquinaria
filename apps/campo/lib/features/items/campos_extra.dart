@@ -23,7 +23,22 @@ class CamposExtra extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final c in campos) Padding(padding: const EdgeInsets.only(bottom: 16), child: _campo(c)),
+        for (final c in campos)
+          Padding(
+            key: respuestas.clave(c.id),
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _campo(c),
+                if (respuestas.aviso(c) case final aviso?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(aviso, style: TextStyle(fontSize: 14, color: Colors.red.shade800)),
+                  ),
+              ],
+            ),
+          ),
       ],
     );
   }

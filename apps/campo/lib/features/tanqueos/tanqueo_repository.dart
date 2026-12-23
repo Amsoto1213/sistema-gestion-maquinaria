@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../core/adjuntos/adjuntos_repository.dart';
 import '../../core/cola/cola_salida_repository.dart';
+import '../../core/cola/espera_envio.dart';
 import '../control_diario/fecha_colombia.dart';
 import 'datos_combustible.dart';
 
@@ -29,10 +30,11 @@ class NuevoTanqueo {
     required this.valorCop,
     required this.entregadoA,
     this.precioGalon,
+    this.ciudad,
     this.recibo,
-    this.pagadoHyn,
     this.datosExtra = const {},
     this.firma,
+    this.firmaEncargado,
     this.fotos = const [],
   });
 
@@ -46,11 +48,11 @@ class NuevoTanqueo {
   /// Precio del galón en este despacho (cambia de un tanqueo a otro).
   final double? precioGalon;
 
+  /// Dónde se tanqueó o de dónde viene el combustible.
+  final String? ciudad;
+
   /// Número del recibo en papel, si lo hay.
   final String? recibo;
-
-  /// true = lo pagó H&N; false = lo cobran después; null = no lo marcó (HU-32).
-  final bool? pagadoHyn;
 
   /// Respuestas a los ítems configurables, por id (HU-33).
   final Map<String, Object> datosExtra;
@@ -60,6 +62,9 @@ class NuevoTanqueo {
 
   /// Ruta de la firma; null = no pudo firmar.
   final String? firma;
+
+  /// Ruta de la firma de quien despacha (HU-38); va con orden [TanqueoRepository.ordenEncargado].
+  final String? firmaEncargado;
   final List<String> fotos;
 }
 
@@ -102,6 +107,9 @@ class TanqueoRepository {
 
   static const tipo = 'tanqueo';
   static const maxFotos = 4;
+
+  /// La firma de quien recibe va con orden 1 y la de quien despacha con 2.
+  static const ordenEncargado = 2;
   static const notaSinFirma = '(sin firma de quien recibe)';
 
   final ColaSalidaRepository cola;
@@ -132,9 +140,9 @@ class TanqueoRepository {
       'combustible': t.combustible.valor,
       'galones': (t.galones * 1000).round() / 1000,
       'precio_galon': t.precioGalon,
+      'ciudad': (t.ciudad ?? '').trim().isEmpty ? null : t.ciudad!.trim(),
       'valor_cop': t.valorCop ?? valorCalculado(t.galones, t.precioGalon),
       'recibo': (t.recibo ?? '').trim().isEmpty ? null : t.recibo!.trim(),
-      if (t.pagadoHyn != null) 'pagado_hyn': t.pagadoHyn,
       if (t.datosExtra.isNotEmpty) 'datos_extra': t.datosExtra,
       'entregado_a_id': esOperador ? t.equipo.operadorId : null,
       'entregado_a_nombre': t.firma == null ? '${recibe ?? nombre} $notaSinFirma'.trim() : recibe,
@@ -148,6 +156,15 @@ class TanqueoRepository {
     await adjuntos?.registrar(clientId, [
       if (t.firma != null)
         NuevoAdjunto(entidad: tipo, entidadClientId: clientId, categoria: 'firma', ruta: t.firma!, mime: 'image/png'),
+      if (t.firmaEncargado != null)
+        NuevoAdjunto(
+          entidad: tipo,
+          entidadClientId: clientId,
+          categoria: 'firma',
+          ruta: t.firmaEncargado!,
+          mime: 'image/png',
+          orden: ordenEncargado,
+        ),
       for (var i = 0; i < t.fotos.length && i < maxFotos; i++)
         NuevoAdjunto(
           entidad: tipo,
@@ -159,15 +176,11 @@ class TanqueoRepository {
         ),
     ]);
     await programarEnvio?.call();
-    await intentarEnviar();
+    await intentarEnviar(tope: topeEsperaEnvio);
     return clientId;
   }
 
-  Future<void> intentarEnviar() async {
-    try {
-      await vaciarCola();
-    } catch (_) {}
-  }
+  Future<void> intentarEnviar({Duration? tope}) => vaciarSinFallar(vaciarCola, tope: tope);
 
   Future<void> reintentarFallidos() async {
     await cola.reintentarFallidos();
@@ -204,6 +217,15 @@ class TanqueoRepository {
     return null;
   }
 
+  /// Ciudad del último tanqueo de este celular que la tenga: también se prellena.
+  Future<String?> ultimaCiudad() async {
+    for (final f in await cola.deTipo(tipo)) {
+      final ciudad = (jsonDecode(f.payload) as Map<String, dynamic>)['ciudad'];
+      if (ciudad is String && ciudad.isNotEmpty) return ciudad;
+    }
+    return null;
+  }
+
   /// Los de hoy (fecha de Colombia).
   Future<List<TanqueoDeHoy>> deHoy() async {
     final hoy = fechaColombia(_ahora());
@@ -221,7 +243,7 @@ List<SolicitudPendiente> pendientesSinAtender(List<SolicitudPendiente> pendiente
   ];
 }
 
-/// Valor en pesos = galones × precio, redondeado; null si falta el precio.
+/// Valor total = galones × precio, redondeado; null si falta el precio.
 int? valorCalculado(double galones, double? precio) => precio == null ? null : (galones * precio).round();
 
 /// "55,147", "12,5", "20": hasta tres decimales, sin ceros de sobra, con coma.

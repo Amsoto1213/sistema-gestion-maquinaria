@@ -192,7 +192,7 @@ function Formulario({ f, p, cliente }: { f: FiltrosGeneral; p: PorCobrar; client
         <p className="text-sm">
           Combustible del periodo, solo como información: {p.combustible.tanqueos} tanqueos, {num(p.combustible.galones, 3)} galones,{' '}
           {pesos(p.combustible.valor)}; H&amp;N pagó {pesos(p.combustible.pagado_hyn)}.
-          {p.combustible.sin_marcar > 0 && ` Falta marcar quién pagó ${p.combustible.sin_marcar}.`}
+          {p.combustible.sin_marcar > 0 && <span className="font-medium text-amber-800"> Falta marcar quién pagó {p.combustible.sin_marcar}.</span>}
         </p>
         <label className="mt-3 block text-sm">
           Notas (opcional)

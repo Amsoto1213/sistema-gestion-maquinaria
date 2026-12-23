@@ -95,6 +95,9 @@ describe('HU-28: días de una novedad', () => {
 });
 
 describe('puedeManejar', () => {
+  it('el mecánico puede tener un vehículo o una máquina', () => {
+    expect(puedeManejar({ vehiculo: true }, { rol: 'mecanico' }) && puedeManejar({ vehiculo: false }, { rol: 'mecanico' })).toBe(true);
+  });
   it('los vehículos los maneja un conductor y las máquinas un operador', () => {
     expect(puedeManejar({ vehiculo: true }, { rol: 'volquetero' })).toBe(true);
     expect(puedeManejar({ vehiculo: true }, { rol: 'operador' })).toBe(false);

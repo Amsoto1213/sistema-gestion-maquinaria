@@ -1,8 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
+import { Comprobantes } from '../comprobantes/Comprobantes';
+import { diasSinReporte, recibosDe, soloDeCuenta } from '../comprobantes/comprobantes';
+import { traerGeneral } from '../general/consulta';
 import { descargarBloques } from '../general/excel';
+import { calcular } from '../general/general';
 import { TablaBloque } from '../general/TablaBloque';
+import { hoyColombia } from '../rendimiento/rendimiento';
 import { horaColombia } from '../reportes/formato';
 import { alcanceDe, anularCuenta, hojasCuenta, periodoDe, traerCuenta, type Cuenta } from './cobros';
 import { descargarPdf } from './pdf';
@@ -55,10 +60,25 @@ function Anular({ c }: { c: Cuenta }) {
   );
 }
 
+/** Los recibos de lo que se cobró, más los tanqueos de la misma obra o máquina y fechas (HU-39). */
+function ComprobantesCuenta({ c }: { c: Cuenta }) {
+  const general = useQuery({
+    queryKey: ['general', 'cuenta', c.id],
+    queryFn: () => traerGeneral({ desde: c.desde, hasta: c.hasta, obra: c.obra_id ?? '', equipo: c.equipo_id ?? '' }),
+  });
+  if (general.isPending) return <p className="text-sm text-slate-500">Trayendo los reportes…</p>;
+  if (general.isError) return <p className="text-sm text-red-600">No se pudieron traer los reportes. {general.error.message}</p>;
+  const g = calcular(general.data, hoyColombia());
+  return (
+    <Comprobantes recibos={recibosDe(soloDeCuenta(g, c.id))} sinReporte={diasSinReporte(g, general.data.enOtraObra)} archivo={`comprobantes_cuenta_${c.numero}`} />
+  );
+}
+
 /** Una cuenta de cobro cerrada: se ve, se descarga o se anula, pero no se edita. */
 export function CuentaPage() {
   const { id = '' } = useParams();
   const cuenta = useQuery({ queryKey: ['cuenta', id], queryFn: () => traerCuenta(id) });
+  const [comprobantes, setComprobantes] = useState(false);
   const descargar = useMutation({
     mutationFn: (c: { cuenta: Cuenta; tipo: 'pdf' | 'excel' }) =>
       c.tipo === 'pdf'
@@ -97,6 +117,12 @@ export function CuentaPage() {
             {c.notas && <p className="mt-1 text-sm">{c.notas}</p>}
           </div>
           <div className="flex shrink-0 gap-2">
+            {/* Anulada ya no tiene reportes: sus recibos salen del Reporte general. */}
+            {!c.anulada_en && (
+              <button type="button" className={botonSecundario} aria-expanded={comprobantes} onClick={() => setComprobantes(!comprobantes)}>
+                Comprobantes
+              </button>
+            )}
             <button type="button" className={botonSecundario} disabled={descargar.isPending} onClick={() => descargar.mutate({ cuenta: c, tipo: 'excel' })}>
               Excel
             </button>
@@ -112,6 +138,7 @@ export function CuentaPage() {
           </p>
         )}
       </section>
+      {comprobantes && !c.anulada_en && <ComprobantesCuenta c={c} />}
       {hojasCuenta(c).map((h) => (
         <section key={h.nombre} className="space-y-6 rounded-lg bg-white p-5 shadow-sm">
           {h.nombre === 'Detalle' && <h2 className="text-base font-semibold">Detalle de los reportes</h2>}

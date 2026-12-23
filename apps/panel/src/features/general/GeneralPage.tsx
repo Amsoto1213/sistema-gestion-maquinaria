@@ -1,6 +1,8 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import { Comprobantes } from '../comprobantes/Comprobantes';
+import { diasSinReporte, recibosDe } from '../comprobantes/comprobantes';
 import { hoyColombia, num, pesos } from '../rendimiento/rendimiento';
 import { traerCatalogos } from '../reportes/consulta';
 import { fechaCorta } from '../reportes/formato';
@@ -30,6 +32,7 @@ export function GeneralPage() {
   const filtros = filtrosGeneral(params);
   const [form, setForm] = useState<FiltrosGeneral>(filtros);
   const [hojaElegida, setHojaElegida] = useState('Resumen');
+  const [comprobantes, setComprobantes] = useState(false);
   const [exportando, setExportando] = useState(false);
   const [errorExportar, setErrorExportar] = useState<string | null>(null);
   const catalogos = useQuery({ queryKey: ['catalogos'], queryFn: traerCatalogos, staleTime: 5 * 60_000 });
@@ -72,16 +75,17 @@ export function GeneralPage() {
 
   const urlCobro = new URLSearchParams(Object.entries(filtros).filter(([, v]) => v !== '')).toString();
 
+  const nombreArchivo = (nombreEquipo?.split(' ')[0] ?? nombreObra ?? 'general').replace(/[^\p{L}\p{N}-]+/gu, '_');
+
   async function exportar() {
     setErrorExportar(null);
     setExportando(true);
     try {
-      const archivo = (nombreEquipo?.split(' ')[0] ?? nombreObra ?? 'general').replace(/[^\p{L}\p{N}-]+/gu, '_');
       await descargarBloques(
         hojas,
         (hoja) => `Reporte general: ${hoja}`,
         `${alcance} · Del ${fechaCorta(filtros.desde)} al ${fechaCorta(filtros.hasta)}`,
-        `reporte-general_${archivo}_${filtros.desde}_${filtros.hasta}.xlsx`,
+        `reporte-general_${nombreArchivo}_${filtros.desde}_${filtros.hasta}.xlsx`,
         ['Elaboró', 'Revisó'],
       );
     } catch (e) {
@@ -121,6 +125,11 @@ export function GeneralPage() {
           </div>
           <div className="flex shrink-0 items-end gap-2 self-end">
             {problema === null && (
+              <button type="button" className={botonSecundario} aria-expanded={comprobantes} onClick={() => setComprobantes(!comprobantes)}>
+                Comprobantes
+              </button>
+            )}
+            {problema === null && (
               <Link to={`/cuentas/nueva?${urlCobro}`} className={botonSecundario}>
                 Hacer cuenta de cobro
               </Link>
@@ -144,10 +153,18 @@ export function GeneralPage() {
           <div className="grid gap-3 sm:grid-cols-5">
             <Kpi titulo="Horas trabajadas" valor={num(g.horas, 1)} nota={`${g.controles.length} controles diarios`} />
             <Kpi titulo="Galones" valor={num(g.pago.total.galones, 3)} nota={g.pago.total.sinValor > 0 ? `${g.pago.total.tanqueos} tanqueos, ${g.pago.total.sinValor} sin precio` : `${g.pago.total.tanqueos} tanqueos`} />
-            <Kpi titulo="Combustible" valor={pesos(g.pago.total.valor)} nota={`${pesos(g.pago.total.valor - g.pago.hyn.valor)} sin lo pagado por H&N`} />
+            <Kpi titulo="Combustible" valor={pesos(g.pago.total.valor)} nota={g.pago.sinMarcar.tanqueos > 0 ? `${pesos(g.pago.porCobrar.valor)} por cobrar; falta marcar quién pagó ${g.pago.sinMarcar.tanqueos}` : `${pesos(g.pago.porCobrar.valor)} por cobrar`} />
             <Kpi titulo="Viajes" valor={num(g.viajes.length, 0)} />
-            <Kpi titulo="Recibos por buscar" valor={num(g.buscar.length, 0)} nota="Días sin registro, sin número o por revisar" />
+            <Kpi titulo="Recibos por buscar" valor={num(g.buscar.length, 0)} nota="Días sin registro o por revisar" />
           </div>
+          {comprobantes && !datos.isPlaceholderData && (
+            <Comprobantes
+              key={clave}
+              recibos={recibosDe(g)}
+              sinReporte={diasSinReporte(g, datos.data?.enOtraObra)}
+              archivo={`comprobantes_${nombreArchivo}_${filtros.desde}_${filtros.hasta}`}
+            />
+          )}
           {vacio && <p className="text-sm text-slate-500">No hay reportes en ese periodo.</p>}
           <section className="rounded-lg bg-white p-5 shadow-sm">
             <div className="flex flex-wrap gap-1 border-b pb-2 text-sm" role="tablist">
