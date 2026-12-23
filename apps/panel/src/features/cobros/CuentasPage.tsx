@@ -38,7 +38,6 @@ export function CuentasPage() {
                   <th className="py-2 pr-4 font-medium">Obra o máquina</th>
                   <th className="py-2 pr-4 font-medium">Periodo</th>
                   <th className="py-2 pr-4 text-right font-medium">Total</th>
-                  <th className="py-2 pr-4 font-medium">Estado</th>
                 </tr>
               </thead>
               <tbody>
@@ -48,12 +47,12 @@ export function CuentasPage() {
                       <Link to={`/cuentas/${c.id}`} className="font-medium text-indigo-700 hover:underline">
                         {c.numero}
                       </Link>
+                      {c.anulada_en && <span className="ml-2 text-xs text-red-600">Anulada</span>}
                     </td>
                     <td className="py-2 pr-4">{c.cobrar_a}</td>
                     <td className="py-2 pr-4">{alcanceDe(c)}</td>
                     <td className="py-2 pr-4">{periodoDe(c)}</td>
                     <td className="py-2 pr-4 text-right tabular-nums">{pesos(Number(c.total))}</td>
-                    <td className={`py-2 pr-4 ${c.anulada_en ? 'text-red-600' : ''}`}>{c.anulada_en ? 'Anulada' : 'Vigente'}</td>
                   </FilaClic>
                 ))}
               </tbody>
