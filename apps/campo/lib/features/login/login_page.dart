@@ -24,6 +24,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   final _usuarioCtrl = TextEditingController();
   final _claveCtrl = TextEditingController();
   bool _cargando = false;
+  bool _verClave = false;
   String? _error;
 
   @override
@@ -124,8 +125,20 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   const SizedBox(height: 16),
                   TextField(
                     controller: _claveCtrl,
-                    decoration: const InputDecoration(labelText: 'Clave'),
-                    obscureText: true,
+                    key: const Key('clave'),
+                    decoration: InputDecoration(
+                      labelText: 'Clave',
+                      suffixIcon: IconButton(
+                        key: const Key('ver-clave'),
+                        onPressed: () => setState(() => _verClave = !_verClave),
+                        icon: Icon(_verClave ? Icons.visibility_off : Icons.visibility),
+                        tooltip: _verClave ? 'Ocultar la clave' : 'Ver la clave',
+                      ),
+                    ),
+                    obscureText: !_verClave,
+                    // A la vista, el teclado no debe corregirla ni aprenderla.
+                    autocorrect: false,
+                    enableSuggestions: false,
                     onSubmitted: (_) => _entrar(),
                   ),
                   if (_error != null) ...[
