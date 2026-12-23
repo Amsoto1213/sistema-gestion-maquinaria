@@ -30,7 +30,7 @@ const base: ReporteDiarioFila = {
   actividad_otra: null,
   recibo: '3094',
   datos_extra: {},
-  hecho_por: null,
+  hecho_por: null, operario_firmado_en: null, operario_panel: null, obra_panel: null,
   cuenta_id: null,
   actividad: { nombre: 'Excavación' },
   equipo: { id: 'e1', codigo: 'EXC-1', tipo: 'Excavadora', marca: 'HITACHI', linea: 'ZX210', placa: null, serie: 'S-1', unidad: 'h', tarifa: { tarifa_hora: 140000 } },

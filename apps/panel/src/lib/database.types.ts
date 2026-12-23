@@ -563,14 +563,14 @@ isOneToOne: false
                   ]
                 },"reportes_diarios": {
                   Row: {
-                    "actividad_id": number | null,"actividad_otra": string | null,"capturado_en": string,"client_id": string,"cuenta_id": string | null,"datos_extra": NonNullable<Json>,"equipo_id": string,"estado": Database["public"]['Enums']["estado_reporte"],"fecha": string,"firma_id": string | null,"firmado_en": string | null,"firmado_por": string | null,"hecho_por": string | null,"horas_standby": number | null,"hubo_standby": boolean,"id": string,"lectura_final": number,"lectura_inicial": number | null,"motivo_revision": string | null,"novedad_otro": string | null,"novedades": (Database["public"]['Enums']["novedad_diaria"])[],"numero": number,"obra_id": string | null,"observaciones": string | null,"operador_id": string,"preoperacional_id": string | null,"recibido_en": string,"recibo": string | null,"representante_cedula": string | null,"representante_firmado_en": string | null,"representante_nombre": string | null,"trabajado": number | null
+                    "actividad_id": number | null,"actividad_otra": string | null,"capturado_en": string,"client_id": string,"cuenta_id": string | null,"datos_extra": NonNullable<Json>,"equipo_id": string,"estado": Database["public"]['Enums']["estado_reporte"],"fecha": string,"firma_id": string | null,"firma_obra_panel_por": string | null,"firma_operario_panel_por": string | null,"firmado_en": string | null,"firmado_por": string | null,"hecho_por": string | null,"horas_standby": number | null,"hubo_standby": boolean,"id": string,"lectura_final": number,"lectura_inicial": number | null,"motivo_revision": string | null,"novedad_otro": string | null,"novedades": (Database["public"]['Enums']["novedad_diaria"])[],"numero": number,"obra_id": string | null,"observaciones": string | null,"operador_id": string,"operario_firmado_en": string | null,"preoperacional_id": string | null,"recibido_en": string,"recibo": string | null,"representante_cedula": string | null,"representante_firmado_en": string | null,"representante_nombre": string | null,"trabajado": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "actividad_id"?: number | null,"actividad_otra"?: string | null,"capturado_en": string,"client_id": string,"cuenta_id"?: string | null,"datos_extra"?: NonNullable<Json>,"equipo_id": string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha": string,"firma_id"?: string | null,"firmado_en"?: string | null,"firmado_por"?: string | null,"hecho_por"?: string | null,"horas_standby"?: number | null,"hubo_standby"?: boolean,"id"?: string,"lectura_final": number,"lectura_inicial"?: number | null,"motivo_revision"?: string | null,"novedad_otro"?: string | null,"novedades"?: (Database["public"]['Enums']["novedad_diaria"])[],"numero": number,"obra_id"?: string | null,"observaciones"?: string | null,"operador_id": string,"preoperacional_id"?: string | null,"recibido_en"?: string,"recibo"?: string | null,"representante_cedula"?: string | null,"representante_firmado_en"?: string | null,"representante_nombre"?: string | null,"trabajado"?: never
+                    "actividad_id"?: number | null,"actividad_otra"?: string | null,"capturado_en": string,"client_id": string,"cuenta_id"?: string | null,"datos_extra"?: NonNullable<Json>,"equipo_id": string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha": string,"firma_id"?: string | null,"firma_obra_panel_por"?: string | null,"firma_operario_panel_por"?: string | null,"firmado_en"?: string | null,"firmado_por"?: string | null,"hecho_por"?: string | null,"horas_standby"?: number | null,"hubo_standby"?: boolean,"id"?: string,"lectura_final": number,"lectura_inicial"?: number | null,"motivo_revision"?: string | null,"novedad_otro"?: string | null,"novedades"?: (Database["public"]['Enums']["novedad_diaria"])[],"numero": number,"obra_id"?: string | null,"observaciones"?: string | null,"operador_id": string,"operario_firmado_en"?: string | null,"preoperacional_id"?: string | null,"recibido_en"?: string,"recibo"?: string | null,"representante_cedula"?: string | null,"representante_firmado_en"?: string | null,"representante_nombre"?: string | null,"trabajado"?: never
                   }
                   Update: {
-                    "actividad_id"?: number | null,"actividad_otra"?: string | null,"capturado_en"?: string,"client_id"?: string,"cuenta_id"?: string | null,"datos_extra"?: NonNullable<Json>,"equipo_id"?: string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha"?: string,"firma_id"?: string | null,"firmado_en"?: string | null,"firmado_por"?: string | null,"hecho_por"?: string | null,"horas_standby"?: number | null,"hubo_standby"?: boolean,"id"?: string,"lectura_final"?: number,"lectura_inicial"?: number | null,"motivo_revision"?: string | null,"novedad_otro"?: string | null,"novedades"?: (Database["public"]['Enums']["novedad_diaria"])[],"numero"?: number,"obra_id"?: string | null,"observaciones"?: string | null,"operador_id"?: string,"preoperacional_id"?: string | null,"recibido_en"?: string,"recibo"?: string | null,"representante_cedula"?: string | null,"representante_firmado_en"?: string | null,"representante_nombre"?: string | null,"trabajado"?: never
+                    "actividad_id"?: number | null,"actividad_otra"?: string | null,"capturado_en"?: string,"client_id"?: string,"cuenta_id"?: string | null,"datos_extra"?: NonNullable<Json>,"equipo_id"?: string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha"?: string,"firma_id"?: string | null,"firma_obra_panel_por"?: string | null,"firma_operario_panel_por"?: string | null,"firmado_en"?: string | null,"firmado_por"?: string | null,"hecho_por"?: string | null,"horas_standby"?: number | null,"hubo_standby"?: boolean,"id"?: string,"lectura_final"?: number,"lectura_inicial"?: number | null,"motivo_revision"?: string | null,"novedad_otro"?: string | null,"novedades"?: (Database["public"]['Enums']["novedad_diaria"])[],"numero"?: number,"obra_id"?: string | null,"observaciones"?: string | null,"operador_id"?: string,"operario_firmado_en"?: string | null,"preoperacional_id"?: string | null,"recibido_en"?: string,"recibo"?: string | null,"representante_cedula"?: string | null,"representante_firmado_en"?: string | null,"representante_nombre"?: string | null,"trabajado"?: never
                   }
                   Relationships: [
                     {
@@ -596,6 +596,18 @@ isOneToOne: false
       columns: ["firma_id"]
 isOneToOne: false
       referencedRelation: "firmas"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reportes_diarios_firma_obra_panel_por_fkey"
+      columns: ["firma_obra_panel_por"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reportes_diarios_firma_operario_panel_por_fkey"
+      columns: ["firma_operario_panel_por"]
+isOneToOne: false
+      referencedRelation: "perfiles"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "reportes_diarios_firmado_por_fkey"
@@ -933,6 +945,9 @@ isOneToOne: false
 "controles_faltantes":
 { Args: { "p_desde": string,"p_hasta": string }; Returns: Json
                            },
+"correcciones_pedidas":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "corregir_reporte":
 { Args: { "p_cambios": Json,"p_id": string,"p_motivo": string,"p_tabla": string }; Returns: undefined
                            },
@@ -976,6 +991,9 @@ isOneToOne: false
                            },
 "firma_vigente":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"firmar_en_panel":
+{ Args: { "p_cedula"?: string,"p_nombre"?: string,"p_papel": string,"p_reporte": string }; Returns: undefined
                            },
 "firmar_por_obra":
 { Args: { "p": Json }; Returns: Json
@@ -1038,6 +1056,12 @@ isOneToOne: false
 "mi_rol":
 { Args: Record<PropertyKey, never>; Returns: Database["public"]['Enums']["rol_usuario"]
                            },
+"mis_reportes":
+{ Args: { "p_dias"?: number }; Returns: Json
+                           },
+"nota_correccion":
+{ Args: { "p_estado": Database["public"]['Enums']["estado_reporte"],"p_motivo": string }; Returns: string
+                           },
 "obra_del_equipo":
 { Args: { "p_en"?: string,"p_equipo": string }; Returns: string
                            },
@@ -1052,6 +1076,9 @@ isOneToOne: false
                            },
 "pedir_correccion":
 { Args: { "p_client_id": string,"p_nota": string }; Returns: undefined
+                           },
+"pedir_correccion_de":
+{ Args: { "p_client_id": string,"p_nota": string,"p_tipo": string }; Returns: undefined
                            },
 "prioridad_estado":
 { Args: { "p": Database["public"]['Enums']["estado_equipo"] }; Returns: number

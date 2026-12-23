@@ -19,6 +19,7 @@ void main() {
           tituloInicio: 'Control diario',
           iconoInicio: Icons.assignment_outlined,
           tanquear: const Scaffold(body: Text('pantalla de tanqueo')),
+          misReportes: const Scaffold(body: Text('lista de lo que hizo')),
           puedeTanquear: puede,
           cambios: cambios ?? const Stream.empty(),
           traer: traer ?? ({required completo}) async {},
@@ -28,16 +29,23 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('sin permiso: solo su pantalla, sin pestañas', (tester) async {
+  testWidgets('sin permiso: su pantalla y Mis reportes, sin Tanquear', (tester) async {
     await abrir(tester, () async => false);
     expect(find.text('pantalla de su máquina'), findsOneWidget);
-    expect(find.byKey(const Key('pestanas')), findsNothing);
+    expect(find.byKey(const Key('pestana-tanquear')), findsNothing);
     expect(find.text('Tanquear'), findsNothing);
+    await tester.tap(find.text('Mis reportes'));
+    await tester.pumpAndSettle();
+    expect(find.text('lista de lo que hizo'), findsOneWidget);
+    await tester.tap(find.text('Control diario'));
+    await tester.pumpAndSettle();
+    expect(find.text('lista de lo que hizo'), findsNothing);
+    expect(find.text('pantalla de su máquina'), findsOneWidget);
   });
 
   testWidgets('con permiso: pestaña Tanquear que abre la pantalla de tanqueo', (tester) async {
     await abrir(tester, () async => true);
-    expect(find.byKey(const Key('pestanas')), findsOneWidget);
+    expect(find.byKey(const Key('pestana-tanquear')), findsOneWidget);
     expect(find.text('Control diario'), findsOneWidget);
     // La de tanqueo no se construye hasta que la abre.
     expect(find.text('pantalla de tanqueo'), findsNothing);
@@ -63,7 +71,7 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('pestanas')), findsNothing);
+    expect(find.byKey(const Key('pestana-tanquear')), findsNothing);
     expect(find.text('pantalla de su máquina'), findsOneWidget);
     expect(find.text('pantalla de tanqueo'), findsNothing);
   });
@@ -78,7 +86,7 @@ void main() {
       // Lo que hace el servidor: los datos nuevos llegan a la caché y esta avisa.
       if (puede) cambios.add(null);
     });
-    expect(find.byKey(const Key('pestanas')), findsNothing);
+    expect(find.byKey(const Key('pestana-tanquear')), findsNothing);
 
     puede = true; // la administradora le da el permiso
     await tester.pump(ConPestanaTanqueo.cadaCuanto);

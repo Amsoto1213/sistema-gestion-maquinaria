@@ -10,12 +10,14 @@ export const MAX_EXPORTAR = 10_000;
 const COLUMNAS = `
   id, client_id, fecha, lectura_inicial, lectura_final, trabajado, hubo_standby, numero,
   novedades, novedad_otro, observaciones, estado, motivo_revision,
-  firmado_en, representante_nombre, representante_cedula, representante_firmado_en, capturado_en, recibido_en, actividad_otra, recibo, datos_extra, cuenta_id,
+  firmado_en, representante_nombre, representante_cedula, representante_firmado_en, operario_firmado_en, capturado_en, recibido_en, actividad_otra, recibo, datos_extra, cuenta_id,
   actividad:actividades(nombre),
   equipo:equipos(id, codigo, tipo, marca, linea, unidad, placa, serie, tarifa:tarifas_equipo(tarifa_hora)),
   obra:obras(nombre, direccion, responsable, contratista),
   operador:perfiles!reportes_diarios_operador_id_fkey(nombre, usuario, cedula),
-  hecho_por:perfiles!reportes_diarios_hecho_por_fkey(nombre)
+  hecho_por:perfiles!reportes_diarios_hecho_por_fkey(nombre),
+  operario_panel:perfiles!reportes_diarios_firma_operario_panel_por_fkey(nombre),
+  obra_panel:perfiles!reportes_diarios_firma_obra_panel_por_fkey(nombre)
 `;
 
 function consultaBase(f: Filtros) {

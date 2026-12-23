@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
 import { useSearchParams } from 'react-router';
+import { CorreccionReporte } from '../correcciones/CorreccionReporte';
 import { resultadoDeError, type Resultado } from '../firma/firma';
 import { DetalleEvidencias } from '../evidencias/DetalleEvidencias';
 import { MensajeResultado } from '../firma/Resultado';
@@ -143,7 +144,7 @@ export function TablaPreoperacional({ filas, atenuada }: { filas: Preoperacional
                     <span className={p.estado === 'a_revisar' ? 'rounded bg-amber-100 px-2 py-0.5 text-amber-900' : ''}>
                       {ESTADOS[p.estado] ?? p.estado}
                     </span>
-                    {p.motivo_revision && <p className="mt-1 max-w-48 text-xs text-slate-500">{p.motivo_revision}</p>}
+                    {p.motivo_revision && <p className="mt-1 max-w-48 whitespace-normal text-xs text-slate-500">{p.motivo_revision}</p>}
                   </td>
                   <td className="px-3 py-2 whitespace-nowrap">
                     {p.vobo_en ? horaColombia(p.vobo_en) : 'Pendiente'}
@@ -154,8 +155,9 @@ export function TablaPreoperacional({ filas, atenuada }: { filas: Preoperacional
                 {abierto === p.id && (
                   <tr className="border-b bg-slate-50">
                     <td colSpan={2} />
-                    <td colSpan={10} className="px-3 py-2">
+                    <td colSpan={10} className="space-y-3 px-3 py-2">
                       <DetalleEvidencias reporteClientId={p.client_id} malos={malos} />
+                      <CorreccionReporte tabla="preoperacionales" reporte={p} />
                     </td>
                   </tr>
                 )}

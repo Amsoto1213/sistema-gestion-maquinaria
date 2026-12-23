@@ -53,6 +53,7 @@ export function reciboHoras(r: ReporteDiarioFila): Recibo {
   const lectura = km ? 'Kilometraje' : 'Horómetro';
   const otras = r.novedades.filter((x) => !VARADO.includes(x) && x !== 'mantenimiento');
   const otra = textoNovedades(otras, r.novedad_otro);
+  const enPanel = [r.operario_panel && 'el operario', r.obra_panel && 'el representante de la obra'].filter(Boolean);
   const firmoOtroDia = r.representante_firmado_en !== null && fechaColombia(r.representante_firmado_en) !== fechaColombia(r.capturado_en);
   return {
     tipo: 'horas', id: r.id, clientId: r.client_id, titulo: 'CONTROL DE TRABAJO DIARIO', numero: textoRecibo('control', r),
@@ -77,7 +78,8 @@ export function reciboHoras(r: ReporteDiarioFila): Recibo {
       { rotulo: 'Firma operario', nombre: r.operador?.nombre ?? '', cedula: r.operador?.cedula ?? '', orden: 1 },
       { rotulo: 'Firma representante de la obra', nombre: r.representante_nombre ?? '', cedula: r.representante_cedula ?? '', orden: 2 },
     ],
-    pie: (r.hecho_por ? `Control hecho en la oficina por ${r.hecho_por.nombre} el ${fechaColombia(r.capturado_en)}.` : hecho(r.capturado_en)) + (firmoOtroDia ? ` La obra firmó el ${fechaColombia(r.representante_firmado_en!)}.` : ''),
+    pie: (r.hecho_por ? `Control hecho en la oficina por ${r.hecho_por.nombre} el ${fechaColombia(r.capturado_en)}.` : hecho(r.capturado_en)) + (firmoOtroDia ? ` La obra firmó el ${fechaColombia(r.representante_firmado_en!)}.` : '')
+      + (enPanel.length > 0 ? ` En la oficina ${enPanel.length > 1 ? 'firmaron' : 'firmó'} ${enPanel.join(' y ')}.` : ''),
   };
 }
 

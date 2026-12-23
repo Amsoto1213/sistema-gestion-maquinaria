@@ -18,6 +18,7 @@ import {
   conValorTotal,
   corregir,
   etiquetaCampo,
+  pidioCorreccion,
   textoValor,
   traerCambios,
   validarMotivo,
@@ -40,7 +41,8 @@ const fechaHora = new Intl.DateTimeFormat("es-CO", {
   timeZone: "America/Bogota",
 });
 
-const FORMULARIO: Record<TablaReporte, Formulario> = {
+/** El preoperacional no lleva ítems configurables: tiene su plantilla. */
+const FORMULARIO: Partial<Record<TablaReporte, Formulario>> = {
   reportes_diarios: "control_diario",
   tanqueos: "tanqueo",
   viajes_material: "viaje",
@@ -180,7 +182,12 @@ export function CorreccionReporte({
   );
   // Un valor total escrito a mano no se toca al cambiar galones o precio.
   const [aMano, setAMano] = useState(() => valorAMano(reporte));
-  const items = camposDelReporte(todos.data ?? [], FORMULARIO[tabla], reporte);
+  const formulario = FORMULARIO[tabla];
+  const items = formulario
+    ? camposDelReporte(todos.data ?? [], formulario, reporte)
+    : [];
+  // Anular una inspección tocaría sus novedades y el estado de la máquina.
+  const seAnula = tabla !== "preoperacionales";
   // Solo lo que la persona cambió; lo demás se lee del reporte.
   const [editados, setEditados] = useState<Record<string, string>>({});
   const [motivo, setMotivo] = useState("");
@@ -203,6 +210,9 @@ export function CorreccionReporte({
           cambios.datos_extra = extra.cambios;
         if (Object.keys(cambios).length === 0)
           throw new Error("No hay cambios para guardar.");
+        // Corregirlo atiende el pedido: sale de la lista sin otro paso.
+        if (pidioCorreccion(reporte))
+          cambios = { ...cambios, estado: "enviado", motivo_revision: null };
       } else if (accion === "revisado")
         cambios = { estado: "enviado", motivo_revision: null };
       else cambios = { estado: "anulado" };
@@ -245,7 +255,9 @@ export function CorreccionReporte({
 
   return (
     <div className="space-y-3 rounded-md border border-slate-300 bg-white p-3">
-      <p className="text-sm font-medium">Corregir o anular</p>
+      <p className="text-sm font-medium">
+        {seAnula ? "Corregir o anular" : "Corregir"}
+      </p>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
         {CAMPOS[tabla].map((c) => (
           <label key={c.campo} className="text-sm">
@@ -351,14 +363,16 @@ export function CorreccionReporte({
             )}
           />
         </label>
-        <button
-          type="button"
-          className={boton}
-          disabled={anulado || m.isPending}
-          onClick={() => m.mutate("anular")}
-        >
-          Anular
-        </button>
+        {seAnula && (
+          <button
+            type="button"
+            className={boton}
+            disabled={anulado || m.isPending}
+            onClick={() => m.mutate("anular")}
+          >
+            Anular
+          </button>
+        )}
         <button
           type="button"
           className={boton}

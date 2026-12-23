@@ -1768,6 +1768,126 @@ select public._afirmar((select count(*) = 1 from public.reportes_diarios where c
                    and (select lectura_inicial = 116 from public.reportes_diarios where client_id = '00000000-0000-0000-0000-000000009602'),
   'el celular nunca se rechaza por eso: entra y la cuenta no cambia');
 reset role;
+-- HU-40: mis reportes y pedir corrección de cualquiera ------------------------------------
+create temp table _suyos (rol text, tipo text, client_id uuid, fecha date);
+grant all on _suyos to authenticated;
+select public._como('op1');
+set local role authenticated;
+insert into _suyos select 'op1', x ->> 'tipo', (x ->> 'client_id')::uuid, (x ->> 'fecha')::date
+  from jsonb_array_elements(public.mis_reportes()) x where x ->> 'estado' = 'enviado';
+select public._afirmar((select count(*) = (select count(*) from public.reportes_diarios where operador_id = auth.uid() and fecha >= current_date - 60)
+                               and bool_and(x ? 'lectura_final' and x ->> 'recibo' is not null)
+                          from jsonb_array_elements(public.mis_reportes()) x where x ->> 'tipo' = 'control_diario'),
+  'HU-40: el operador ve todos sus controles, también los de otros días');
+reset role;
+select public._como('volq');
+set local role authenticated;
+insert into _suyos select 'volq', x ->> 'tipo', (x ->> 'client_id')::uuid, (x ->> 'fecha')::date
+  from jsonb_array_elements(public.mis_reportes()) x where x ->> 'estado' <> 'anulado';
+reset role;
+select public._como('comb');
+set local role authenticated;
+insert into _suyos select 'comb', x ->> 'tipo', (x ->> 'client_id')::uuid, (x ->> 'fecha')::date
+  from jsonb_array_elements(public.mis_reportes()) x where x ->> 'estado' <> 'anulado';
+do $$ begin
+  perform public.pedir_correccion_de('control_diario', (select client_id from _suyos where tipo = 'control_diario' limit 1), 'No es mío pero lo intento');
+  raise exception 'FALLÓ: pidió corrección de un reporte ajeno';
+exception when insufficient_privilege then
+  perform public._afirmar(true, 'nadie pide corrección de lo de otro');
+end $$;
+do $$ begin
+  perform public.correcciones_pedidas();
+  raise exception 'FALLÓ: un encargado vio los pedidos de todos';
+exception when insufficient_privilege then
+  perform public._afirmar(true, 'los pedidos de todos solo los ve la administradora');
+end $$;
+reset role;
+select public._afirmar((select count(distinct tipo) = 4 from _suyos), 'mis reportes trae los cuatro tipos');
+create temp table _pedidos as select distinct on (tipo) * from _suyos order by tipo, fecha;
+grant all on _pedidos to authenticated;
+do $$
+declare
+  p record;
+begin
+  for p in select * from _pedidos loop
+    perform public._como(p.rol);
+    set local role authenticated;
+    perform public.pedir_correccion_de(p.tipo, p.client_id, ' Quedó mal el dato ');
+    perform public._afirmar((select x ->> 'estado' = 'a_revisar' and x ->> 'nota_correccion' = 'Quedó mal el dato'
+                               from jsonb_array_elements(public.mis_reportes()) x where (x ->> 'client_id')::uuid = p.client_id),
+      'pide la corrección de su ' || p.tipo || ' del ' || p.fecha);
+    reset role;
+  end loop;
+end $$;
+do $$ begin
+  perform public._como((select rol from _pedidos where tipo = 'viaje'));
+  perform public.pedir_correccion_de('viaje', (select client_id from _pedidos where tipo = 'viaje'), 'no');
+  raise exception 'FALLÓ: aceptó una nota vacía';
+exception when others then
+  perform public._afirmar(sqlerrm like '%qué hay que corregir%', 'la nota es obligatoria');
+end $$;
+select public._como('admin');
+set local role authenticated;
+select public._afirmar((select count(*) = 4 and count(distinct x ->> 'tipo') = 4 and bool_and(x ->> 'persona' is not null)
+                          from jsonb_array_elements(public.correcciones_pedidas()) x where x ->> 'nota' = 'Quedó mal el dato'),
+  'la administradora ve los pedidos de todos los tipos');
+select public.corregir_reporte('preoperacionales', (select x ->> 'id' from jsonb_array_elements(public.correcciones_pedidas()) x
+    where x ->> 'tipo' = 'preoperacional' and x ->> 'nota' = 'Quedó mal el dato')::uuid, '{"estado": "enviado", "motivo_revision": null}', 'Ya se revisó');
+select public._afirmar((select count(*) = 0 from jsonb_array_elements(public.correcciones_pedidas()) x
+                         where x ->> 'tipo' = 'preoperacional' and x ->> 'nota' = 'Quedó mal el dato'),
+  'al darlo por revisado sale de la lista');
+reset role;
+update public.viajes_material set cuenta_id = '00000000-0000-0000-0000-000000003796'
+ where client_id = (select client_id from _pedidos where tipo = 'viaje');
+do $$ begin
+  update public.viajes_material set m3 = m3 + 1 where client_id = (select client_id from _pedidos where tipo = 'viaje');
+  raise exception 'FALLÓ: cambió los m³ de un viaje cobrado';
+exception when others then
+  perform public._afirmar(sqlerrm like '%cuenta de cobro N.º 96%', 'los m³ de un viaje cobrado no cambian sin anular la cuenta');
+end $$;
+-- Firmar en la pantalla del panel ---------------------------------------------------------
+select public._como('op1');
+set local role authenticated;
+insert into public.reportes_diarios (client_id, operador_id, equipo_id, fecha, lectura_final, capturado_en, operario_firmado_en, firma_operario_panel_por)
+values ('00000000-0000-0000-0000-000000004001', auth.uid(), public._eq('EXC-01'), current_date, 9040, now() - interval '35 days', now(), auth.uid());
+select public._afirmar((select operario_firmado_en is null and firma_operario_panel_por is null from public.reportes_diarios
+                         where client_id = '00000000-0000-0000-0000-000000004001'), 'un celular no puede decir que se firmó en el panel');
+do $$ begin
+  perform public.firmar_en_panel((select id from public.reportes_diarios where client_id = '00000000-0000-0000-0000-000000004001'), 'operario');
+  raise exception 'FALLÓ: un operador usó la firma del panel';
+exception when insufficient_privilege then
+  perform public._afirmar(true, 'la firma en el panel solo sale con la sesión de la administradora');
+end $$;
+reset role;
+select public._como('admin');
+do $$
+declare
+  v uuid := (select id from public.reportes_diarios where client_id = '00000000-0000-0000-0000-000000004001');
+begin
+  begin
+    perform public.firmar_en_panel(v, 'obra', 'Ing. Mejía', '123');
+    raise exception 'FALLÓ: firmó sin imagen';
+  exception when others then perform public._afirmar(sqlerrm like 'La firma no se guardó%', 'sin imagen no hay firma'); end;
+  insert into public.adjuntos (entidad, entidad_client_id, categoria, orden, proveedor, ruta_storage, subido_por)
+  select 'reporte_diario', '00000000-0000-0000-0000-000000004001', 'firma', o, 'supabase', 'x/' || o, auth.uid() from generate_series(1, 2) o;
+  begin
+    perform public.firmar_en_panel(v, 'obra', 'Ing. Mejía', ' ');
+    raise exception 'FALLÓ: firmó la obra sin cédula';
+  exception when others then perform public._afirmar(sqlerrm like 'Escriba el nombre y la cédula%', 'la obra firma con nombre y cédula'); end;
+  set local role authenticated;
+  perform public.firmar_en_panel(v, 'operario');
+  perform public.firmar_en_panel(v, 'obra', ' Ing. Mejía ', '123');
+  reset role;
+  begin
+    perform public.firmar_en_panel(v, 'obra', 'Otro', '9');
+    raise exception 'FALLÓ: reemplazó una firma';
+  exception when others then perform public._afirmar(sqlerrm like '%ya tiene esa firma', 'una firma no se reemplaza'); end;
+  perform public._afirmar((select operario_firmado_en is not null and firma_operario_panel_por = auth.uid() and firma_obra_panel_por = auth.uid()
+                                  and representante_nombre = 'Ing. Mejía' and representante_firmado_en is not null
+                             from public.reportes_diarios where id = v), 'queda quién firmó por la obra, cuándo y con qué usuario abierto');
+  perform public._afirmar((select count(*) = 2 from public.cambios_reporte('reportes_diarios', v) where motivo = 'Firma en la pantalla del panel'),
+    'las dos firmas del panel quedan en el historial');
+end $$;
 -- Permisos: sin sesión no se llama ninguna función, tampoco las que se creen después.
 create function public._nueva() returns int language sql as 'select 1';
 select public._afirmar((select coalesce(string_agg(p.proname, ', '), '') = '' from pg_proc p

@@ -192,7 +192,7 @@ function Formulario({ inicial, onCerrar, onHecho }: { inicial: { fecha: string; 
       {m.isError && <p className="mt-2 text-right text-sm text-red-600">{m.error.message}</p>}
       {listas.isError && <p className="mt-2 text-sm text-red-600">No se pudieron cargar las listas.</p>}
       <p className="mt-2 text-xs text-slate-500">
-        Queda como hecho por la administradora y sin firmas. El operador puede pedir la firma de la obra desde su celular.
+        Queda como hecho por la administradora y sin firmas. El operario y la obra pueden firmarlo aquí, al abrir el control.
       </p>
     </form>
   );

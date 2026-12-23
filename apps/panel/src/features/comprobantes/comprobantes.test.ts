@@ -10,7 +10,7 @@ const control: ReporteDiarioFila = {
   id: 'r1', client_id: 'c1', fecha: '2026-12-21', lectura_inicial: 4961.7, lectura_final: 4963.5, trabajado: 1.8, hubo_standby: true,
   numero: 12, novedades: ['varado_combustible', 'lluvia'], novedad_otro: null, observaciones: null, estado: 'enviado', motivo_revision: null, firmado_en: null,
   representante_nombre: 'Ing. Mejía', representante_cedula: '123', representante_firmado_en: '2026-12-22T15:00:00Z', capturado_en: '2026-12-21T22:10:00Z',
-  recibido_en: '2026-12-21T22:11:00Z', hecho_por: null, actividad_otra: null, recibo: null, datos_extra: {}, cuenta_id: null, actividad: { nombre: 'Cargue de material' },
+  recibido_en: '2026-12-21T22:11:00Z', hecho_por: null, operario_firmado_en: null, operario_panel: null, obra_panel: null, actividad_otra: null, recibo: null, datos_extra: {}, cuenta_id: null, actividad: { nombre: 'Cargue de material' },
   equipo: { id: 'e', codigo: 'MN-05', tipo: 'MINICARGADOR', marca: null, linea: null, placa: null, serie: 'SN-9', unidad: 'h', tarifa: null },
   obra: { nombre: 'Mahates', direccion: 'Vía Mahates', responsable: null, contratista: null }, operador: { nombre: 'Operador Uno', usuario: 'op', cedula: null },
 };
@@ -41,6 +41,9 @@ describe('HU-39: cada recibo con lo que dice el reporte', () => {
     expect(casilla(r, 'Observaciones')).toBe('');
     expect(r.firmas.map((f) => [f.nombre, f.cedula])).toEqual([['Operador Uno', ''], ['Ing. Mejía', '123']]);
     expect(r.pie).toContain('La obra firmó el 22/12/2026.');
+    expect(r.pie).not.toContain('En la oficina');
+    expect(reciboHoras({ ...control, operario_panel: { nombre: 'Yomarys' } }).pie).toMatch(/En la oficina firmó el operario\.$/);
+    expect(reciboHoras({ ...control, operario_panel: { nombre: 'Yomarys' }, obra_panel: { nombre: 'Yomarys' } }).pie).toMatch(/firmaron el operario y el representante de la obra\.$/);
     const sinFirma = reciboHoras({ ...control, representante_nombre: null, representante_cedula: null, representante_firmado_en: null });
     expect(sinFirma.firmas[1].nombre).toBe('');
   });

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { CorreccionReporte } from '../correcciones/CorreccionReporte';
 import { EvidenciasReporte } from '../evidencias/EvidenciasReporte';
 import { BotonDetalle, FilaClic } from '../marco/Fila';
@@ -69,7 +69,9 @@ function TotalesPago({ filtros }: { filtros: Filtros }) {
 /** Tanqueos (HU-13) con firma de quien recibe y fotos en el detalle; quién pagó se marca de a varios (HU-32). */
 export function TablaTanqueos({ filas, filtros, atenuada }: { filas: TanqueoFila[]; filtros: Filtros; atenuada: boolean }) {
   const cliente = useQueryClient();
-  const [abierto, setAbierto] = useState<string | null>(null);
+  // Un pedido de corrección llega con ?abrir=<id>: ese reporte sale ya abierto.
+  const [params] = useSearchParams();
+  const [abierto, setAbierto] = useState<string | null>(params.get('abrir'));
   const alternarDetalle = (id: string) => setAbierto((a) => (a === id ? null : id));
   const [elegidos, setElegidos] = useState<ReadonlySet<string>>(new Set());
   const marcables = filas.filter((t) => t.estado !== 'anulado');
@@ -186,7 +188,7 @@ export function TablaTanqueos({ filas, filtros, atenuada }: { filas: TanqueoFila
                   >
                     {ESTADOS[t.estado] ?? t.estado}
                   </span>
-                  {t.motivo_revision && <p className="mt-1 max-w-48 text-xs text-slate-500">{t.motivo_revision}</p>}
+                  {t.motivo_revision && <p className="mt-1 max-w-48 whitespace-normal text-xs text-slate-500">{t.motivo_revision}</p>}
                 </td>
                 <td className="px-3 py-2 whitespace-nowrap text-slate-500">{horaColombia(t.capturado_en)}</td>
               </FilaClic>

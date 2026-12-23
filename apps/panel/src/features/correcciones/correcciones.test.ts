@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../lib/supabase', () => ({ supabase: {} }));
 
-import { armarCambios, conValorTotal, etiquetaCampo, textoValor, validarMotivo, valorAMano, valoresDe } from './correcciones';
+import { armarCambios, conValorTotal, etiquetaCampo, pidioCorreccion, textoValor, validarMotivo, valorAMano, valoresDe } from './correcciones';
 
 describe('HU-23: corregir un reporte', () => {
   const control = { id: 'r1', estado: 'a_revisar', lectura_final: 1040, hubo_standby: false, recibo: null, observaciones: null };
@@ -56,6 +56,16 @@ describe('HU-23: corregir un reporte', () => {
     expect(valorAMano({ galones: 10, precio_galon: null, valor_cop: 95000 })).toBe(true);
     expect(conValorTotal({ galones: '12,5', precio_galon: '10000', valor_cop: '100000' }).valor_cop).toBe('125000');
     expect(conValorTotal({ galones: '', precio_galon: '10000', valor_cop: '100000' }).valor_cop).toBe('100000');
+  });
+  it('HU-40: distingue el pedido de la persona de otros motivos de revisión', () => {
+    expect(pidioCorreccion({ estado: 'a_revisar', motivo_revision: 'El operador pide corrección: era 1007' })).toBe(true);
+    expect(pidioCorreccion({ estado: 'a_revisar', motivo_revision: 'Pide corrección: eran 7 m³' })).toBe(true);
+    expect(pidioCorreccion({ estado: 'a_revisar', motivo_revision: 'lectura final menor que la anterior' })).toBe(false);
+    expect(pidioCorreccion({ estado: 'enviado', motivo_revision: null })).toBe(false);
+  });
+  it('del preoperacional solo se corrige la lectura inicial', () => {
+    const p = { id: 'p1', estado: 'a_revisar', lectura_inicial: 1000 };
+    expect(armarCambios('preoperacionales', p, { lectura_inicial: '1001' })).toEqual({ ok: true, cambios: { lectura_inicial: 1001 } });
   });
   it('el motivo es obligatorio', () => {
     expect(validarMotivo('  ')).not.toBeNull();
