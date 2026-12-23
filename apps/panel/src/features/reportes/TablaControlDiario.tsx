@@ -49,7 +49,10 @@ export function TablaControlDiario({ filas, atenuada }: { filas: ReporteDiarioFi
                   {r.obra?.nombre ?? '—'}
                 </td>
                 <td className="px-3 py-2 whitespace-nowrap" title={r.equipo?.tipo}>{r.equipo?.codigo}</td>
-                <td className="px-3 py-2">{r.operador?.nombre}</td>
+                <td className="px-3 py-2">
+                  {r.operador?.nombre}
+                  {r.hecho_por && <p className="text-xs text-slate-500">Lo hizo {r.hecho_por.nombre} en el panel</p>}
+                </td>
                 <td className="px-3 py-2 text-right">{lectura(r.lectura_inicial)}</td>
                 <td className="px-3 py-2 text-right">{lectura(r.lectura_final)}</td>
                 <td className="px-3 py-2 text-right">

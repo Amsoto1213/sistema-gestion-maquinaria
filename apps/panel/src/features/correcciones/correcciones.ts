@@ -47,6 +47,7 @@ export const CAMPOS: Record<TablaReporte, Campo[]> = {
 const OTRAS_ETIQUETAS: Record<string, string> = {
   estado: "Estado",
   motivo_revision: "Motivo de revisión",
+  lectura_inicial: "Lectura inicial",
   representante_nombre: "Firmó por la obra",
   representante_cedula: "Cédula de quien firmó",
   representante_firmado_en: "Fecha de la firma",

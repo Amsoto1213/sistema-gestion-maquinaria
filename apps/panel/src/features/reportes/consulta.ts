@@ -14,7 +14,8 @@ const COLUMNAS = `
   actividad:actividades(nombre),
   equipo:equipos(id, codigo, tipo, marca, linea, unidad, placa, serie, tarifa:tarifas_equipo(tarifa_hora)),
   obra:obras(nombre, direccion, responsable, contratista),
-  operador:perfiles!reportes_diarios_operador_id_fkey(nombre, usuario, cedula)
+  operador:perfiles!reportes_diarios_operador_id_fkey(nombre, usuario, cedula),
+  hecho_por:perfiles!reportes_diarios_hecho_por_fkey(nombre)
 `;
 
 function consultaBase(f: Filtros) {

@@ -15,7 +15,7 @@ export function FirmasControl({ reporte: r }: { reporte: ReporteDiarioFila }) {
     staleTime: 5 * 60_000,
   });
   const lista = evidencias.data ?? [];
-  const falta = evidencias.isPending ? 'Cargando…' : 'Sin firma o aún no llega del celular';
+  const falta = evidencias.isPending ? 'Cargando…' : r.hecho_por ? 'Sin firma: el control se hizo en el panel' : 'Sin firma o aún no llega del celular';
 
   return (
     <div className="flex flex-wrap gap-x-10 gap-y-3 text-sm">

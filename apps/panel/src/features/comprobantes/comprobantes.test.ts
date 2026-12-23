@@ -10,7 +10,7 @@ const control: ReporteDiarioFila = {
   id: 'r1', client_id: 'c1', fecha: '2026-12-21', lectura_inicial: 4961.7, lectura_final: 4963.5, trabajado: 1.8, hubo_standby: true,
   numero: 12, novedades: ['varado_combustible', 'lluvia'], novedad_otro: null, observaciones: null, estado: 'enviado', motivo_revision: null, firmado_en: null,
   representante_nombre: 'Ing. Mejía', representante_cedula: '123', representante_firmado_en: '2026-12-22T15:00:00Z', capturado_en: '2026-12-21T22:10:00Z',
-  recibido_en: '2026-12-21T22:11:00Z', actividad_otra: null, recibo: null, datos_extra: {}, cuenta_id: null, actividad: { nombre: 'Cargue de material' },
+  recibido_en: '2026-12-21T22:11:00Z', hecho_por: null, actividad_otra: null, recibo: null, datos_extra: {}, cuenta_id: null, actividad: { nombre: 'Cargue de material' },
   equipo: { id: 'e', codigo: 'MN-05', tipo: 'MINICARGADOR', marca: null, linea: null, placa: null, serie: 'SN-9', unidad: 'h', tarifa: null },
   obra: { nombre: 'Mahates', direccion: 'Vía Mahates', responsable: null, contratista: null }, operador: { nombre: 'Operador Uno', usuario: 'op', cedula: null },
 };
@@ -29,6 +29,7 @@ const casilla = (r: Recibo, etiqueta: string) => r.casillas.flat().find((c) => c
 
 describe('HU-39: cada recibo con lo que dice el reporte', () => {
   it('horas: standby, novedades y las dos firmas; lo que no hay va en blanco', () => {
+    expect(reciboHoras({ ...control, hecho_por: { nombre: 'Yomarys' } }).pie).toMatch(/^Control hecho en la oficina por Yomarys el /);
     const r = reciboHoras(control);
     expect(r.numero).toBe('H-0012');
     expect(casilla(r, 'Horas trabajadas')).toBe('1,8');
