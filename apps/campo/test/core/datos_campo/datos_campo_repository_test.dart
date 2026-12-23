@@ -39,6 +39,12 @@ void main() {
     expect(await db.select(db.cacheDatosCampo).get(), hasLength(1));
   });
 
+  test('avisa cuando la caché cambia', () async {
+    final aviso = repo.alCambiar().first;
+    await repo.guardarEnCache({'tanquea': true});
+    await aviso.timeout(const Duration(seconds: 2));
+  });
+
   test('limpiarCache deja la caché vacía', () async {
     await repo.guardarEnCache({'perfil': {'rol': 'operador'}});
     await repo.limpiarCache();

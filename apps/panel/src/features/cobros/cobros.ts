@@ -212,7 +212,7 @@ export function hojasCuenta(c: Cuenta): HojaGeneral[] {
         { titulo: 'Valor total', ancho: 15, formato: 'pesos' },
         { titulo: 'Pagado por H&N', ancho: 16, formato: 'pesos' },
       ],
-      filas: [['Combustible', c.combustible.tanqueos, c.combustible.galones, c.combustible.valor, c.combustible.pagado_hyn]],
+      filas: [[c.combustible.sin_marcar > 0 ? `Combustible (falta marcar quién pagó ${c.combustible.sin_marcar})` : 'Combustible', c.combustible.tanqueos, c.combustible.galones, c.combustible.valor, c.combustible.pagado_hyn]],
     });
   const hojas: HojaGeneral[] = [{ nombre: 'Cuenta', bloques }];
 

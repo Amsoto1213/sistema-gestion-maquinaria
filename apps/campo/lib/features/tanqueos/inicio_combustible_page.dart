@@ -29,6 +29,7 @@ class InicioCombustiblePage extends ConsumerStatefulWidget {
 
 class _InicioCombustiblePageState extends ConsumerState<InicioCombustiblePage> {
   StreamSubscription<List<ConnectivityResult>>? _red;
+  StreamSubscription<void>? _cache;
   bool _cargando = true;
   DatosCombustible? _datos;
   List<TanqueoDeHoy> _todos = const [];
@@ -38,6 +39,8 @@ class _InicioCombustiblePageState extends ConsumerState<InicioCombustiblePage> {
   void initState() {
     super.initState();
     _cargar(conRed: true);
+    // Una máquina recién autorizada sale sin cerrar la pantalla.
+    _cache = ref.read(datosCampoRepositoryProvider).alCambiar().listen((_) => _cargar());
     _red = Connectivity().onConnectivityChanged.listen((estados) {
       if (estados.any((e) => e != ConnectivityResult.none)) _cargar(conRed: true);
     });
@@ -46,6 +49,7 @@ class _InicioCombustiblePageState extends ConsumerState<InicioCombustiblePage> {
   @override
   void dispose() {
     _red?.cancel();
+    _cache?.cancel();
     super.dispose();
   }
 

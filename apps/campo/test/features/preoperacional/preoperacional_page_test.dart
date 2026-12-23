@@ -53,6 +53,10 @@ class _DatosFijos implements DatosCampoRepository {
   Future<void> guardarEnCache(Map<String, dynamic> datos) async {}
   @override
   Future<void> limpiarCache() async {}
+  @override
+  Stream<void> alCambiar() => const Stream.empty();
+  @override
+  Future<String> huellaPermisosTanqueo() async => '';
 }
 
 Map<String, dynamic> datosCon(int nItems) => {

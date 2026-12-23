@@ -13,7 +13,7 @@ import { calcular, hojasGeneral, type DatosGeneral } from './general';
 const comun = { client_id: 'c', estado: 'enviado' as const, motivo_revision: null, datos_extra: {}, recibido_en: '2026-12-22T00:00:00Z' };
 const tanqueos: TanqueoFila[] = TANQUEOS.map(([fecha, recibo, codigo, galones, precio, valor, lectura, hyn], i) => ({
   ...comun, equipo_id: null, obra_id: null, id: `t${i}`, numero: i + 1, fecha, recibo, galones, precio_galon: precio, ciudad: null, valor_cop: Math.round(valor), lectura,
-  pagado_hyn: hyn ? true : null, combustible: 'ACPM', entregado_a_nombre: 'X', capturado_en: `${fecha}T15:00:00Z`,
+  pagado_hyn: hyn, combustible: 'ACPM', entregado_a_nombre: 'X', capturado_en: `${fecha}T15:00:00Z`,
   equipo: codigo ? { id: codigo, codigo, tipo: 'T', placa: null, unidad: 'h' } : null, obra: { nombre: 'Mahates' }, despachador: null as never, receptor: null,
 }));
 const viajes: ViajeFila[] = VIAJES.map(([fecha, recibo, cantera, material], i) => ({
@@ -35,19 +35,19 @@ const datos = (d: Partial<DatosGeneral>): DatosGeneral => ({
 const HOY = '2026-12-22';
 
 describe('HU-35: los mismos totales de los archivos de H&N', () => {
-  it('Mahates, tanqueos: 27, 803,776 galones, $8.752.532 y $7.343.332 sin lo pagado por H&N', () => {
+  it('Mahates, tanqueos: 27, 803,776 galones, $8.752.532 y $7.343.332 por cobrar', () => {
     const d = datos({ tanqueos });
     const g = calcular(d, HOY);
     const hojas = hojasGeneral(d, g);
     const combustible = hojas[0].bloques.find((b) => b.titulo === 'Combustible por equipo')!;
-    expect(combustible.totales).toEqual([['Total', '', 27, 803.776, 8752532, 1409200, 7343332]]);
+    expect(combustible.totales).toEqual([['Total', '', 27, 803.776, 8752532, 1409200, 7343332, 0]]);
     expect(combustible.filas.map((f) => [f[0], ...f.slice(2)])).toEqual([
-      ['CP-02', 4, 95, 1043000, 271000, 772000],
-      ['MN-04', 7, 107.8, 1175152, 216800, 958352],
-      ['MN-05', 3, 40, 433600, 216800, 216800],
-      ['MT-01', 5, 171, 1860240, 487800, 1372440],
-      ['VOL-02', 4, 221.4, 2399976, 0, 2399976],
-      ['—', 4, 168.576, 1840564, 216800, 1623764],
+      ['CP-02', 4, 95, 1043000, 271000, 772000, 0],
+      ['MN-04', 7, 107.8, 1175152, 216800, 958352, 0],
+      ['MN-05', 3, 40, 433600, 216800, 216800, 0],
+      ['MT-01', 5, 171, 1860240, 487800, 1372440, 0],
+      ['VOL-02', 4, 221.4, 2399976, 0, 2399976, 0],
+      ['—', 4, 168.576, 1840564, 216800, 1623764, 0],
     ]);
     expect(hojas[0].bloques.find((b) => b.titulo === 'Galones por precio')!.filas).toEqual([[10840, 23, 683.776], [11170, 4, 120]]);
     const hoja = hojas.find((h) => h.nombre === 'Combustible')!.bloques[0];
@@ -84,6 +84,17 @@ describe('HU-35: los mismos totales de los archivos de H&N', () => {
 });
 
 describe('reglas del reporte general', () => {
+  it('sin marcar quién pagó no cuenta como pagado por H&N ni como por cobrar', () => {
+    const [a, b, c] = tanqueos;
+    const d = datos({ tanqueos: [{ ...a, pagado_hyn: true }, { ...b, pagado_hyn: false }, { ...c, pagado_hyn: null }] });
+    const hojas = hojasGeneral(d, calcular(d, HOY));
+    const totales = hojas.find((h) => h.nombre === 'Combustible')!.bloques[0].totales!;
+    expect(totales.map((f) => f[0])).toEqual(['Total', 'Pagado por H&N', 'Por cobrar', 'Sin marcar quién pagó']);
+    expect(totales[2][10]).toBe(`Recibos: ${b.recibo}`);
+    expect(totales[3][10]).toBe(`Recibos: ${c.recibo}`);
+    expect(totales[1][8] as number + (totales[2][8] as number) + (totales[3][8] as number)).toBe(totales[0][8]);
+  });
+
   it('los anulados no cuentan y lo dudoso va a recibos por buscar; sin recibo en papel vale el número propio (HU-38)', () => {
     const [a, b, c] = tanqueos;
     const g = calcular(datos({ tanqueos: [{ ...a, estado: 'anulado' }, { ...b, recibo: null }, { ...c, estado: 'a_revisar', motivo_revision: 'recibo repetido' }] }), HOY);

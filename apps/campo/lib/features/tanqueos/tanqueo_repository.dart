@@ -32,7 +32,6 @@ class NuevoTanqueo {
     this.precioGalon,
     this.ciudad,
     this.recibo,
-    this.pagadoHyn,
     this.datosExtra = const {},
     this.firma,
     this.firmaEncargado,
@@ -54,9 +53,6 @@ class NuevoTanqueo {
 
   /// Número del recibo en papel, si lo hay.
   final String? recibo;
-
-  /// true = lo pagó H&N; false = lo cobran después; null = no lo marcó (HU-32).
-  final bool? pagadoHyn;
 
   /// Respuestas a los ítems configurables, por id (HU-33).
   final Map<String, Object> datosExtra;
@@ -147,7 +143,6 @@ class TanqueoRepository {
       'ciudad': (t.ciudad ?? '').trim().isEmpty ? null : t.ciudad!.trim(),
       'valor_cop': t.valorCop ?? valorCalculado(t.galones, t.precioGalon),
       'recibo': (t.recibo ?? '').trim().isEmpty ? null : t.recibo!.trim(),
-      if (t.pagadoHyn != null) 'pagado_hyn': t.pagadoHyn,
       if (t.datosExtra.isNotEmpty) 'datos_extra': t.datosExtra,
       'entregado_a_id': esOperador ? t.equipo.operadorId : null,
       'entregado_a_nombre': t.firma == null ? '${recibe ?? nombre} $notaSinFirma'.trim() : recibe,

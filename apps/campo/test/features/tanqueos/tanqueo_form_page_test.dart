@@ -108,29 +108,8 @@ void main() {
     expect(p['entregado_a_id'], 'op-1');
     expect(p['precio_galon'], 10880);
     expect(p['ciudad'], 'Mahates');
-    expect(p.containsKey('pagado_hyn'), isFalse, reason: 'sin marcar no se manda');
-  });
-
-  testWidgets('quién pagó: se marca, se quita y viaja en el tanqueo', (tester) async {
-    await abrir(tester, rana);
-    await tester.enterText(find.byKey(const Key('galones')), '2');
-    await tester.enterText(find.byKey(const Key('precio')), '15000');
-    await tester.enterText(find.byKey(const Key('ciudad')), 'Cartagena');
-    await tester.enterText(find.byKey(const Key('recibe')), 'Pedro');
-    await tester.ensureVisible(find.byKey(const Key('quien-pago')));
-    await tester.tap(find.text('H&N'));
-    await tester.pump();
-    await tester.tap(find.text('H&N'));
-    await tester.pump();
-    expect(tester.widget<SegmentedButton<bool>>(find.byKey(const Key('quien-pago'))).selected, isEmpty);
-    await tester.tap(find.text('Lo cobran después'));
-    await tester.pump();
-    await firmar(tester);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('guardar')));
-    await tester.pumpAndSettle();
-    final p = jsonDecode((await cola.pendientes()).single.payload) as Map<String, dynamic>;
-    expect(p['pagado_hyn'], false);
+    expect(find.textContaining('pagó'), findsNothing, reason: 'quién pagó lo pone la administradora');
+    expect(p.containsKey('pagado_hyn'), isFalse);
   });
 
   testWidgets('ítem obligatorio sin responder: no guarda, lleva hasta él y luego sale con un toque', (tester) async {

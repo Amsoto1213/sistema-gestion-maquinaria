@@ -3,7 +3,7 @@ import { fechaCorta, ESTADOS, textoActividad, textoNovedades, textoRecibo } from
 import type { ReporteDiarioFila } from '../reportes/consulta';
 import type { Celda } from '../reportes/excel';
 import { sumarDias } from '../resumenes/resumenes';
-import { textoDestino, textoPago, textoReceptor, totalesPago, valorDe, type TanqueoFila } from '../tanqueos/consulta';
+import { textoDestino, textoPago, textoReceptor, totalesPago, valorDe, type TanqueoFila, type TotalPago } from '../tanqueos/consulta';
 import type { ViajeFila } from '../viajes/consulta';
 import { textoMaterial, textoOrigen } from '../viajes/formato';
 import { descanso, diaCorto } from './festivos';
@@ -158,10 +158,10 @@ export function hojasGeneral(d: DatosGeneral, g: General): HojaGeneral[] {
     });
   if (g.tanqueos.length > 0 || conControl.length > 0) {
     const fila = (codigo: string, tipo: string, p: ReturnType<typeof totalesPago>): Celda[] =>
-      [codigo, tipo, p.total.tanqueos, gal(p.total.galones), pesos(p.total.valor), pesos(p.hyn.valor), pesos(p.total.valor - p.hyn.valor)];
+      [codigo, tipo, p.total.tanqueos, gal(p.total.galones), pesos(p.total.valor), pesos(p.hyn.valor), pesos(p.porCobrar.valor), pesos(p.sinMarcar.valor)];
     resumen.push({
       titulo: 'Combustible por equipo',
-      columnas: [col('Código'), col('Equipo o destino', 24), col('Tanqueos'), col('Galones', 12, 'numero'), col('Valor total', 14, 'pesos'), col('Pagado por H&N', 14, 'pesos'), col('Total sin lo pagado por H&N', 16, 'pesos')],
+      columnas: [col('Código'), col('Equipo o destino', 24), col('Tanqueos'), col('Galones', 12, 'numero'), col('Valor total', 14, 'pesos'), col('Pagado por H&N', 14, 'pesos'), col('Por cobrar', 14, 'pesos'), col('Sin marcar quién pagó', 14, 'pesos')],
       filas: [
         ...g.maquinas.filter((m) => m.tanqueos.length > 0).map((m) => fila(m.codigo, m.tipo, m.pago)),
         ...(g.bodega.length > 0 ? [fila('—', 'Bodega', totalesPago(g.bodega))] : []),
@@ -224,7 +224,9 @@ export function hojasGeneral(d: DatosGeneral, g: General): HojaGeneral[] {
   if (g.tanqueos.length > 0) {
     const items = itemsParaExcel(d.campos, 'tanqueo', g.tanqueos);
     const relleno = Array.from({ length: 5 + items.columnas.length + 1 }, () => '');
-    const noHyn = g.tanqueos.filter((t) => t.pagado_hyn !== true);
+    // Sin marcar no se le carga a nadie: va en su propio renglón hasta que la administradora lo defina.
+    const deQuien = (titulo: string, pago: TotalPago, pagado: boolean | null): Celda[] =>
+      [titulo, '', '', '', '', '', gal(pago.galones), null, pesos(pago.valor), null, `Recibos: ${recibos(g.tanqueos.filter((t) => t.pagado_hyn === pagado))}`, ...relleno.slice(2)];
     hojas.push({
       nombre: 'Combustible',
       bloques: [{
@@ -235,8 +237,9 @@ export function hojasGeneral(d: DatosGeneral, g: General): HojaGeneral[] {
         }),
         totales: [
           ['Total', '', '', '', '', '', gal(g.pago.total.galones), null, pesos(g.pago.total.valor), null, ...relleno.slice(1)],
-          ['Pagado por H&N', '', '', '', '', '', gal(g.pago.hyn.galones), null, pesos(g.pago.hyn.valor), null, `Recibos: ${recibos(g.tanqueos.filter((t) => t.pagado_hyn === true))}`, ...relleno.slice(2)],
-          ['Sin lo pagado por H&N', '', '', '', '', '', gal(g.pago.total.galones - g.pago.hyn.galones), null, pesos(g.pago.total.valor - g.pago.hyn.valor), null, `Recibos: ${recibos(noHyn)}`, ...relleno.slice(2)],
+          deQuien('Pagado por H&N', g.pago.hyn, true),
+          deQuien('Por cobrar', g.pago.porCobrar, false),
+          ...(g.pago.sinMarcar.tanqueos > 0 ? [deQuien('Sin marcar quién pagó', g.pago.sinMarcar, null)] : []),
         ],
       }],
     });

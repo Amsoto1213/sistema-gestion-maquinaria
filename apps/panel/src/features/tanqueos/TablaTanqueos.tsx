@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
+import { Link } from 'react-router';
 import { CorreccionReporte } from '../correcciones/CorreccionReporte';
 import { EvidenciasReporte } from '../evidencias/EvidenciasReporte';
 import { ESTADOS, fechaCorta, horaColombia, textoRecibo } from '../reportes/formato';
-import type { Filtros } from '../reportes/filtros';
+import { filtrosAUrl, type Filtros } from '../reportes/filtros';
 import { marcarPago, textoDestino, textoPago, textoReceptor, totalesPago, traerTodoTanqueos, type TanqueoFila, type TotalPago } from './consulta';
 
 const num = (v: number | null, dec = 1) => (v === null ? '—' : Number(v).toLocaleString('es-CO', { maximumFractionDigits: dec }));
@@ -48,6 +49,14 @@ function TotalesPago({ filtros }: { filtros: Filtros }) {
           ))}
         </tbody>
       </table>
+      {t.sinMarcar.tanqueos > 0 && (
+        <p className="mt-1 text-amber-800">
+          Falta marcar quién pagó {t.sinMarcar.tanqueos}.{' '}
+          {filtros.pago !== 'sin_marcar' && (
+            <Link className="underline" to={`/reportes?${filtrosAUrl({ ...filtros, pago: 'sin_marcar', pagina: 1 })}`}>Ver cuáles</Link>
+          )}
+        </p>
+      )}
       <p className="mt-1 text-xs text-slate-500">
         Todo lo filtrado, sin anulados.
         {t.total.sinValor > 0 && ` ${t.total.sinValor} sin valor ni precio: no suman en pesos.`}
@@ -168,7 +177,11 @@ export function TablaTanqueos({ filas, filtros, atenuada }: { filas: TanqueoFila
                 <td className="px-3 py-2 text-right">{num(t.galones, 3)}</td>
                 <td className="px-3 py-2 text-right">{t.precio_galon === null ? '—' : `$${num(t.precio_galon, 0)}`}</td>
                 <td className="px-3 py-2 text-right">{t.valor_cop === null ? '—' : `$${num(t.valor_cop, 0)}`}</td>
-                <td className="px-3 py-2 whitespace-nowrap">{textoPago(t.pagado_hyn)}</td>
+                <td className="px-3 py-2 whitespace-nowrap">
+                  <span className={t.pagado_hyn === null && t.estado !== 'anulado' ? 'rounded bg-amber-100 px-2 py-0.5 text-amber-900' : ''}>
+                    {textoPago(t.pagado_hyn)}
+                  </span>
+                </td>
                 <td className="px-3 py-2">{t.despachador?.nombre}</td>
                 <td className="px-3 py-2">{textoReceptor(t)}</td>
                 <td className="px-3 py-2 whitespace-nowrap">

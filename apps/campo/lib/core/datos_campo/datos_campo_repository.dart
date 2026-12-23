@@ -19,8 +19,11 @@ class DatosCampoRepository {
 
   /// Pide `datos_campo()` al servidor y reemplaza la caché local.
   Future<Map<String, dynamic>> refrescar() async {
+    final persona = _cliente.auth.currentUser?.id;
     final datos = await _cliente.rpc('datos_campo') as Map<String, dynamic>;
-    await guardarEnCache(datos);
+    // Si salió mientras llegaba la respuesta, no se guarda: en este celular
+    // puede entrar otra persona.
+    if (_cliente.auth.currentUser?.id == persona) await guardarEnCache(datos);
     return datos;
   }
 
@@ -40,6 +43,22 @@ class DatosCampoRepository {
         .getSingleOrNull();
     if (fila == null) return null;
     return jsonDecode(fila.json) as Map<String, dynamic>;
+  }
+
+  /// Avisa cada vez que la caché cambia, la haya traído quien la haya traído.
+  Stream<void> alCambiar() => _db.tableUpdates(TableUpdateQuery.onTable(_db.cacheDatosCampo));
+
+  /// Huella de los permisos de tanqueo de esta persona en el servidor. Pesa muy
+  /// poco: sirve para saber si hay que traer `datos_campo` completo.
+  Future<String> huellaPermisosTanqueo() async {
+    final persona = _cliente.auth.currentUser?.id;
+    if (persona == null) return '';
+    final filas = await _cliente
+        .from('permisos_tanqueo')
+        .select('id, vigencia')
+        .eq('perfil_id', persona)
+        .order('id');
+    return jsonEncode(filas);
   }
 
   /// Al cerrar sesión: otra persona puede entrar con el mismo celular.

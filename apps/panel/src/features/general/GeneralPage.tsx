@@ -153,7 +153,7 @@ export function GeneralPage() {
           <div className="grid gap-3 sm:grid-cols-5">
             <Kpi titulo="Horas trabajadas" valor={num(g.horas, 1)} nota={`${g.controles.length} controles diarios`} />
             <Kpi titulo="Galones" valor={num(g.pago.total.galones, 3)} nota={g.pago.total.sinValor > 0 ? `${g.pago.total.tanqueos} tanqueos, ${g.pago.total.sinValor} sin precio` : `${g.pago.total.tanqueos} tanqueos`} />
-            <Kpi titulo="Combustible" valor={pesos(g.pago.total.valor)} nota={`${pesos(g.pago.total.valor - g.pago.hyn.valor)} sin lo pagado por H&N`} />
+            <Kpi titulo="Combustible" valor={pesos(g.pago.total.valor)} nota={g.pago.sinMarcar.tanqueos > 0 ? `${pesos(g.pago.porCobrar.valor)} por cobrar; falta marcar quién pagó ${g.pago.sinMarcar.tanqueos}` : `${pesos(g.pago.porCobrar.valor)} por cobrar`} />
             <Kpi titulo="Viajes" valor={num(g.viajes.length, 0)} />
             <Kpi titulo="Recibos por buscar" valor={num(g.buscar.length, 0)} nota="Días sin registro o por revisar" />
           </div>
