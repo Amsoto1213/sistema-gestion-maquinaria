@@ -1613,6 +1613,50 @@ select public._afirmar((select horas_standby is null from public.reportes_diario
                    and (select count(*) = count(distinct numero) from public.tanqueos)
                    and (select bool_and(numero is not null) from public.viajes_por_cobrar),
   'sin standby no quedan horas, y viajes y tanqueos también tienen número');
+-- El mecánico: preoperacional de su máquina, y tanqueo solo con permiso ---------------------------
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000e0', 'mec@hyn.local');
+insert into public.perfiles (id, usuario, nombre, rol) values
+  ('00000000-0000-0000-0000-0000000000e0', 'mec', 'Mecánico Uno', 'mecanico');
+insert into public.equipos (codigo, tipo) select 'EXC-97', tipo from public.equipos where codigo = 'EXC-01';
+select public._como('admin');
+select public.ubicar_equipo(public._eq('EXC-97'), (select id from public.obras where nombre like 'Obra piloto%'));
+select public.cambiar_operador(public._eq('EXC-97'), '00000000-0000-0000-0000-0000000000e0', now() - interval '1 hour');
+select public._afirmar(exists (select 1 from jsonb_array_elements(public.tablero_hoy() -> 'sin_preoperacional') x where x ->> 'equipo' = 'EXC-97')
+                   and not exists (select 1 from jsonb_array_elements(public.tablero_hoy() -> 'sin_control_diario') x where x ->> 'equipo' = 'EXC-97'),
+  'mecánico: se le espera el preoperacional, no el control diario');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000e0', true);
+set local role authenticated;
+select public._afirmar((select jsonb_array_length(d -> 'plantilla' -> 'items') > 0 and (d ->> 'tanquea')::boolean = false
+                               and jsonb_typeof(d -> 'actividades') = 'null' and jsonb_typeof(d -> 'materiales') = 'null'
+                          from public.datos_campo() d),
+  'mecánico: recibe la plantilla de su máquina y sin permiso no tanquea');
+select public._afirmar((select r ->> 'concepto' = 'APTO' and r ->> 'estado' = 'enviado'
+                          from public.enviar_preoperacional(public._preop('EXC-97', '{}')) r),
+  'mecánico: envía el preoperacional');
+do $$ begin
+  insert into public.reportes_diarios (client_id, operador_id, equipo_id, fecha, lectura_final, capturado_en)
+  values (gen_random_uuid(), auth.uid(), public._eq('EXC-97'), current_date, 10, now());
+  raise exception 'FALLÓ: el mecánico envió un control diario';
+exception when insufficient_privilege then raise notice 'ok  mecánico: no hace control diario';
+end $$;
+do $$ begin
+  insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, combustible, galones, precio_galon, ciudad, capturado_en)
+  values (gen_random_uuid(), auth.uid(), public._eq('EXC-97'), current_date, 'ACPM', 5, 10000, 'Cartagena', now());
+  raise exception 'FALLÓ: el mecánico tanqueó sin permiso';
+exception when insufficient_privilege then raise notice 'ok  mecánico: sin permiso no tanquea';
+end $$;
+reset role;
+select public._como('admin');
+insert into public.permisos_tanqueo (perfil_id, equipo_id, desde)
+values ('00000000-0000-0000-0000-0000000000e0', public._eq('EXC-97'), now() - interval '1 hour');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000e0', true);
+set local role authenticated;
+insert into public.tanqueos (client_id, despachado_por, equipo_id, fecha, lectura, combustible, galones, precio_galon, ciudad, entregado_a_nombre, capturado_en)
+values ('00000000-0000-0000-0000-0000000097a1', auth.uid(), public._eq('EXC-97'), current_date, 10, 'ACPM', 5, 10000, 'Cartagena', 'Otro', now());
+select public._afirmar((select (public.datos_campo() ->> 'tanquea')::boolean)
+                   and (select estado = 'enviado' from public.tanqueos where client_id = '00000000-0000-0000-0000-0000000097a1'),
+  'mecánico: con permiso de la administradora tanquea esa máquina');
+reset role;
 -- Permisos: sin sesión no se llama ninguna función, tampoco las que se creen después.
 create function public._nueva() returns int language sql as 'select 1';
 select public._afirmar((select coalesce(string_agg(p.proname, ', '), '') = '' from pg_proc p

@@ -27,10 +27,13 @@ import 'preoperacional_resumen_view.dart';
 /// [alTerminar]: si viene, se muestra el botón para seguir (p. ej., al
 /// control diario). Sin él, esta es la pantalla de inicio del rol.
 class PreoperacionalPage extends ConsumerStatefulWidget {
-  const PreoperacionalPage({super.key, this.alTerminar, this.textoSeguir});
+  const PreoperacionalPage({super.key, this.alTerminar, this.textoSeguir, this.pideCombustible = true});
 
   final VoidCallback? alTerminar;
   final String? textoSeguir;
+
+  /// El mecánico no pide combustible: solo tanquea lo que le autoricen.
+  final bool pideCombustible;
 
   @override
   ConsumerState<PreoperacionalPage> createState() => _PreoperacionalPageState();
@@ -177,7 +180,7 @@ class _PreoperacionalPageState extends ConsumerState<PreoperacionalPage> {
 
   Future<void> _firmar() async {
     final captura = _captura;
-    final ruta = await captura.firma(context, titulo: 'Firma del operador');
+    final ruta = await captura.firma(context, titulo: 'Su firma');
     if (ruta == null || !mounted) return;
     final anterior = _firma;
     setState(() {
@@ -274,7 +277,7 @@ class _PreoperacionalPageState extends ConsumerState<PreoperacionalPage> {
         title: const Text('Preoperacional'),
         actions: [
           // Abierto desde el control diario, el botón ya está allá.
-          if (widget.alTerminar == null) const BotonPedirCombustible(),
+          if (widget.alTerminar == null && widget.pideCombustible) const BotonPedirCombustible(),
           if (widget.alTerminar == null)
             IconButton(
               onPressed: () => cerrarSesionSegura(context, ref),
