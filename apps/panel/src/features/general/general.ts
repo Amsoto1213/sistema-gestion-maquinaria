@@ -213,7 +213,7 @@ export function hojasGeneral(d: DatosGeneral, g: General): HojaGeneral[] {
               const texto = otra ? `En otra obra: ${otra}` : `Sin registro${nota ? ` (${nota})` : ''}`;
               return [fechaCorta(f), diaCorto(f), '—', null, null, null, '', texto, '', ...items.columnas.map(() => ''), ''];
             }
-            const nota = [r.hubo_standby ? 'Standby' : '', textoActividad(r.actividad, r.actividad_otra), textoNovedades(r.novedades, r.novedad_otro), r.observaciones ?? ''].filter(Boolean).join(' · ');
+            const nota = [r.hubo_standby ? 'Standby' : '', textoActividad(r.actividad, r.actividad_otra), textoNovedades(r.novedades, r.novedad_otro), r.observaciones ?? '', r.hecho_por ? `Hecho en el panel por ${r.hecho_por.nombre}` : ''].filter(Boolean).join(' · ');
             return [fechaCorta(f), diaCorto(f), textoRecibo('control', r), r.lectura_inicial, r.lectura_final, r.trabajado, r.operador?.nombre ?? '', nota, ESTADOS[r.estado] ?? r.estado, ...items.celdas(r), ''];
           }),
         totales: [['Total', '', '', m.inicial, m.final, m.trabajado, `${m.diasConRegistro} ${m.diasConRegistro === 1 ? 'día' : 'días'}`, '', '', ...items.columnas.map(() => ''), '']],

@@ -77,7 +77,7 @@ export function reciboHoras(r: ReporteDiarioFila): Recibo {
       { rotulo: 'Firma operario', nombre: r.operador?.nombre ?? '', cedula: r.operador?.cedula ?? '', orden: 1 },
       { rotulo: 'Firma representante de la obra', nombre: r.representante_nombre ?? '', cedula: r.representante_cedula ?? '', orden: 2 },
     ],
-    pie: hecho(r.capturado_en) + (firmoOtroDia ? ` La obra firmó el ${fechaColombia(r.representante_firmado_en!)}.` : ''),
+    pie: (r.hecho_por ? `Control hecho en la oficina por ${r.hecho_por.nombre} el ${fechaColombia(r.capturado_en)}.` : hecho(r.capturado_en)) + (firmoOtroDia ? ` La obra firmó el ${fechaColombia(r.representante_firmado_en!)}.` : ''),
   };
 }
 

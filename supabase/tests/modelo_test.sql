@@ -302,7 +302,7 @@ select public.corregir_reporte('reportes_diarios', id, '{"lectura_final": 1030, 
   from public.reportes_diarios where fecha = public.fecha_local(now() - interval '1 day');
 select public._afirmar((select motivo = 'Error de digitación confirmado por teléfono' and antes ->> 'lectura_final' = '1040.0'
                         and despues ->> 'lectura_final' = '1030.0' and hecho_por = auth.uid()
-                        from public.auditoria where tabla = 'reportes_diarios' and motivo is not null),
+                        from public.auditoria where tabla = 'reportes_diarios' and motivo is not null and antes ? 'lectura_final'),
   'la corrección queda auditada con valor anterior, nuevo y motivo');
 do $$ begin
   perform public.corregir_reporte('reportes_diarios', (select id from public.reportes_diarios limit 1), '{"operador_id": null}', 'x');
@@ -1437,6 +1437,7 @@ select ('00000000-0000-0000-0000-0000000036' || n)::uuid, ('00000000-0000-0000-0
 update public.reportes_diarios r set equipo_id = public._eq('EXC-01'), obra_id = c.obra, lectura_inicial = 100, lectura_final = v.f, hubo_standby = (v.f = 100),
        fecha = c.desde + v.n - 10, estado = 'enviado', motivo_revision = null
   from _cc c, (values (10, 100), (11, 108.5), (12, 106)) v (n, f) where r.id = ('00000000-0000-0000-0000-0000000036' || v.n)::uuid;
+update public.reportes_diarios set lectura_inicial = 100 where id::text like '00000000-0000-0000-0000-00000000361%';
 update public.viajes_material v set equipo_id = public._eq('VOL-01'), obra_id = c.obra, fecha = c.desde, estado = 'enviado', motivo_revision = null
   from _cc c where v.id::text like '00000000-0000-0000-0000-00000000362%';
 
@@ -1681,6 +1682,91 @@ values ('00000000-0000-0000-0000-0000000097a1', auth.uid(), public._eq('EXC-97')
 select public._afirmar((select (public.datos_campo() ->> 'tanquea')::boolean)
                    and (select estado = 'enviado' from public.tanqueos where client_id = '00000000-0000-0000-0000-0000000097a1'),
   'mecánico: con permiso de la administradora tanquea esa máquina');
+reset role;
+-- Controles que hace la administradora (temporal): EXC-96 con un control hace 5 días y otro hace 2.
+select public._como('admin');
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000f0', 'op96@hyn.local');
+insert into public.perfiles (id, usuario, nombre, rol) values ('00000000-0000-0000-0000-0000000000f0', 'op96', 'Operador 96', 'operador');
+insert into public.equipos (codigo, tipo, lectura_base) select 'EXC-96', tipo, 100 from public.equipos where codigo = 'EXC-01';
+insert into public.obras (id, nombre) values ('00000000-0000-0000-0000-0000000b0096', 'Obra 96');
+insert into public.asignaciones (perfil_id, equipo_id, obra_id, desde)
+select '00000000-0000-0000-0000-0000000000f0', public._eq('EXC-96'), '00000000-0000-0000-0000-0000000b0096'::uuid, now() - interval '20 days';
+create function public._control(p_dias int, p_final numeric, p_id uuid default gen_random_uuid()) returns uuid language sql as $$
+  select public.crear_control_admin(jsonb_build_object('client_id', p_id, 'equipo_id', public._eq('EXC-96'),
+    'operador_id', '00000000-0000-0000-0000-0000000000f0', 'obra_id', '00000000-0000-0000-0000-0000000b0096',
+    'fecha', public.fecha_local(now()) - p_dias, 'lectura_final', p_final))
+$$;
+grant execute on function public._control(int, numeric, uuid) to authenticated;
+create function public._control_falla(p_dias int, p_final numeric, p_texto text, p_msg text) returns void language plpgsql as $$
+begin
+  perform public._control(p_dias, p_final);
+  raise exception 'FALLÓ: %', p_msg;
+exception when raise_exception then
+  if sqlerrm not like p_texto then raise exception 'FALLÓ: % (%)', p_msg, sqlerrm; end if;
+  raise notice 'ok  %', p_msg;
+end $$;
+grant execute on function public._control_falla(int, numeric, text, text) to authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f0', true);
+set local role authenticated;
+insert into public.reportes_diarios (client_id, operador_id, equipo_id, fecha, lectura_final, capturado_en, hecho_por) values
+  ('00000000-0000-0000-0000-000000009605', auth.uid(), public._eq('EXC-96'), current_date, 108, now() - interval '5 days', auth.uid()),
+  ('00000000-0000-0000-0000-000000009602', auth.uid(), public._eq('EXC-96'), current_date, 140, now() - interval '2 days', null);
+select public._afirmar((select bool_and(hecho_por is null) from public.reportes_diarios where client_id::text like '%0000960_'),
+  'el celular no puede decir que un control lo hizo la administradora');
+do $$ begin
+  perform public._control(4, 116);
+  raise exception 'FALLÓ: un operador hizo un control por el panel';
+exception when insufficient_privilege then raise notice 'ok  solo la administradora hace controles que faltan';
+end $$;
+select public._como('admin');
+select public._afirmar((select trabajado = 32 and estado = 'a_revisar' from public.reportes_diarios where client_id = '00000000-0000-0000-0000-000000009602'),
+  'con días sin reportar, sus horas caen en el control siguiente');
+select public._control_falla(4, 107, '%menor que la anterior (108)%', 'control de la administradora: no menor que la anterior');
+select public._control_falla(4, 141, '%control siguiente (140)%', 'ni mayor que la del control siguiente');
+select public._control_falla(5, 110, '%ya tiene control de ese día%', 'ni dos veces el mismo día');
+select public._control_falla(-1, 150, '%no ha llegado%', 'ni de un día que no ha llegado');
+select public._control_falla(1, 170, '%más de 24 h%', 'ni con más de 24 h');
+select public._control(4, 116, '00000000-0000-0000-0000-000000009604');
+select public._control(4, 116, '00000000-0000-0000-0000-000000009604');
+select public._control(3, 125, '00000000-0000-0000-0000-000000009603');
+select public._afirmar((select count(*) = 1 and bool_and(trabajado = 8 and estado = 'enviado' and hecho_por = auth.uid()
+                               and operador_id = '00000000-0000-0000-0000-0000000000f0' and representante_firmado_en is null and numero is not null)
+                          from public.reportes_diarios where client_id = '00000000-0000-0000-0000-000000009604'),
+  'el control queda a nombre del operador, dice quién lo hizo, sin firmas y sin repetirse');
+select public._afirmar((select sum(trabajado) = 40 and max(trabajado) = 15 from public.reportes_diarios where equipo_id = public._eq('EXC-96')),
+  'el control siguiente se recalcula: las horas no se cuentan dos veces');
+select public._afirmar((select trabajado = 15 and estado = 'enviado' and motivo_revision is null from public.reportes_diarios where client_id = '00000000-0000-0000-0000-000000009602'),
+  'y ya no queda a revisar por más de 24 h');
+select public._afirmar(not exists (select 1 from jsonb_array_elements(public.controles_faltantes(current_date - 6, current_date)) x
+                                    where x ->> 'equipo' = 'EXC-96' and (x ->> 'fecha')::date between current_date - 5 and current_date - 2),
+  'lo que ya tiene control no sale como faltante');
+select public._afirmar((select count(*) from jsonb_array_elements(public.controles_faltantes(current_date - 15, current_date - 6)) x where x ->> 'equipo' = 'EXC-96')
+                     = (select count(*) from generate_series(current_date - 15, current_date - 6, interval '1 day') d where extract(isodow from d) < 7),
+  'los días de lunes a sábado sin control salen como faltantes');
+select public.corregir_reporte('reportes_diarios', (select id from public.reportes_diarios where client_id = '00000000-0000-0000-0000-000000009603'),
+                               '{"estado": "anulado"}', 'No trabajó');
+select public._afirmar((select lectura_inicial = 116 from public.reportes_diarios where client_id = '00000000-0000-0000-0000-000000009602'),
+  'al anular uno, sus horas vuelven al siguiente');
+update public.parametros set valor = 'false' where clave = 'controles_admin';
+select public._control_falla(3, 125, '%apagada%', 'apagada la opción, no se hacen más');
+select public._afirmar(public.controles_faltantes(current_date - 6, current_date) is null
+                   and exists (select 1 from public.reportes_diarios where hecho_por is not null),
+  'y los ya hechos quedan');
+update public.parametros set valor = 'true' where clave = 'controles_admin';
+reset role;
+insert into public.cuentas_cobro select (c).* from (select jsonb_populate_record(cc, '{"id": "00000000-0000-0000-0000-000000003796", "numero": 96}') c
+  from public.cuentas_cobro cc limit 1) x;
+update public.reportes_diarios set cuenta_id = '00000000-0000-0000-0000-000000003796' where client_id = '00000000-0000-0000-0000-000000009602';
+set local role authenticated;
+select public._control_falla(3, 125, '%cuenta de cobro N.º 96%', 'si el siguiente ya se cobró, primero se anula la cuenta');
+reset role;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f0', true);
+set local role authenticated;
+insert into public.reportes_diarios (client_id, operador_id, equipo_id, fecha, lectura_final, capturado_en)
+values ('00000000-0000-0000-0000-000000009633', auth.uid(), public._eq('EXC-96'), current_date, 125, now() - interval '3 days');
+select public._afirmar((select count(*) = 1 from public.reportes_diarios where client_id = '00000000-0000-0000-0000-000000009633')
+                   and (select lectura_inicial = 116 from public.reportes_diarios where client_id = '00000000-0000-0000-0000-000000009602'),
+  'el celular nunca se rechaza por eso: entra y la cuenta no cambia');
 reset role;
 -- Permisos: sin sesión no se llama ninguna función, tampoco las que se creen después.
 create function public._nueva() returns int language sql as 'select 1';
