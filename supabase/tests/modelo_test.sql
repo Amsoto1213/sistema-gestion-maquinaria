@@ -9,6 +9,9 @@
 \pset tuples_only on
 \o /dev/null
 begin;
+-- "Hoy" es el de Colombia, como en fecha_local(): con la hora UTC, de 7 p. m. a
+-- medianoche current_date ya es mañana y las pruebas de fechas fallan.
+set local time zone 'America/Bogota';
 
 create function public._afirmar(p_ok boolean, p_msg text) returns void language plpgsql as $$
 begin
