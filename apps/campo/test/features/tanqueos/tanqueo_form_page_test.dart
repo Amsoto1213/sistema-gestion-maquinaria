@@ -133,7 +133,7 @@ void main() {
     expect(p['pagado_hyn'], false);
   });
 
-  testWidgets('ítem obligatorio sin responder: lo señala y el tanqueo sale con un solo toque', (tester) async {
+  testWidgets('ítem obligatorio sin responder: no guarda, lleva hasta él y luego sale con un toque', (tester) async {
     await abrir(tester, rana, campos: const [
       CampoFormulario(id: 'i1', etiqueta: 'Bomba', tipo: TipoCampo.texto, obligatorio: true),
       CampoFormulario(id: 'i2', etiqueta: 'Factura', tipo: TipoCampo.numero),
@@ -146,15 +146,27 @@ void main() {
     await tester.enterText(find.byKey(const Key('item-i2')), '140');
     await tester.pumpAndSettle();
     expect(find.text('140'), findsOneWidget);
-    expect(find.text('Falta responder'), findsOneWidget);
+    expect(find.text('Falta responder'), findsNothing);
     await tester.scrollUntilVisible(find.byKey(const Key('recibe')), 200, scrollable: find.byType(Scrollable).first);
     await tester.enterText(find.byKey(const Key('recibe')), 'Pedro');
     await firmar(tester);
     await tester.pumpAndSettle();
+    final boton = tester.getTopLeft(find.byKey(const Key('guardar')));
+    for (var toque = 0; toque < 2; toque++) {
+      await tester.tap(find.byKey(const Key('guardar')));
+      await tester.pumpAndSettle();
+      expect(error(tester), 'Falta responder: Bomba.');
+      expect(await cola.pendientes(), isEmpty);
+    }
+    expect(find.text('Falta responder').hitTestable(), findsOneWidget);
+    expect(find.byKey(const Key('item-i1')).hitTestable(), findsOneWidget);
+    expect(tester.getTopLeft(find.byKey(const Key('guardar'))), boton);
+    await tester.enterText(find.byKey(const Key('item-i1')), 'Mahates');
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('guardar')));
     await tester.pumpAndSettle();
     final p = jsonDecode((await cola.pendientes()).single.payload) as Map<String, dynamic>;
-    expect(p['datos_extra'], {'i2': 140});
+    expect(p['datos_extra'], {'i1': 'Mahates', 'i2': 140});
   });
 
   testWidgets('bodega: sin horómetro, sin máquina y en la obra del encargado', (tester) async {

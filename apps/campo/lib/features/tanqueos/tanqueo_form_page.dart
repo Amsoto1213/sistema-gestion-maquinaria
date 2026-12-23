@@ -105,10 +105,12 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
     if (_valor.text.trim().isNotEmpty && int.tryParse(_valor.text.replaceAll(RegExp(r'[.\s$]'), '')) == null) {
       return 'Revise el valor: solo números.';
     }
+    final item = _respuestas.revisar(widget.campos);
+    if (item != null) return item;
     if (_recibe.text.trim().isEmpty) return 'Escriba quién recibe.';
     if (_firma == null && !_sinFirma) return 'Falta la firma de quien recibe.';
     if (_firmaPropia == null) return 'Falta su firma.';
-    return _respuestas.revisar(widget.campos);
+    return null;
   }
 
   Future<void> _guardar() async {
@@ -116,6 +118,7 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
     final error = _validar();
     if (error != null) {
       setState(() => _error = error);
+      if (error == _respuestas.revisar(widget.campos)) _respuestas.llevarAlPendiente(widget.campos);
       return;
     }
     setState(() {
@@ -186,136 +189,140 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
     final anterior = _e.ultimaLectura;
     return Scaffold(
       appBar: AppBar(title: Text('Tanqueo · ${_e.codigo}')),
-      body: ListView(
+      body: SingleChildScrollView(
+        // No es una lista perezosa: hay que poder llevar a un ítem fuera de la pantalla.
         padding: const EdgeInsets.all(16),
-        children: [
-          Text(_e.esBodega ? 'Sin máquina ni horómetro' : [_e.tipo, if (_e.placa != null) 'Placa ${_e.placa}'].join(' · '),
-              style: const TextStyle(fontSize: 16, color: Colors.black54)),
-          const SizedBox(height: 12),
-          if (_e.pideLectura || !_e.esMenor) ...[
-            if (!_lecturaDanada)
-              _campo(_lectura, _e.esMenor ? '$_etiquetaLectura (opcional)' : _etiquetaLectura,
-                  key: 'lectura', numero: true, grande: true),
-            if (!_e.esMenor && _e.pideLectura)
-              CheckboxListTile(
-                key: const Key('lectura-danada'),
-                contentPadding: EdgeInsets.zero,
-                controlAffinity: ListTileControlAffinity.leading,
-                value: _lecturaDanada,
-                title: Text(_e.unidad == 'km' ? 'El odómetro no sirve' : 'El horómetro no sirve'),
-                subtitle: _lecturaDanada ? const Text('Se guarda y la oficina lo revisa.') : null,
-                onChanged: (v) => setState(() {
-                  _lecturaDanada = v ?? false;
-                  _error = null;
-                }),
-              ),
-            if (anterior != null)
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(_e.esBodega ? 'Sin máquina ni horómetro' : [_e.tipo, if (_e.placa != null) 'Placa ${_e.placa}'].join(' · '),
+                style: const TextStyle(fontSize: 16, color: Colors.black54)),
+            const SizedBox(height: 12),
+            if (_e.pideLectura || !_e.esMenor) ...[
+              if (!_lecturaDanada)
+                _campo(_lectura, _e.esMenor ? '$_etiquetaLectura (opcional)' : _etiquetaLectura,
+                    key: 'lectura', numero: true, grande: true),
+              if (!_e.esMenor && _e.pideLectura)
+                CheckboxListTile(
+                  key: const Key('lectura-danada'),
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  value: _lecturaDanada,
+                  title: Text(_e.unidad == 'km' ? 'El odómetro no sirve' : 'El horómetro no sirve'),
+                  subtitle: _lecturaDanada ? const Text('Se guarda y la oficina lo revisa.') : null,
+                  onChanged: (v) => setState(() {
+                    _lecturaDanada = v ?? false;
+                    _error = null;
+                  }),
+                ),
+              if (anterior != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text('Último: ${formatoGalones(anterior)}', style: const TextStyle(color: Colors.black54)),
+                ),
+              const SizedBox(height: 16),
+            ],
+            SegmentedButton<Combustible>(
+              key: const Key('combustible'),
+              segments: [
+                for (final c in Combustible.values) ButtonSegment(value: c, label: Text(c.etiqueta, style: const TextStyle(fontSize: 18))),
+              ],
+              selected: {_combustible},
+              onSelectionChanged: (s) => setState(() => _combustible = s.first),
+            ),
+            const SizedBox(height: 16),
+            _campo(_galones, 'Galones', key: 'galones', numero: true, grande: true),
+            const SizedBox(height: 12),
+            _campo(_precio, 'Precio del galón', key: 'precio', numero: true),
+            const SizedBox(height: 12),
+            _campo(_ciudad, 'Ciudad del combustible', key: 'ciudad', ayuda: 'Donde tanqueó o de donde viene', maximo: 60),
+            const SizedBox(height: 12),
+            _campo(_valor, 'Valor total (opcional)', key: 'valor', numero: true),
+            if (_valorSugerido != null)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: Text('Último: ${formatoGalones(anterior)}', style: const TextStyle(color: Colors.black54)),
+                child: Text('Valor total: \$${formatoPesos(_valorSugerido!)} (galones × precio)',
+                    key: const Key('valor-sugerido'), style: const TextStyle(color: Colors.black54)),
               ),
+            const SizedBox(height: 12),
+            _campo(_recibo, 'Recibo N.º (opcional)', key: 'recibo', numero: true),
             const SizedBox(height: 16),
+            const Text('¿Quién pagó? (opcional)', style: TextStyle(fontSize: 16)),
+            const SizedBox(height: 8),
+            SegmentedButton<bool>(
+              key: const Key('quien-pago'),
+              emptySelectionAllowed: true,
+              segments: const [
+                ButtonSegment(value: true, label: Text('H&N', style: TextStyle(fontSize: 18))),
+                ButtonSegment(value: false, label: Text('Lo cobran después', style: TextStyle(fontSize: 18))),
+              ],
+              selected: {?_pagadoHyn},
+              onSelectionChanged: (s) => setState(() => _pagadoHyn = s.isEmpty ? null : s.first),
+            ),
+            const SizedBox(height: 20),
+            CamposExtra(
+              campos: widget.campos,
+              respuestas: _respuestas,
+              onCambio: () => setState(() => _error = null),
+            ),
+            _campo(_recibe, 'Entregado a', key: 'recibe'),
+            const SizedBox(height: 8),
+            BotonFirma(
+              key: const Key('firmar'),
+              firmado: _firma != null,
+              texto: 'Firma de quien recibe',
+              onPressed: _firmar,
+            ),
+            if (_firma == null)
+              CheckboxListTile(
+                key: const Key('sin-firma'),
+                contentPadding: EdgeInsets.zero,
+                value: _sinFirma,
+                onChanged: (v) => setState(() {
+                  _sinFirma = v ?? false;
+                  _error = null;
+                }),
+                title: const Text('No pudo firmar'),
+              ),
+            const SizedBox(height: 12),
+            BotonFirma(
+              key: const Key('firmar-propia'),
+              firmado: _firmaPropia != null,
+              texto: 'Su firma',
+              textoFirmado: 'Su firma está lista (cambiar)',
+              onPressed: _firmarPropia,
+            ),
+            const SizedBox(height: 12),
+            Text('Fotos (${_fotos.length} de ${TanqueoRepository.maxFotos})', style: const TextStyle(fontSize: 16)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final f in _fotos)
+                  GestureDetector(
+                    onLongPress: () async {
+                      setState(() => _fotos.remove(f));
+                      await ref.read(capturaAdjuntosProvider).descartar(f);
+                    },
+                    child: Image.file(File(f), width: 80, height: 80, fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => const SizedBox(width: 80, height: 80, child: Icon(Icons.photo))),
+                  ),
+                if (_fotos.length < TanqueoRepository.maxFotos)
+                  SizedBox(
+                    width: 80,
+                    height: 80,
+                    child: OutlinedButton(key: const Key('foto'), onPressed: _tomarFoto, child: const Icon(Icons.photo_camera)),
+                  ),
+              ],
+            ),
+            if (_fotos.isNotEmpty)
+              const Padding(
+                padding: EdgeInsets.only(top: 4),
+                child: Text('Mantenga presionada una foto para quitarla.', style: TextStyle(color: Colors.black54)),
+              ),
           ],
-          SegmentedButton<Combustible>(
-            key: const Key('combustible'),
-            segments: [
-              for (final c in Combustible.values) ButtonSegment(value: c, label: Text(c.etiqueta, style: const TextStyle(fontSize: 18))),
-            ],
-            selected: {_combustible},
-            onSelectionChanged: (s) => setState(() => _combustible = s.first),
-          ),
-          const SizedBox(height: 16),
-          _campo(_galones, 'Galones', key: 'galones', numero: true, grande: true),
-          const SizedBox(height: 12),
-          _campo(_precio, 'Precio del galón', key: 'precio', numero: true),
-          const SizedBox(height: 12),
-          _campo(_ciudad, 'Ciudad del combustible', key: 'ciudad', ayuda: 'Donde tanqueó o de donde viene', maximo: 60),
-          const SizedBox(height: 12),
-          _campo(_valor, 'Valor total (opcional)', key: 'valor', numero: true),
-          if (_valorSugerido != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text('Valor total: \$${formatoPesos(_valorSugerido!)} (galones × precio)',
-                  key: const Key('valor-sugerido'), style: const TextStyle(color: Colors.black54)),
-            ),
-          const SizedBox(height: 12),
-          _campo(_recibo, 'Recibo N.º (opcional)', key: 'recibo', numero: true),
-          const SizedBox(height: 16),
-          const Text('¿Quién pagó? (opcional)', style: TextStyle(fontSize: 16)),
-          const SizedBox(height: 8),
-          SegmentedButton<bool>(
-            key: const Key('quien-pago'),
-            emptySelectionAllowed: true,
-            segments: const [
-              ButtonSegment(value: true, label: Text('H&N', style: TextStyle(fontSize: 18))),
-              ButtonSegment(value: false, label: Text('Lo cobran después', style: TextStyle(fontSize: 18))),
-            ],
-            selected: {?_pagadoHyn},
-            onSelectionChanged: (s) => setState(() => _pagadoHyn = s.isEmpty ? null : s.first),
-          ),
-          const SizedBox(height: 20),
-          CamposExtra(
-            campos: widget.campos,
-            respuestas: _respuestas,
-            onCambio: () => setState(() => _error = null),
-          ),
-          _campo(_recibe, 'Entregado a', key: 'recibe'),
-          const SizedBox(height: 8),
-          BotonFirma(
-            key: const Key('firmar'),
-            firmado: _firma != null,
-            texto: 'Firma de quien recibe',
-            onPressed: _firmar,
-          ),
-          if (_firma == null)
-            CheckboxListTile(
-              key: const Key('sin-firma'),
-              contentPadding: EdgeInsets.zero,
-              value: _sinFirma,
-              onChanged: (v) => setState(() {
-                _sinFirma = v ?? false;
-                _error = null;
-              }),
-              title: const Text('No pudo firmar'),
-            ),
-          const SizedBox(height: 12),
-          BotonFirma(
-            key: const Key('firmar-propia'),
-            firmado: _firmaPropia != null,
-            texto: 'Su firma',
-            textoFirmado: 'Su firma está lista (cambiar)',
-            onPressed: _firmarPropia,
-          ),
-          const SizedBox(height: 12),
-          Text('Fotos (${_fotos.length} de ${TanqueoRepository.maxFotos})', style: const TextStyle(fontSize: 16)),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final f in _fotos)
-                GestureDetector(
-                  onLongPress: () async {
-                    setState(() => _fotos.remove(f));
-                    await ref.read(capturaAdjuntosProvider).descartar(f);
-                  },
-                  child: Image.file(File(f), width: 80, height: 80, fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => const SizedBox(width: 80, height: 80, child: Icon(Icons.photo))),
-                ),
-              if (_fotos.length < TanqueoRepository.maxFotos)
-                SizedBox(
-                  width: 80,
-                  height: 80,
-                  child: OutlinedButton(key: const Key('foto'), onPressed: _tomarFoto, child: const Icon(Icons.photo_camera)),
-                ),
-            ],
-          ),
-          if (_fotos.isNotEmpty)
-            const Padding(
-              padding: EdgeInsets.only(top: 4),
-              child: Text('Mantenga presionada una foto para quitarla.', style: TextStyle(color: Colors.black54)),
-            ),
-        ],
+        ),
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(

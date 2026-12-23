@@ -25,15 +25,16 @@ class CamposExtra extends StatelessWidget {
       children: [
         for (final c in campos)
           Padding(
+            key: respuestas.clave(c.id),
             padding: const EdgeInsets.only(bottom: 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _campo(c),
-                if (respuestas.falta(c))
+                if (respuestas.aviso(c) case final aviso?)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
-                    child: Text('Falta responder', style: TextStyle(fontSize: 14, color: Colors.red.shade800)),
+                    child: Text(aviso, style: TextStyle(fontSize: 14, color: Colors.red.shade800)),
                   ),
               ],
             ),

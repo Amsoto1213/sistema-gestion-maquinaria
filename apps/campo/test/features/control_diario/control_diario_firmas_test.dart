@@ -118,6 +118,27 @@ void main() {
     await tocar(tester, find.byKey(const Key('firmar-representante')));
   }
 
+  testWidgets('ítem obligatorio vacío: no deja firmar ni enviar hasta responderlo', (tester) async {
+    datos['campos_formulario'] = [
+      {'id': 'i1', 'formulario': 'control_diario', 'etiqueta': 'Tramo', 'tipo': 'texto', 'obligatorio': true},
+    ];
+    await abrir(tester);
+    await tester.enterText(lectura, '1008,5');
+    for (final b in [enviar, enviar, find.byKey(const Key('firmar-operario'))]) {
+      await tocar(tester, b);
+      expect(find.text('Falta responder: Tramo.'), findsOneWidget);
+      expect(find.text('Falta responder'), findsOneWidget);
+    }
+    expect(await cola.pendientes(), isEmpty);
+    expect(captura.firmas, 0);
+    await tester.enterText(find.byKey(const Key('item-i1')), 'K2');
+    await tocar(tester, find.byKey(const Key('sin-representante')));
+    await tocar(tester, find.byKey(const Key('firmar-operario')));
+    await tocar(tester, enviar);
+    final fila = (await cola.deTipo('reporte_diario')).single;
+    expect((jsonDecode(fila.payload) as Map)['datos_extra'], {'i1': 'K2'});
+  });
+
   testWidgets('firman el operario y el representante, y el reporte sale con las dos', (tester) async {
     await abrir(tester);
     await tester.enterText(lectura, '1008,5');
