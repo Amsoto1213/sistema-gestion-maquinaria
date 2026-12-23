@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
+import { FilaClic } from '../marco/Fila';
 import { datosDe, guardarObra, guardarTarifa, traerObras, traerTarifas, type DatosObra, type ObraFila } from './catalogos';
 
 const entrada = 'w-full rounded-md border border-slate-300 px-2 py-1 text-sm';
-const botonSecundario = 'shrink-0 rounded-md border border-slate-300 px-3 py-1 text-sm text-slate-700 hover:bg-slate-50';
-const boton = 'w-24 shrink-0 rounded-md bg-indigo-600 px-3 py-1 text-sm text-white disabled:opacity-40';
+const botonSecundario = 'shrink-0 rounded-md border border-slate-300 bg-white px-3 py-1 text-sm text-slate-700 not-disabled:hover:border-indigo-500 not-disabled:hover:bg-indigo-50';
+const boton = 'w-24 shrink-0 rounded-md bg-indigo-600 not-disabled:hover:bg-indigo-500 px-3 py-1 text-sm text-white disabled:opacity-40';
 
 /** Una fila con un campo y Guardar; el mensaje va debajo para no mover el botón (guía de UI §1). */
 function CampoGuardable({
@@ -161,7 +162,7 @@ export function ObrasTarifasPage() {
           <table className="mt-3 w-full text-sm">
             <thead className="border-b text-left text-xs text-slate-500">
               <tr>
-                <th className="py-2 pr-3 font-medium">Obra</th>
+                <th className="py-2 pr-3 pl-3 font-medium">Obra</th>
                 <th className="py-2 pr-3 font-medium">Contratista</th>
                 <th className="py-2 pr-3 font-medium">Ingeniero</th>
                 <th className="py-2" />
@@ -173,8 +174,12 @@ export function ObrasTarifasPage() {
                 const alternar = (que: 'editar' | 'cerrar') => setAbierta(aqui === que ? null : { id: o.id, que });
                 return (
                   <Fragment key={o.id}>
-                    <tr className={`border-b ${o.activa ? '' : 'text-slate-400'}`}>
-                      <td className="py-2 pr-3">
+                    <FilaClic
+                      abierta={aqui !== null}
+                      alAbrir={aqui ? undefined : () => alternar('editar')}
+                      className={`border-b ${o.activa ? '' : 'text-slate-400'}`}
+                    >
+                      <td className="py-2 pr-3 pl-3">
                         {o.nombre}
                         {!o.activa && (
                           <span className="ml-2 text-xs text-slate-400">
@@ -195,7 +200,7 @@ export function ObrasTarifasPage() {
                           </button>
                         </div>
                       </td>
-                    </tr>
+                    </FilaClic>
                     {aqui && (
                       <tr className="border-b">
                         <td colSpan={4} className="py-2">

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useOutletContext } from 'react-router';
 import { traerObras } from '../catalogos/catalogos';
 import { traerEquipos } from '../equipos/equipos';
+import { FilaClic } from '../marco/Fila';
 import {
   cambiarAcceso,
   crearPersona,
@@ -21,8 +22,8 @@ import {
 } from './usuarios';
 
 const entrada = 'w-full rounded-md border border-slate-300 px-2 py-1 text-sm';
-const botonPrincipal = 'w-32 shrink-0 rounded-md bg-indigo-600 px-3 py-1 text-sm text-white disabled:opacity-40';
-const botonSecundario = 'shrink-0 rounded-md border border-slate-300 px-3 py-1 text-sm text-slate-700 hover:bg-slate-50';
+const botonPrincipal = 'w-32 shrink-0 rounded-md bg-indigo-600 not-disabled:hover:bg-indigo-500 px-3 py-1 text-sm text-white disabled:opacity-40';
+const botonSecundario = 'shrink-0 rounded-md border border-slate-300 bg-white px-3 py-1 text-sm text-slate-700 not-disabled:hover:border-indigo-500 not-disabled:hover:bg-indigo-50';
 const ROLES = Object.keys(ETIQUETA_ROL) as Rol[];
 
 type ClaveEntregar = { nombre: string; usuario: string; clave: string; aviso?: string | null };
@@ -238,7 +239,7 @@ function PermisosTanqueo({ p, recargar }: { p: Persona; recargar: () => void }) 
             <ul className="divide-y">
               {libres.map((e) => (
                 <li key={e.id}>
-                  <label className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm hover:bg-slate-50">
+                  <label className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm hover:bg-indigo-50">
                     <input type="checkbox" checked={elegidas.has(e.id)} onChange={() => alternarMaquina(e.id)} />
                     <span className="w-20 font-mono font-medium">{e.codigo}</span>
                     <span className="flex-1">{e.tipoNombre}{e.placa ? ` · ${e.placa}` : ''}</span>
@@ -303,8 +304,12 @@ function FilaPersona({
 
   return (
     <>
-      <tr className={`border-b ${p.activo ? '' : 'text-slate-400'}`}>
-        <td className="py-2 pr-3">
+      <FilaClic
+        abierta={aqui !== null}
+        alAbrir={() => (aqui ? abrir(null) : alternar('editar'))}
+        className={`border-b ${p.activo ? '' : 'text-slate-400'}`}
+      >
+        <td className="py-2 pr-3 pl-3">
           {p.nombre}
           {esYo && <span className="ml-2 text-xs text-slate-400">(usted)</span>}
         </td>
@@ -333,7 +338,7 @@ function FilaPersona({
             </button>
           </div>
         </td>
-      </tr>
+      </FilaClic>
       {aqui && (
         <tr className="border-b bg-slate-50">
           <td colSpan={6} className="p-3">
@@ -457,7 +462,7 @@ export function UsuariosPage() {
           <table className="mt-4 w-full text-sm">
             <thead className="border-b text-left text-xs text-slate-500">
               <tr>
-                <th className="py-2 pr-3 font-medium">Nombre</th>
+                <th className="py-2 pr-3 pl-3 font-medium">Nombre</th>
                 <th className="py-2 pr-3 font-medium">Usuario</th>
                 <th className="py-2 pr-3 font-medium">Rol</th>
                 <th className="py-2 pr-3 font-medium">Máquina · obra</th>

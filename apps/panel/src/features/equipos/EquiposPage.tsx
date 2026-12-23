@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { traerObras } from '../catalogos/catalogos';
+import { FilaClic } from '../marco/Fila';
 import { ESTADOS_EQUIPO } from '../novedades/novedades';
 import { hoyColombia } from '../rendimiento/rendimiento';
 import {
@@ -30,8 +32,8 @@ import {
 } from './equipos';
 
 const entrada = 'w-full rounded-md border border-slate-300 px-2 py-1 text-sm';
-const botonPrincipal = 'w-32 shrink-0 rounded-md bg-indigo-600 px-3 py-1 text-sm text-white disabled:opacity-40';
-const botonSecundario = 'shrink-0 rounded-md border border-slate-300 px-3 py-1 text-sm text-slate-700 hover:bg-slate-50';
+const botonPrincipal = 'w-32 shrink-0 rounded-md bg-indigo-600 not-disabled:hover:bg-indigo-500 px-3 py-1 text-sm text-white disabled:opacity-40';
+const botonSecundario = 'shrink-0 rounded-md border border-slate-300 bg-white px-3 py-1 text-sm text-slate-700 not-disabled:hover:border-indigo-500 not-disabled:hover:bg-indigo-50';
 const pesos = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 });
 
 /** Ficha del equipo: la misma para crear y para editar. */
@@ -316,9 +318,9 @@ function Historial({ e }: { e: Equipo }) {
 
 type Panel = 'operador' | 'historial' | 'activo' | null;
 
-function FilaEquipo({ e, personas, editar }: { e: Equipo; personas: PersonaCampo[]; editar: () => void }) {
+function FilaEquipo({ e, personas, editar, verDeUna }: { e: Equipo; personas: PersonaCampo[]; editar: () => void; verDeUna: boolean }) {
   const cliente = useQueryClient();
-  const [abierto, setAbierto] = useState<Panel>(null);
+  const [abierto, setAbierto] = useState<Panel>(verDeUna ? 'historial' : null);
   const [error, setError] = useState<string | null>(null);
   const acceso = useMutation({
     mutationFn: () => cambiarActivo(e, !e.activo),
@@ -330,8 +332,12 @@ function FilaEquipo({ e, personas, editar }: { e: Equipo; personas: PersonaCampo
 
   return (
     <>
-      <tr className={`border-b ${e.activo ? '' : 'text-slate-400'}`}>
-        <td className="py-2 pr-3 font-mono font-medium">{e.codigo}</td>
+      <FilaClic
+        abierta={abierto !== null}
+        alAbrir={abierto === 'operador' ? undefined : () => (setError(null), setAbierto(abierto ? null : 'historial'))}
+        className={`border-b ${e.activo ? '' : 'text-slate-400'}`}
+      >
+        <td id={`ver-${e.id}`} className="py-2 pr-3 pl-3 font-mono font-medium">{e.codigo}</td>
         <td className="py-2 pr-3">
           {e.tipoNombre}
           <span className="block text-xs text-slate-500">{[e.marca, e.linea].filter(Boolean).join(' ')}</span>
@@ -370,7 +376,7 @@ function FilaEquipo({ e, personas, editar }: { e: Equipo; personas: PersonaCampo
             </button>
           </div>
         </td>
-      </tr>
+      </FilaClic>
       {abierto === 'operador' && (
         <tr className="border-b bg-slate-50">
           <td colSpan={7} className="p-3">
@@ -412,6 +418,12 @@ export function EquiposPage() {
   const tipos = useQuery({ queryKey: ['tipos-equipo'], queryFn: traerTipos });
   const obras = useQuery({ queryKey: ['catalogo-obras'], queryFn: traerObras });
   const [texto, setTexto] = useState('');
+  // Desde Hoy se llega con ?ver=<id>: ese equipo sale con su historial abierto.
+  const [params] = useSearchParams();
+  const ver = params.get('ver');
+  useEffect(() => {
+    if (ver && equipos.isSuccess) document.getElementById(`ver-${ver}`)?.scrollIntoView({ block: 'center' });
+  }, [ver, equipos.isSuccess]);
   const [tipo, setTipo] = useState('');
   const [obra, setObra] = useState('');
   const [verInactivos, setVerInactivos] = useState(false);
@@ -478,7 +490,7 @@ export function EquiposPage() {
           <table className="mt-4 w-full text-sm">
             <thead className="border-b text-left text-xs text-slate-500">
               <tr>
-                <th className="py-2 pr-3 font-medium">Código</th>
+                <th className="py-2 pr-3 pl-3 font-medium">Código</th>
                 <th className="py-2 pr-3 font-medium">Tipo</th>
                 <th className="py-2 pr-3 font-medium">Placa</th>
                 <th className="py-2 pr-3 font-medium">Obra · operador</th>
@@ -489,7 +501,7 @@ export function EquiposPage() {
             </thead>
             <tbody>
               {lista.map((e) => (
-                <FilaEquipo key={e.id} e={e} personas={personas.data ?? []} editar={() => setFicha({ equipo: e })} />
+                <FilaEquipo key={e.id} e={e} verDeUna={e.id === ver} personas={personas.data ?? []} editar={() => setFicha({ equipo: e })} />
               ))}
             </tbody>
           </table>

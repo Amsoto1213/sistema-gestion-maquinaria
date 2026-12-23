@@ -1,7 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
 import { useForm } from 'react-hook-form';
+import { useSearchParams } from 'react-router';
+import { clicAbre } from '../marco/clic';
 import { horaLocalAIso } from '../preoperacional/formato';
 import { horaColombia } from '../reportes/formato';
 import { cierreSchema, type Cierre } from './cierre';
@@ -25,6 +27,12 @@ import {
 export function NovedadesPage() {
   const grupos = useQuery({ queryKey: ['novedades'], queryFn: traerNovedadesAbiertas, refetchInterval: 60_000 });
   const ahora = new Date();
+  // Desde Hoy o una alerta se llega con ?ver=<id del equipo o de la novedad>: queda a la vista y resaltado.
+  const [params] = useSearchParams();
+  const ver = params.get('ver');
+  useEffect(() => {
+    if (ver && grupos.isSuccess) document.getElementById(`ver-${ver}`)?.scrollIntoView({ block: 'center' });
+  }, [ver, grupos.isSuccess]);
 
   return (
     <main className="p-6">
@@ -40,7 +48,11 @@ export function NovedadesPage() {
           {grupos.data.map((g) => {
             const estado = ESTADOS_EQUIPO[g.estado];
             return (
-              <section key={g.equipoId} className="rounded-lg bg-white shadow-sm">
+              <section
+                key={g.equipoId}
+                id={`ver-${g.equipoId}`}
+                className={`rounded-lg bg-white shadow-sm ${ver === g.equipoId ? 'ring-2 ring-indigo-500' : ''}`}
+              >
                 <header className="flex flex-wrap items-center gap-3 border-b px-4 py-2">
                   <span className="font-semibold">{g.codigo}</span>
                   <span className="text-sm text-slate-500">{g.tipo}</span>
@@ -51,7 +63,7 @@ export function NovedadesPage() {
                 </header>
                 <ul>
                   {g.novedades.map((n) => (
-                    <FilaNovedad key={n.id} novedad={n} ahora={ahora} />
+                    <FilaNovedad key={n.id} novedad={n} ahora={ahora} resaltada={n.id === ver} />
                   ))}
                 </ul>
               </section>
@@ -63,7 +75,7 @@ export function NovedadesPage() {
   );
 }
 
-function FilaNovedad({ novedad: n, ahora }: { novedad: Novedad; ahora: Date }) {
+function FilaNovedad({ novedad: n, ahora, resaltada }: { novedad: Novedad; ahora: Date; resaltada: boolean }) {
   const cliente = useQueryClient();
   const [cerrando, setCerrando] = useState(false);
   const { register, handleSubmit, formState } = useForm<Cierre>({
@@ -77,13 +89,16 @@ function FilaNovedad({ novedad: n, ahora }: { novedad: Novedad; ahora: Date }) {
       void cliente.invalidateQueries({ queryKey: ['alertas'] });
     },
   });
+  const alClic = (e: MouseEvent) => {
+    if (clicAbre(e.target as Element, window.getSelection()?.toString() ?? '', e.detail)) setCerrando(!cerrando);
+  };
   const plazo = textoPlazo(n, ahora);
   const reporto = textoReportadaPor(n);
   const vencida = !n.critico && n.vence_en !== null && new Date(n.vence_en) < ahora;
 
   return (
-    <li className="border-b px-4 py-3 text-sm last:border-0">
-      <div className="flex flex-wrap items-start gap-3">
+    <li id={`ver-${n.id}`} className="border-b text-sm last:border-0">
+      <div onClick={alClic} className={`fila-clic flex flex-wrap items-start gap-3 px-4 py-3 ${cerrando || resaltada ? 'fila-abierta' : ''}`}>
         <div className="min-w-64 flex-1">
           <p className="font-medium">
             {n.item?.numero}. {n.item?.texto}
@@ -98,13 +113,13 @@ function FilaNovedad({ novedad: n, ahora }: { novedad: Novedad; ahora: Date }) {
         </div>
         <span className={`whitespace-nowrap ${n.critico || vencida ? 'font-semibold text-red-700' : 'text-amber-800'}`}>{plazo}</span>
         {!cerrando && (
-          <button type="button" onClick={() => setCerrando(true)} className="rounded-md border px-3 py-1 hover:bg-slate-50">
+          <button type="button" onClick={() => setCerrando(true)} className="rounded-md border px-3 py-1 not-disabled:hover:border-indigo-500 not-disabled:hover:bg-indigo-50">
             Cerrar
           </button>
         )}
       </div>
       {cerrando && (
-        <form onSubmit={handleSubmit((c) => cerrar.mutate(c))} className="mt-3 flex flex-wrap items-end gap-3 rounded-md bg-slate-50 p-3">
+        <form onSubmit={handleSubmit((c) => cerrar.mutate(c))} className="flex flex-wrap items-end gap-3 bg-slate-50 px-4 py-3">
           <label className="flex flex-col">
             Orden de trabajo
             <input {...register('ordenTrabajo')} className="mt-1 rounded-md border px-2 py-1" />
@@ -119,7 +134,7 @@ function FilaNovedad({ novedad: n, ahora }: { novedad: Novedad; ahora: Date }) {
             Corregida (opcional)
             <input type="datetime-local" {...register('corregidaEn')} className="mt-1 rounded-md border px-2 py-1" />
           </label>
-          <button type="submit" disabled={cerrar.isPending} className="rounded-md bg-indigo-700 px-4 py-1.5 text-white hover:bg-indigo-600 disabled:opacity-50">
+          <button type="submit" disabled={cerrar.isPending} className="rounded-md bg-indigo-700 not-disabled:hover:bg-indigo-500 px-4 py-1.5 text-white disabled:opacity-50">
             {cerrar.isPending ? 'Guardando…' : 'Cerrar novedad'}
           </button>
           <button type="button" onClick={() => setCerrando(false)} className="px-2 py-1.5 text-slate-600">

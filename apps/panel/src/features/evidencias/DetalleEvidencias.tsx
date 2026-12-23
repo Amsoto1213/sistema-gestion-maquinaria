@@ -19,6 +19,7 @@ export function DetalleEvidencias({ reporteClientId, malos }: { reporteClientId:
 
   return (
     <div className="space-y-3">
+      {malos.length === 0 && <p className="text-sm text-emerald-700">Todos los ítems salieron bien.</p>}
       <ul className="space-y-2">
         {malos.map((m) => {
           const foto = m.clientId ? indice.get(`${m.clientId}:foto`) : undefined;

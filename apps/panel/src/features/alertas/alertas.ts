@@ -4,7 +4,7 @@ import { supabase } from '../../lib/supabase';
 
 const COLUMNAS = `
   id, tipo, mensaje, creada_en, vista_en, preoperacional_id, novedad_id,
-  equipo:equipos(codigo, estado)
+  equipo:equipos(id, codigo, estado)
 `;
 
 async function consultarSinVer() {

@@ -67,7 +67,7 @@ export function Comprobantes({ recibos, sinReporte, archivo }: {
         </div>
         <button
           type="button"
-          className="w-40 shrink-0 rounded-md bg-indigo-600 px-3 py-1 text-sm text-white disabled:opacity-40"
+          className="w-40 shrink-0 rounded-md bg-indigo-600 not-disabled:hover:bg-indigo-500 px-3 py-1 text-sm text-white disabled:opacity-40"
           disabled={elegidos.length === 0 || muchos || !soportes.data || m.isPending}
           onClick={() => m.mutate()}
         >

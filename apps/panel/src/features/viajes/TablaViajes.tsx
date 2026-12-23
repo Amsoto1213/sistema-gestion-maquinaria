@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
 import { CorreccionReporte } from '../correcciones/CorreccionReporte';
 import { EvidenciasReporte } from '../evidencias/EvidenciasReporte';
+import { BotonDetalle, FilaClic } from '../marco/Fila';
 import type { Filtros } from '../reportes/filtros';
 import { ESTADOS, fechaCorta, horaColombia, textoRecibo } from '../reportes/formato';
 import { traerResumenViajes, type ViajeFila } from './consulta';
@@ -12,6 +13,7 @@ const COLUMNAS = ['Fecha', 'Recibo', 'Obra', 'Volqueta', 'Conductor', 'Material'
 /** Viajes de volqueta (HU-15): resumen del día por conductor y obra, y el detalle de cada viaje. */
 export function TablaViajes({ filas, filtros, atenuada }: { filas: ViajeFila[]; filtros: Filtros; atenuada: boolean }) {
   const [abierto, setAbierto] = useState<string | null>(null);
+  const alternarDetalle = (id: string) => setAbierto((a) => (a === id ? null : id));
   // El resumen es de todo lo filtrado: cambiar de página no lo vuelve a pedir.
   const resumen = useQuery({
     queryKey: ['resumen-viajes', { ...filtros, pagina: 1 }],
@@ -61,16 +63,9 @@ export function TablaViajes({ filas, filtros, atenuada }: { filas: ViajeFila[]; 
         <tbody className={atenuada ? 'opacity-50' : ''}>
           {filas.map((v) => (
             <Fragment key={v.id}>
-              <tr className="border-b last:border-0 hover:bg-slate-50">
+              <FilaClic abierta={abierto === v.id} alAbrir={() => alternarDetalle(v.id)} className="border-b last:border-0">
                 <td className="px-3 py-2">
-                  <button
-                    type="button"
-                    onClick={() => setAbierto(abierto === v.id ? null : v.id)}
-                    aria-label={abierto === v.id ? 'Cerrar detalle' : 'Ver detalle'}
-                    className="w-6 rounded text-slate-500 hover:bg-slate-200"
-                  >
-                    {abierto === v.id ? '−' : '+'}
-                  </button>
+                  <BotonDetalle abierto={abierto === v.id} alternar={() => alternarDetalle(v.id)} />
                 </td>
                 <td className="px-3 py-2 whitespace-nowrap">{fechaCorta(v.fecha)}</td>
                 <td className="px-3 py-2 whitespace-nowrap text-slate-600">{textoRecibo('viaje', v)}</td>
@@ -92,7 +87,7 @@ export function TablaViajes({ filas, filtros, atenuada }: { filas: ViajeFila[]; 
                   {v.motivo_revision && <p className="mt-1 max-w-48 text-xs text-slate-500">{v.motivo_revision}</p>}
                 </td>
                 <td className="px-3 py-2 whitespace-nowrap text-slate-500">{horaColombia(v.recibido_en)}</td>
-              </tr>
+              </FilaClic>
               {abierto === v.id && (
                 <tr className="border-b bg-slate-50">
                   <td />

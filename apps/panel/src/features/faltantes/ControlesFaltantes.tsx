@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
+import { FilaClic } from '../marco/Fila';
 import type { Opcion } from '../reportes/consulta';
 import { fechaCorta } from '../reportes/formato';
 import {
@@ -8,7 +9,7 @@ import {
 } from './faltantes';
 
 const entrada = 'mt-1 block w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm';
-const secundario = 'w-36 shrink-0 rounded-md border border-slate-300 bg-white px-3 py-1 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-40';
+const secundario = 'w-36 shrink-0 rounded-md border border-slate-300 bg-white px-3 py-1 text-sm text-slate-700 not-disabled:hover:border-indigo-500 not-disabled:hover:bg-indigo-50 disabled:opacity-40';
 
 /**
  * TEMPORAL (22-dic): mientras los operadores se adaptan, la administradora hace
@@ -64,7 +65,13 @@ export function ControlesFaltantes() {
             </thead>
             <tbody>
               {lista.map((f) => (
-                <tr key={`${f.fecha}|${f.equipo_id}`} className="border-t border-slate-200">
+                <FilaClic
+                  key={`${f.fecha}|${f.equipo_id}`}
+                  abierta={form?.fecha === f.fecha && form.equipo === f.equipo_id}
+                  // Con un control a medio llenar, un clic en otra fila no lo borra.
+                  alAbrir={form ? undefined : () => abrir(f.fecha, f.equipo_id)}
+                  className="border-t border-slate-200"
+                >
                   <td className="px-2 py-1 whitespace-nowrap">{fechaCorta(f.fecha)}</td>
                   <td className="px-2 py-1 font-mono">{f.equipo}</td>
                   <td className="px-2 py-1">{f.operador}</td>
@@ -78,7 +85,7 @@ export function ControlesFaltantes() {
                       Hacer
                     </button>
                   </td>
-                </tr>
+                </FilaClic>
               ))}
             </tbody>
           </table>
@@ -178,7 +185,7 @@ function Formulario({ inicial, onCerrar, onHecho }: { inicial: { fecha: string; 
           </Campo>
         </div>
         <button type="button" className={secundario} onClick={onCerrar}>Cancelar</button>
-        <button type="submit" disabled={m.isPending} className="w-40 shrink-0 rounded-md bg-indigo-600 px-3 py-1 text-sm text-white disabled:opacity-40">
+        <button type="submit" disabled={m.isPending} className="w-40 shrink-0 rounded-md bg-indigo-600 not-disabled:hover:bg-indigo-500 px-3 py-1 text-sm text-white disabled:opacity-40">
           {m.isPending ? 'Guardando…' : 'Guardar control'}
         </button>
       </div>

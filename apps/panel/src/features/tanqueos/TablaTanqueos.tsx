@@ -3,6 +3,7 @@ import { Fragment, useState } from 'react';
 import { Link } from 'react-router';
 import { CorreccionReporte } from '../correcciones/CorreccionReporte';
 import { EvidenciasReporte } from '../evidencias/EvidenciasReporte';
+import { BotonDetalle, FilaClic } from '../marco/Fila';
 import { ESTADOS, fechaCorta, horaColombia, textoRecibo } from '../reportes/formato';
 import { filtrosAUrl, type Filtros } from '../reportes/filtros';
 import { marcarPago, textoDestino, textoPago, textoReceptor, totalesPago, traerTodoTanqueos, type TanqueoFila, type TotalPago } from './consulta';
@@ -10,7 +11,7 @@ import { marcarPago, textoDestino, textoPago, textoReceptor, totalesPago, traerT
 const num = (v: number | null, dec = 1) => (v === null ? '—' : Number(v).toLocaleString('es-CO', { maximumFractionDigits: dec }));
 const COLUMNAS = ['Fecha', 'Recibo', 'Obra', 'Equipo', 'Lectura', 'Combustible', 'Ciudad', 'Galones', 'Precio galón', 'Valor total', 'Quién pagó', 'Despachó', 'Recibió', 'Estado', 'Hora'];
 
-const boton = 'w-28 shrink-0 rounded-md border border-slate-300 px-3 py-1 text-slate-700 hover:bg-slate-50 disabled:opacity-40';
+const boton = 'w-28 shrink-0 rounded-md border border-slate-300 px-3 py-1 text-slate-700 not-disabled:hover:border-indigo-500 not-disabled:hover:bg-indigo-50 disabled:opacity-40';
 
 /** Totales de todo lo filtrado (no solo de la página), separados por quién pagó. */
 function TotalesPago({ filtros }: { filtros: Filtros }) {
@@ -69,6 +70,7 @@ function TotalesPago({ filtros }: { filtros: Filtros }) {
 export function TablaTanqueos({ filas, filtros, atenuada }: { filas: TanqueoFila[]; filtros: Filtros; atenuada: boolean }) {
   const cliente = useQueryClient();
   const [abierto, setAbierto] = useState<string | null>(null);
+  const alternarDetalle = (id: string) => setAbierto((a) => (a === id ? null : id));
   const [elegidos, setElegidos] = useState<ReadonlySet<string>>(new Set());
   const marcables = filas.filter((t) => t.estado !== 'anulado');
   const ids = marcables.filter((t) => elegidos.has(t.id)).map((t) => t.id);
@@ -145,8 +147,8 @@ export function TablaTanqueos({ filas, filtros, atenuada }: { filas: TanqueoFila
         <tbody className={atenuada ? 'opacity-50' : ''}>
           {filas.map((t) => (
             <Fragment key={t.id}>
-              <tr className="border-b last:border-0 hover:bg-slate-50">
-                <td className="px-3 py-2">
+              <FilaClic abierta={abierto === t.id} alAbrir={() => alternarDetalle(t.id)} className="border-b last:border-0">
+                <td className="px-3 py-2" data-sin-clic>
                   <input
                     type="checkbox"
                     aria-label={`Elegir el tanqueo de ${textoDestino(t)} del ${fechaCorta(t.fecha)}`}
@@ -156,14 +158,7 @@ export function TablaTanqueos({ filas, filtros, atenuada }: { filas: TanqueoFila
                   />
                 </td>
                 <td className="px-3 py-2">
-                  <button
-                    type="button"
-                    onClick={() => setAbierto(abierto === t.id ? null : t.id)}
-                    aria-label={abierto === t.id ? 'Cerrar detalle' : 'Ver detalle'}
-                    className="w-6 rounded text-slate-500 hover:bg-slate-200"
-                  >
-                    {abierto === t.id ? '−' : '+'}
-                  </button>
+                  <BotonDetalle abierto={abierto === t.id} alternar={() => alternarDetalle(t.id)} />
                 </td>
                 <td className="px-3 py-2 whitespace-nowrap">{fechaCorta(t.fecha)}</td>
                 <td className="px-3 py-2 whitespace-nowrap text-slate-600">{textoRecibo('tanqueo', t)}</td>
@@ -194,7 +189,7 @@ export function TablaTanqueos({ filas, filtros, atenuada }: { filas: TanqueoFila
                   {t.motivo_revision && <p className="mt-1 max-w-48 text-xs text-slate-500">{t.motivo_revision}</p>}
                 </td>
                 <td className="px-3 py-2 whitespace-nowrap text-slate-500">{horaColombia(t.capturado_en)}</td>
-              </tr>
+              </FilaClic>
               {abierto === t.id && (
                 <tr className="border-b bg-slate-50">
                   <td colSpan={2} />

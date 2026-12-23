@@ -61,3 +61,21 @@ Salen del logo: azul marino `#12223A` y naranja `#E3843A` → `#C25A28`. Están 
   enlaces; salen con los colores de H&N.
 - **Logo:** solo el símbolo con el texto "H&N". El logo completo que hay dice
   "CONTRUCTORES", sin la S; no usarlo hasta tener uno corregido.
+
+## 6. Lo que abre algo se ilumina y se abre con un clic (solo panel)
+
+Pedido de Amilcar, 22-dic-2026.
+
+- **Un clic en cualquier parte de la fila abre su detalle.** Use `FilaClic`
+  (`apps/panel/src/features/marco/Fila.tsx`). Los botones, enlaces y casillas de
+  la fila siguen haciendo lo suyo, y seleccionar texto para copiarlo no la abre.
+- **Solo se ilumina lo que abre algo.** Una fila sin detalle no cambia al pasar
+  el mouse: si se ilumina, tiene que responder al clic.
+- **El clic nunca guarda, borra ni desactiva.** Abre el detalle o el formulario;
+  la acción lleva su propio botón.
+- **Con un formulario abierto, el clic en la fila no lo cierra** si se perdería lo
+  escrito: se cierra con Cancelar o con el botón que lo abrió.
+- **Siempre queda un botón o enlace dentro de la fila** (el `+` de
+  `BotonDetalle`, el código, el número) para quien usa el teclado.
+- **Los botones cambian de color al pasar el mouse**, y los deshabilitados no
+  (`not-disabled:hover:…`).
