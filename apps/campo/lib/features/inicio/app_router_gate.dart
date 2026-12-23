@@ -81,8 +81,8 @@ class _AppRouterGateState extends ConsumerState<AppRouterGate> {
             );
           case Destino.proximamente:
             return const PantallaSimple(
-              titulo: 'Próximamente',
-              mensaje: 'Esta pantalla llega en un sprint futuro.',
+              titulo: 'Sin pantalla todavía',
+              mensaje: 'La app todavía no tiene formularios para mecánicos.\nSi debe hacer reportes, hable con la administradora.',
             );
           case Destino.sinDatosSinSenal:
             return Scaffold(
