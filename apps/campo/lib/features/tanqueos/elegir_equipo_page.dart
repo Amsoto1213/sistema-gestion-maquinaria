@@ -60,7 +60,7 @@ class _ElegirEquipoPageState extends State<ElegirEquipoPage> {
                 minVerticalPadding: 14,
                 leading: const Icon(Icons.warehouse_outlined, size: 32),
                 title: const Text('Bodega', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                subtitle: const Text('Combustible para guardar, sin máquina'),
+                subtitle: const Text('Combustible para guardar en una obra'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).pop(bodega),
               ),

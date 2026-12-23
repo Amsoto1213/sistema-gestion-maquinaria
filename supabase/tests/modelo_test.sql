@@ -1361,6 +1361,31 @@ select public._afirmar((select t.equipo_id is null and t.lectura is null and t.e
                          where t.client_id = '00000000-0000-0000-0000-000000003401'
                            and a.perfil_id = '00000000-0000-0000-0000-0000000000c0' and a.vigencia @> now()),
   'el tanqueo a bodega queda en la obra del encargado, sin máquina ni horómetro y sin quedar a revisar');
+-- Bodega con obra escogida en el celular.
+insert into public.obras (id, nombre, activa) values
+  ('00000000-0000-0000-0000-0000000b0001', 'Bodega otra obra', true),
+  ('00000000-0000-0000-0000-0000000b0002', 'Bodega obra cerrada', false);
+select public._como('comb');
+set local role authenticated;
+select public._afirmar((select bool_or(o ->> 'nombre' = 'Bodega otra obra') and not bool_or(o ->> 'nombre' = 'Bodega obra cerrada')
+                          from jsonb_array_elements(public.datos_campo() -> 'obras_bodega') o),
+  'el encargado baja las obras activas para escoger la de bodega');
+insert into public.tanqueos (client_id, despachado_por, equipo_id, obra_id, fecha, combustible, galones, precio_galon, ciudad, capturado_en) values
+  ('00000000-0000-0000-0000-000000003404', auth.uid(), null, '00000000-0000-0000-0000-0000000b0001', current_date, 'ACPM', 1, 11170, 'Cartagena', now()),
+  ('00000000-0000-0000-0000-000000003405', auth.uid(), null, '00000000-0000-0000-0000-0000000b0002', current_date, 'ACPM', 1, 11170, 'Cartagena', now()),
+  ('00000000-0000-0000-0000-000000003406', auth.uid(), (select id from _vh), '00000000-0000-0000-0000-0000000b0001', current_date, 'ACPM', 1, 11170, 'Cartagena', now());
+reset role;
+select public._afirmar((select obra_id = '00000000-0000-0000-0000-0000000b0001' and estado = 'enviado'
+                          from public.tanqueos where client_id = '00000000-0000-0000-0000-000000003404'),
+  'bodega queda en la obra que escogió el encargado, sin quedar a revisar');
+select public._afirmar((select t.obra_id = a.obra_id from public.tanqueos t, public.asignaciones a
+                         where t.client_id = '00000000-0000-0000-0000-000000003405'
+                           and a.perfil_id = '00000000-0000-0000-0000-0000000000c0' and a.vigencia @> now()),
+  'bodega con una obra cerrada queda en la del encargado');
+select public._afirmar((select obra_id is distinct from '00000000-0000-0000-0000-0000000b0001'
+                          from public.tanqueos where client_id = '00000000-0000-0000-0000-000000003406'),
+  'con máquina, la obra sigue siendo la de la máquina');
+delete from public.tanqueos where client_id in ('00000000-0000-0000-0000-000000003404', '00000000-0000-0000-0000-000000003405', '00000000-0000-0000-0000-000000003406');
 select public._afirmar((select estado = 'enviado' from public.tanqueos where client_id = '00000000-0000-0000-0000-000000003402'),
   'una lectura mayor y un recibo nuevo no quedan a revisar');
 select public._afirmar((select estado = 'a_revisar' and motivo_revision like '%menor que la del tanqueo anterior (50100)%'

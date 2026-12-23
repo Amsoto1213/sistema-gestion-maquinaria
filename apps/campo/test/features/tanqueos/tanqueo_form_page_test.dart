@@ -43,7 +43,7 @@ void main() {
   });
   tearDown(() => db.close());
 
-  Future<void> abrir(WidgetTester tester, EquipoTanqueo e, {List<CampoFormulario> campos = const [], Future<void> Function()? vaciar}) async {
+  Future<void> abrir(WidgetTester tester, EquipoTanqueo e, {List<CampoFormulario> campos = const [], List<ObraBodega> obras = const [], Future<void> Function()? vaciar}) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.reset);
@@ -53,7 +53,7 @@ void main() {
             cola: cola, vaciarCola: vaciar ?? () async => throw Exception('sin señal'), adjuntos: AdjuntosRepository(db))),
         capturaAdjuntosProvider.overrideWithValue(_CapturaFalsa()),
       ],
-      child: MaterialApp(home: TanqueoFormPage(equipo: e, despachadoPor: 'comb-1', campos: campos)),
+      child: MaterialApp(home: TanqueoFormPage(equipo: e, despachadoPor: 'comb-1', campos: campos, obras: obras)),
     ));
   }
 
@@ -148,8 +148,38 @@ void main() {
     expect(p['datos_extra'], {'i1': 'Mahates', 'i2': 140});
   });
 
-  testWidgets('bodega: sin horómetro, sin máquina y en la obra del encargado', (tester) async {
-    await abrir(tester, const EquipoTanqueo.bodega(obraId: 'o1'));
+  const obras = [(id: 'o1', nombre: 'Mahates'), (id: 'o2', nombre: 'San Jacinto')];
+
+  testWidgets('bodega: sin obra no guarda; se escoge y viaja', (tester) async {
+    await abrir(tester, const EquipoTanqueo.bodega(obraId: null), obras: obras);
+    await tester.tap(find.byKey(const Key('guardar')));
+    await tester.pump();
+    expect(find.text('Escoja la obra.'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('obra-bodega')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('San Jacinto').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('galones')), '40');
+    await tester.enterText(find.byKey(const Key('precio')), '11170');
+    await tester.enterText(find.byKey(const Key('ciudad')), 'Cartagena');
+    await tester.enterText(find.byKey(const Key('recibe')), 'Antonio');
+    await firmar(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('guardar')));
+    await tester.pumpAndSettle();
+    final p = jsonDecode((await cola.pendientes()).single.payload) as Map<String, dynamic>;
+    expect(p['equipo_id'], isNull);
+    expect(p['obra_id'], 'o2');
+  });
+
+  testWidgets('con máquina no se pregunta la obra', (tester) async {
+    await abrir(tester, mayor, obras: obras);
+    expect(find.byKey(const Key('obra-bodega')), findsNothing);
+  });
+
+  testWidgets('bodega: sin horómetro, sin máquina y propone la obra del encargado', (tester) async {
+    await abrir(tester, const EquipoTanqueo.bodega(obraId: 'o1'), obras: obras);
+    expect(find.text('Mahates'), findsOneWidget);
     expect(find.text('Tanqueo · Bodega'), findsOneWidget);
     expect(find.byKey(const Key('lectura')), findsNothing);
     await tester.enterText(find.byKey(const Key('galones')), '40');

@@ -16,13 +16,16 @@ import 'tanqueo_repository.dart';
 /// Formulario del tanqueo (HU-13). Guardar va fijo abajo (docs/guia-ui.md).
 /// Vuelve con `true` si se guardó.
 class TanqueoFormPage extends ConsumerStatefulWidget {
-  const TanqueoFormPage({required this.equipo, required this.despachadoPor, this.campos = const [], super.key});
+  const TanqueoFormPage({required this.equipo, required this.despachadoPor, this.campos = const [], this.obras = const [], super.key});
 
   final EquipoTanqueo equipo;
   final String despachadoPor;
 
   /// Ítems que agregó la administradora (HU-33).
   final List<CampoFormulario> campos;
+
+  /// Obras para escoger cuando va a Bodega.
+  final List<ObraBodega> obras;
 
   @override
   ConsumerState<TanqueoFormPage> createState() => _TanqueoFormPageState();
@@ -53,6 +56,9 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
   bool _guardando = false;
 
   EquipoTanqueo get _e => widget.equipo;
+
+  /// Solo en Bodega: no hay máquina que diga la obra. Sale propuesta la suya.
+  late String? _obraBodega = widget.obras.any((o) => o.id == _e.obraId) ? _e.obraId : null;
 
   @override
   void initState() {
@@ -87,6 +93,7 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
   String get _etiquetaLectura => _e.unidad == 'km' ? 'Kilometraje actual' : 'Horómetro actual';
 
   String? _validar() {
+    if (_e.esBodega && _obraBodega == null) return 'Escoja la obra.';
     final lecturaTxt = _lectura.text.trim();
     final lectura = leerNumero(lecturaTxt);
     if (!_e.esMenor && _e.pideLectura && !_lecturaDanada && lectura == null) {
@@ -127,7 +134,7 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
     await ref.read(tanqueoRepositoryProvider).enviar(
           despachadoPor: widget.despachadoPor,
           t: NuevoTanqueo(
-            equipo: _e,
+            equipo: _e.esBodega ? EquipoTanqueo.bodega(obraId: _obraBodega) : _e,
             lectura: _lecturaDanada ? null : leerNumero(_lectura.text),
             combustible: _combustible,
             galones: leerNumero(_galones.text)!,
@@ -192,9 +199,26 @@ class _TanqueoFormPageState extends ConsumerState<TanqueoFormPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(_e.esBodega ? 'Sin máquina ni horómetro' : [_e.tipo, if (_e.placa != null) 'Placa ${_e.placa}'].join(' · '),
+            Text(_e.esBodega ? 'Combustible para guardar en una obra' : [_e.tipo, if (_e.placa != null) 'Placa ${_e.placa}'].join(' · '),
                 style: const TextStyle(fontSize: 16, color: Colors.black54)),
             const SizedBox(height: 12),
+            if (_e.esBodega) ...[
+              DropdownButtonFormField<String>(
+                key: const Key('obra-bodega'),
+                initialValue: _obraBodega,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Obra', border: OutlineInputBorder()),
+                items: [
+                  for (final o in widget.obras)
+                    DropdownMenuItem(value: o.id, child: Text(o.nombre, style: const TextStyle(fontSize: 18), overflow: TextOverflow.ellipsis)),
+                ],
+                onChanged: (v) => setState(() {
+                  _obraBodega = v;
+                  _error = null;
+                }),
+              ),
+              const SizedBox(height: 16),
+            ],
             if (_e.pideLectura || !_e.esMenor) ...[
               if (!_lecturaDanada)
                 _campo(_lectura, _e.esMenor ? '$_etiquetaLectura (opcional)' : _etiquetaLectura,
