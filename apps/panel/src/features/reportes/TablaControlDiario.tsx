@@ -1,4 +1,5 @@
 import { Fragment, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { CorreccionReporte } from '../correcciones/CorreccionReporte';
 import { FirmasControl } from '../evidencias/FirmasControl';
 import { BotonDetalle, FilaClic } from '../marco/Fila';
@@ -7,9 +8,11 @@ import { ESTADOS, faltaFirmaObra, fechaCorta, horaColombia, textoActividad, text
 
 const lectura = (v: number | null) => (v === null ? '—' : v.toLocaleString('es-CO', { maximumFractionDigits: 1 }));
 
-/** Controles diarios. Los firman en el celular el operario y el representante de la obra (HU-37). */
+/** Controles diarios. Los firman el operario y el representante de la obra, en el celular o en esta pantalla (HU-37). */
 export function TablaControlDiario({ filas, atenuada }: { filas: ReporteDiarioFila[]; atenuada: boolean }) {
-  const [abierto, setAbierto] = useState<string | null>(null);
+  // Un pedido de corrección llega con ?abrir=<id>: ese reporte sale ya abierto.
+  const [params] = useSearchParams();
+  const [abierto, setAbierto] = useState<string | null>(params.get('abrir'));
   const alternarDetalle = (id: string) => setAbierto((a) => (a === id ? null : id));
   const sinFirma = filas.filter(faltaFirmaObra).length;
 
@@ -19,8 +22,8 @@ export function TablaControlDiario({ filas, atenuada }: { filas: ReporteDiarioFi
         {sinFirma === 0
           ? 'Todos los de esta página tienen la firma de la obra.'
           : sinFirma === 1
-            ? '1 sin la firma de la obra en esta página. El operador la pide desde su celular.'
-            : `${sinFirma} sin la firma de la obra en esta página. Los operadores la piden desde su celular.`}
+            ? '1 sin la firma de la obra en esta página. Se firma en el celular del operador, o aquí al abrir el control.'
+            : `${sinFirma} sin la firma de la obra en esta página. Se firman en el celular del operador, o aquí al abrir el control.`}
       </p>
       <table className="w-full text-left text-sm">
         <thead className="border-b bg-slate-50 text-slate-600">
@@ -67,7 +70,7 @@ export function TablaControlDiario({ filas, atenuada }: { filas: ReporteDiarioFi
                   >
                     {ESTADOS[r.estado] ?? r.estado}
                   </span>
-                  {r.motivo_revision && <p className="mt-1 max-w-48 text-xs text-slate-500">{r.motivo_revision}</p>}
+                  {r.motivo_revision && <p className="mt-1 max-w-48 whitespace-normal text-xs text-slate-500">{r.motivo_revision}</p>}
                 </td>
                 <td className="px-3 py-2 whitespace-nowrap">
                   {r.representante_firmado_en ? (

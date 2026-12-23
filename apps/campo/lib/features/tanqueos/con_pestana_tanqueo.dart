@@ -5,14 +5,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/providers.dart';
+import '../mis_reportes/mis_reportes_page.dart';
 import 'datos_combustible.dart';
 import 'inicio_combustible_page.dart';
 
 /// HU-31: al operador o conductor que la administradora autorizó a tanquear
 /// le aparece abajo una segunda pestaña, "Tanquear", con la pantalla del
 /// encargado (pedidos pendientes, tanqueos de hoy y "Nuevo tanqueo") limitada
-/// a las obras de su permiso. Quien no tiene permiso ve su pantalla de siempre,
-/// sin pestañas.
+/// a las obras de su permiso. Quien no tiene permiso no ve esa pestaña.
+///
+/// "Mis reportes" (HU-40) sale siempre, de última: lo que esa persona ha hecho,
+/// para pedir una corrección.
 ///
 /// El permiso se lee de la caché de `datos_campo`: funciona sin señal. Con la
 /// app abierta, la pestaña aparece (o se va) sola: se pregunta al servidor al
@@ -25,6 +28,7 @@ class ConPestanaTanqueo extends ConsumerStatefulWidget {
     required this.tituloInicio,
     required this.iconoInicio,
     this.tanquear,
+    this.misReportes,
     this.puedeTanquear,
     this.cambios,
     this.traer,
@@ -37,6 +41,9 @@ class ConPestanaTanqueo extends ConsumerStatefulWidget {
 
   /// Para pruebas; por defecto la pantalla del encargado.
   final Widget? tanquear;
+
+  /// Para pruebas; por defecto la lista de sus reportes.
+  final Widget? misReportes;
 
   /// Para pruebas; por defecto lee la caché de `datos_campo`.
   final Future<bool> Function()? puedeTanquear;
@@ -53,6 +60,8 @@ class ConPestanaTanqueo extends ConsumerStatefulWidget {
   ConsumerState<ConPestanaTanqueo> createState() => _ConPestanaTanqueoState();
 }
 
+enum _Pestana { inicio, tanquear, misReportes }
+
 class _ConPestanaTanqueoState extends ConsumerState<ConPestanaTanqueo> {
   late final AppLifecycleListener _app;
   StreamSubscription<void>? _cache;
@@ -61,7 +70,7 @@ class _ConPestanaTanqueoState extends ConsumerState<ConPestanaTanqueo> {
   bool _trayendo = false;
   String? _huella;
   bool _puede = false;
-  int _pestana = 0;
+  _Pestana _pestana = _Pestana.inicio;
 
   /// La pestaña de tanqueo se construye la primera vez que se abre: así quien
   /// no la usa no consulta pedidos ni equipos de más.
@@ -137,42 +146,56 @@ class _ConPestanaTanqueoState extends ConsumerState<ConPestanaTanqueo> {
       _puede = puede;
       // Si le quitaron el permiso estando en Tanquear, vuelve a su pantalla.
       if (!puede) {
-        _pestana = 0;
+        if (_pestana == _Pestana.tanquear) _pestana = _Pestana.inicio;
         _tanqueoAbierto = false;
       }
     });
   }
 
+  List<_Pestana> get _pestanas => [
+        _Pestana.inicio,
+        if (_puede) _Pestana.tanquear,
+        _Pestana.misReportes,
+      ];
+
   void _elegir(int i) {
     setState(() {
-      _pestana = i;
-      if (i == 1) _tanqueoAbierto = true;
+      _pestana = _pestanas[i];
+      if (_pestana == _Pestana.tanquear) _tanqueoAbierto = true;
     });
     _revisar();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!_puede) return widget.inicio;
     return Scaffold(
       body: IndexedStack(
-        index: _pestana,
+        index: _pestana.index,
         children: [
           widget.inicio,
           if (_tanqueoAbierto) widget.tanquear ?? const InicioCombustiblePage(titulo: 'Tanquear') else const SizedBox.shrink(),
+          // Se arma cada vez que la abre: así trae lo último.
+          if (_pestana == _Pestana.misReportes) widget.misReportes ?? const MisReportesPage() else const SizedBox.shrink(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
         key: const Key('pestanas'),
-        selectedIndex: _pestana,
+        selectedIndex: _pestanas.indexOf(_pestana),
         onDestinationSelected: _elegir,
         destinations: [
           NavigationDestination(icon: Icon(widget.iconoInicio), label: widget.tituloInicio),
+          if (_puede)
+            const NavigationDestination(
+              key: Key('pestana-tanquear'),
+              icon: Icon(Icons.local_gas_station_outlined),
+              selectedIcon: Icon(Icons.local_gas_station),
+              label: 'Tanquear',
+            ),
           const NavigationDestination(
-            key: Key('pestana-tanquear'),
-            icon: Icon(Icons.local_gas_station_outlined),
-            selectedIcon: Icon(Icons.local_gas_station),
-            label: 'Tanquear',
+            key: Key('pestana-mis-reportes'),
+            icon: Icon(Icons.list_alt_outlined),
+            selectedIcon: Icon(Icons.list_alt),
+            label: 'Mis reportes',
           ),
         ],
       ),

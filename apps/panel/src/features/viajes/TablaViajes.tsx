@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { CorreccionReporte } from '../correcciones/CorreccionReporte';
 import { EvidenciasReporte } from '../evidencias/EvidenciasReporte';
 import { BotonDetalle, FilaClic } from '../marco/Fila';
@@ -12,7 +13,9 @@ const COLUMNAS = ['Fecha', 'Recibo', 'Obra', 'Volqueta', 'Conductor', 'Material'
 
 /** Viajes de volqueta (HU-15): resumen del día por conductor y obra, y el detalle de cada viaje. */
 export function TablaViajes({ filas, filtros, atenuada }: { filas: ViajeFila[]; filtros: Filtros; atenuada: boolean }) {
-  const [abierto, setAbierto] = useState<string | null>(null);
+  // Un pedido de corrección llega con ?abrir=<id>: ese reporte sale ya abierto.
+  const [params] = useSearchParams();
+  const [abierto, setAbierto] = useState<string | null>(params.get('abrir'));
   const alternarDetalle = (id: string) => setAbierto((a) => (a === id ? null : id));
   // El resumen es de todo lo filtrado: cambiar de página no lo vuelve a pedir.
   const resumen = useQuery({
@@ -84,7 +87,7 @@ export function TablaViajes({ filas, filtros, atenuada }: { filas: ViajeFila[]; 
                   >
                     {ESTADOS[v.estado] ?? v.estado}
                   </span>
-                  {v.motivo_revision && <p className="mt-1 max-w-48 text-xs text-slate-500">{v.motivo_revision}</p>}
+                  {v.motivo_revision && <p className="mt-1 max-w-48 whitespace-normal text-xs text-slate-500">{v.motivo_revision}</p>}
                 </td>
                 <td className="px-3 py-2 whitespace-nowrap text-slate-500">{horaColombia(v.recibido_en)}</td>
               </FilaClic>

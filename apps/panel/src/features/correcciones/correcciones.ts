@@ -2,7 +2,11 @@ import { supabase } from "../../lib/supabase";
 import { horaColombia } from "../reportes/formato";
 
 /** HU-23: lo que la administradora puede corregir de cada reporte, con motivo. */
-export type TablaReporte = "reportes_diarios" | "tanqueos" | "viajes_material";
+export type TablaReporte =
+  | "reportes_diarios"
+  | "tanqueos"
+  | "viajes_material"
+  | "preoperacionales";
 export type TipoCampo = "numero" | "texto" | "si_no" | "pago" | "lista";
 export type Campo = {
   campo: string;
@@ -42,6 +46,10 @@ export const CAMPOS: Record<TablaReporte, Campo[]> = {
     { campo: "recibo", etiqueta: "Remisión", tipo: "texto" },
     { campo: "observaciones", etiqueta: "Observaciones", tipo: "texto" },
   ],
+  // Lo inspeccionado no se cambia aquí: el concepto sale de esas respuestas.
+  preoperacionales: [
+    { campo: "lectura_inicial", etiqueta: "Lectura inicial", tipo: "numero" },
+  ],
 };
 
 const OTRAS_ETIQUETAS: Record<string, string> = {
@@ -51,6 +59,7 @@ const OTRAS_ETIQUETAS: Record<string, string> = {
   representante_nombre: "Firmó por la obra",
   representante_cedula: "Cédula de quien firmó",
   representante_firmado_en: "Fecha de la firma",
+  operario_firmado_en: "Firma del operario en el panel",
 };
 const ESTADOS: Record<string, string> = {
   enviado: "Enviado",
@@ -141,6 +150,11 @@ export function armarCambios(
   return { ok: true, cambios };
 }
 
+/** HU-40: está a revisar porque la persona de campo pidió corregirlo. */
+export const pidioCorreccion = (r: Original) =>
+  r.estado === "a_revisar" &&
+  /^(El operador pide|Pide) corrección: /.test(String(r.motivo_revision ?? ""));
+
 export function validarMotivo(motivo: string): string | null {
   return motivo.trim().length < 5
     ? "Escriba el motivo del cambio (al menos 5 letras)."
@@ -198,8 +212,8 @@ export async function traerCambios(
     ).flatMap(([campo, v]) =>
       campo === "datos_extra"
         ? cambiosDeItems(v.antes, v.despues)
-        : campo === "cuenta_id"
-          ? [] // El motivo ya dice en qué cuenta de cobro va.
+        : campo === "cuenta_id" || campo.endsWith("_panel_por")
+          ? [] // El motivo ya dice en qué cuenta va, o que se firmó en el panel.
           : [{ campo, antes: v.antes, despues: v.despues }],
     ),
   }));
@@ -221,7 +235,8 @@ export function textoValor(
   if (campo === "pagado_hyn")
     return v === true ? "H&N" : v === false ? "Por cobrar" : "Sin marcar";
   if (v === null || v === undefined || v === "") return "vacío";
-  if (campo === "representante_firmado_en") return horaColombia(String(v));
+  if (campo === "representante_firmado_en" || campo === "operario_firmado_en")
+    return horaColombia(String(v));
   if (campo === "estado") return ESTADOS[String(v)] ?? String(v);
   if (typeof v === "boolean") return v ? "Sí" : "No";
   if (Array.isArray(v)) return v.length ? v.join(", ") : "ninguna";

@@ -14,6 +14,7 @@ import { traerPaginaViajes, traerTodoViajes, type ViajeFila } from '../viajes/co
 import { descargarExcelViajes } from '../viajes/excel';
 import { TablaViajes } from '../viajes/TablaViajes';
 import { ControlesFaltantes } from '../faltantes/ControlesFaltantes';
+import { PedidosCorreccion } from '../pedidos/PedidosCorreccion';
 import { PedidosCombustible } from '../tanqueos/PedidosCombustible';
 import { traerPaginaTanqueos, traerTodoTanqueos, type TanqueoFila } from '../tanqueos/consulta';
 import { descargarExcelTanqueos } from '../tanqueos/excel';
@@ -125,6 +126,7 @@ export function ReportesPage() {
     <>
       <main className="p-6">
         <AvisosEnvio />
+        <PedidosCorreccion />
         <PedidosCombustible />
         {!esPreop && !esViajes && !esTanqueos && <ControlesFaltantes />}
         {/*
@@ -210,9 +212,9 @@ export function ReportesPage() {
           ) : esTanqueos ? (
             <TablaTanqueos key={claveUrl} filas={pagina.data.filas as TanqueoFila[]} filtros={filtros} atenuada={pagina.isPlaceholderData} />
           ) : esViajes ? (
-            <TablaViajes filas={pagina.data.filas as ViajeFila[]} filtros={filtros} atenuada={pagina.isPlaceholderData} />
+            <TablaViajes key={params.get('abrir') ?? ''} filas={pagina.data.filas as ViajeFila[]} filtros={filtros} atenuada={pagina.isPlaceholderData} />
           ) : (
-            <TablaControlDiario filas={pagina.data.filas as ReporteDiarioFila[]} atenuada={pagina.isPlaceholderData} />
+            <TablaControlDiario key={params.get('abrir') ?? ''} filas={pagina.data.filas as ReporteDiarioFila[]} atenuada={pagina.isPlaceholderData} />
           )}
         </section>
 

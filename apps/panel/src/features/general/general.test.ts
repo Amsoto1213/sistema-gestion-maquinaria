@@ -27,7 +27,7 @@ const controles: ReporteDiarioFila[] = CONTROLES.map(([fecha, recibo, ini, fin, 
   novedades: [], novedad_otro: null, observaciones: null, firmado_en: null, client_id: 'c', representante_nombre: null, representante_cedula: null, representante_firmado_en: null, actividad: null, actividad_otra: null,
   capturado_en: `${fecha}T15:00:00Z`, obra: { nombre: 'San Jacinto', direccion: null, responsable: null, contratista: null },
   equipo: { id: 'cp1', codigo: 'CP-01', tipo: 'VIBROCOMPACTADOR', marca: null, linea: null, placa: null, serie: null, unidad: 'h', tarifa: null },
-  hecho_por: null,
+  hecho_por: null, operario_firmado_en: null, operario_panel: null, obra_panel: null,
   operador: { nombre: 'X', usuario: 'x', cedula: null }, cuenta_id: null,
 }));
 const datos = (d: Partial<DatosGeneral>): DatosGeneral => ({
