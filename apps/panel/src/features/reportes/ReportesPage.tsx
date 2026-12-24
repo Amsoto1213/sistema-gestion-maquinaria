@@ -27,7 +27,7 @@ import { mensajeClaro } from '../../lib/errores';
 /** Espera tras el último cambio antes de filtrar (las fechas se escriben por partes). */
 const ESPERA_FILTRO_MS = 400;
 
-type FormFiltros = Pick<Filtros, 'tipo'> & Record<'obra' | 'equipo' | 'persona' | 'desde' | 'hasta' | 'pago', string>;
+type FormFiltros = Pick<Filtros, 'tipo'> & Record<'obra' | 'equipo' | 'persona' | 'desde' | 'hasta' | 'vobo' | 'pago', string>;
 
 function aFormulario(f: Filtros): FormFiltros {
   return {
@@ -37,6 +37,7 @@ function aFormulario(f: Filtros): FormFiltros {
     persona: f.persona ?? '',
     desde: f.desde ?? '',
     hasta: f.hasta ?? '',
+    vobo: f.vobo ?? '',
     pago: f.pago ?? '',
   };
 }
@@ -158,6 +159,15 @@ export function ReportesPage() {
             <Campo etiqueta="Hasta">
               <input type="date" {...register('hasta')} className={entrada} />
             </Campo>
+            {tipoElegido === 'preoperacional' && (
+              <Campo etiqueta="Vo.Bo.">
+                <Lista {...register('vobo')} className={entrada}>
+                  <option value="">Todos</option>
+                  <option value="pendiente">Pendientes</option>
+                  <option value="dado">Con Vo.Bo.</option>
+                </Lista>
+              </Campo>
+            )}
             {tipoElegido === 'tanqueos' && (
               <Campo etiqueta="Quién pagó">
                 <Lista {...register('pago')} className={entrada}>

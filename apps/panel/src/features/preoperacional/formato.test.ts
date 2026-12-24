@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { horaLocalAIso, itemsMalos, textoItemsMalos } from './formato';
+import { esperaVobo, horaLocalAIso, itemsMalos, textoItemsMalos } from './formato';
 import { COLUMNAS_EXCEL_PREOP, filasParaExcelPreop } from './excel';
 import type { PreoperacionalFila } from './consulta';
 
@@ -14,6 +14,8 @@ const base = {
   licencia_vence: null,
   estado: 'enviado',
   motivo_revision: null,
+  vobo_en: null,
+  autorizado_en: null,
   capturado_en: '2026-12-07T11:00:00Z',
   recibido_en: '2026-12-07T11:05:00Z',
   equipo: { codigo: 'EXC-1', tipo: 'EXC', marca: null, linea: null, unidad: 'h' },
@@ -37,6 +39,17 @@ describe('ítems en M', () => {
   });
 });
 
+describe('esperaVobo', () => {
+  it('solo un Restringido sin Vo.Bo. y sin anular', () => {
+    const p = { concepto: 'RESTR', vobo_en: null, estado: 'enviado' } as const;
+    expect(esperaVobo(p)).toBe(true);
+    expect(esperaVobo({ ...p, concepto: 'APTO' })).toBe(false);
+    expect(esperaVobo({ ...p, concepto: 'NO_APTO' })).toBe(false);
+    expect(esperaVobo({ ...p, estado: 'anulado' })).toBe(false);
+    expect(esperaVobo({ ...p, vobo_en: '2026-12-24T12:00:00Z' })).toBe(false);
+  });
+});
+
 describe('Excel del preoperacional', () => {
   it('una fila por preoperacional, con concepto legible', () => {
     const [fila] = filasParaExcelPreop([{ ...base, concepto: 'RESTR' } as PreoperacionalFila]);
@@ -44,6 +57,8 @@ describe('Excel del preoperacional', () => {
     expect(fila[4]).toBe('FT-SST-001-EX');
     expect(fila[8]).toBe(1000);
     expect(fila[10]).toBe('RESTR.');
+    expect(fila[14]).toBe('Pendiente');
+    expect(filasParaExcelPreop([base])[0][14]).toBe('');
     expect(fila).toHaveLength(COLUMNAS_EXCEL_PREOP.length);
   });
 });

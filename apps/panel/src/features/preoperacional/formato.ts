@@ -29,6 +29,11 @@ export function textoItemsMalos(items: ItemMalo[]): string {
     .join(' · ');
 }
 
+/** Solo un Restringido espera el Vo.Bo.: es la autorización para operar. */
+export function esperaVobo(p: Pick<PreoperacionalFila, 'concepto' | 'vobo_en' | 'estado'>): boolean {
+  return p.concepto === 'RESTR' && p.vobo_en === null && p.estado !== 'anulado';
+}
+
 /** 'YYYY-MM-DDTHH:mm' del input (hora de Colombia) → ISO con -05:00. */
 export function horaLocalAIso(valor: string): string | undefined {
   return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(valor) ? `${valor}:00-05:00` : undefined;

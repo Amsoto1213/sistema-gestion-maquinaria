@@ -126,11 +126,12 @@ void main() {
     expect(await repo.deHoy('eq-2'), isNull);
   });
 
-  test('enviado, manda lo del servidor (concepto, a revisar)', () async {
+  test('enviado, manda lo del servidor (concepto, a revisar, Vo.Bo.)', () async {
     hayRed = true;
     remoto = {
       'concepto': 'RESTR',
       'estado': 'a_revisar',
+      'vobo_en': '2026-10-13T16:00:00Z',
       'preoperacional_items': [
         {
           'calificacion': 'M',
@@ -154,6 +155,9 @@ void main() {
     expect(hoy.enviado, isTrue);
     expect(hoy.concepto, Concepto.restringido);
     expect(hoy.aRevisar, isTrue);
+    expect(hoy.conVobo, isTrue);
+    expect(instruccionPreop(hoy), contains('autorizó'));
+    expect(estadoEnvioPreop(hoy), contains('Con Vo.Bo.'));
     expect(hoy.itemsMalos.single.texto, 'Luces');
   });
 
@@ -162,6 +166,7 @@ void main() {
     remoto = {
       'concepto': 'NO_APTO',
       'estado': 'enviado',
+      'vobo_en': null,
       'liberado_en': '2026-10-13T17:00:00Z',
       'preoperacional_items': [],
     };
@@ -179,10 +184,17 @@ void main() {
 
   test('tras reinstalar (cola vacía) lo trae del servidor', () async {
     hayRed = true;
-    remoto = {'concepto': 'APTO', 'estado': 'enviado', 'preoperacional_items': []};
+    remoto = {'concepto': 'APTO', 'estado': 'enviado', 'vobo_en': null, 'preoperacional_items': []};
     final hoy = (await crear().deHoy('eq-1'))!;
     expect(hoy.concepto, Concepto.apto);
     expect(hoy.enviado, isTrue);
+    expect(hoy.conVobo, isFalse);
+    expect(estadoEnvioPreop(hoy), 'Enviado.');
+
+    remoto = {...remoto!, 'concepto': 'RESTR'};
+    final restringido = (await crear().deHoy('eq-1'))!;
+    expect(instruccionPreop(restringido), contains('solo con autorización'));
+    expect(estadoEnvioPreop(restringido), 'Enviado. Pendiente de Vo.Bo.');
   });
 
   test('un preoperacional de ayer no es el de hoy', () async {

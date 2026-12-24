@@ -182,6 +182,31 @@ export function HoyPage() {
               )}
             </Bloque>
 
+            <Bloque
+              titulo={`Restringidos sin Vo.Bo. (${t.data.vobo_pendientes.total})`}
+              enlace={{ a: '/reportes?tipo=preoperacional&vobo=pendiente', texto: 'Dar Vo.Bo.' }}
+            >
+              {t.data.vobo_pendientes.lista.length === 0 ? (
+                <Vacio texto="Ninguna máquina Restringida espera su Vo.Bo." />
+              ) : (
+                <ul className="mt-2 divide-y text-sm">
+                  {t.data.vobo_pendientes.lista.slice(0, 8).map((p) => (
+                    <li key={p.id}>
+                      <Link
+                        to={`/reportes?tipo=preoperacional&desde=${p.fecha}&hasta=${p.fecha}&abrir=${p.id}`}
+                        title="Ver el preoperacional"
+                        className="fila-clic flex gap-2 px-3 py-1.5"
+                      >
+                        <span className="w-16 shrink-0 text-slate-500">{fechaCorta.format(new Date(p.fecha))}</span>
+                        <span className="w-16 shrink-0 font-mono font-medium">{p.equipo}</span>
+                        <span className="flex-1">{p.operador}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Bloque>
+
             <Bloque titulo="Controles diarios sin firma de la obra" enlace={{ a: '/reportes', texto: 'Ver reportes' }}>
               {t.data.firma_pendientes.total === 0 ? (
                 <Vacio texto="Todos los controles diarios tienen la firma de la obra." />

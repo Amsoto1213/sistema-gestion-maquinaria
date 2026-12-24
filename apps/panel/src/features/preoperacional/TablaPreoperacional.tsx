@@ -5,7 +5,8 @@ import { DetalleEvidencias } from '../evidencias/DetalleEvidencias';
 import { BotonDetalle, FilaClic } from '../marco/Fila';
 import { ESTADOS, fechaCorta, horaColombia } from '../reportes/formato';
 import type { PreoperacionalFila } from './consulta';
-import { CONCEPTOS, itemsMalos } from './formato';
+import { CONCEPTOS, esperaVobo, itemsMalos } from './formato';
+import { VistoBueno } from './VistoBueno';
 
 const lectura = (v: number | null) => (v === null ? '—' : v.toLocaleString('es-CO', { maximumFractionDigits: 1 }));
 
@@ -21,7 +22,7 @@ export function TablaPreoperacional({ filas, atenuada }: { filas: Preoperacional
       <thead className="border-b bg-slate-50 text-slate-600">
         <tr>
           <th className="w-8 px-1 py-2" />
-          {['Fecha', 'Obra', 'Equipo', 'Operador', 'Concepto', 'Ítems en M', 'Lectura inicial', 'Estado', 'Recibido'].map((t) => (
+          {['Fecha', 'Obra', 'Equipo', 'Operador', 'Concepto', 'Ítems en M', 'Lectura inicial', 'Estado', 'Vo.Bo.', 'Recibido'].map((t) => (
             <th key={t} className="px-3 py-2 font-medium whitespace-nowrap">{t}</th>
           ))}
         </tr>
@@ -61,12 +62,17 @@ export function TablaPreoperacional({ filas, atenuada }: { filas: Preoperacional
                   </span>
                   {p.motivo_revision && <p className="mt-1 max-w-48 whitespace-normal text-xs text-slate-500">{p.motivo_revision}</p>}
                 </td>
+                <td className="px-3 py-2 whitespace-nowrap">
+                  {p.vobo_en ? horaColombia(p.vobo_en) : esperaVobo(p) ? <span className="font-semibold text-amber-800">Pendiente</span> : '—'}
+                  {p.autorizado_en && <p className="text-xs text-slate-500">Autorizó {horaColombia(p.autorizado_en)}</p>}
+                </td>
                 <td className="px-3 py-2 whitespace-nowrap text-slate-500">{horaColombia(p.recibido_en)}</td>
               </FilaClic>
               {abierto === p.id && (
                 <tr className="border-b bg-slate-50">
                   <td />
-                  <td colSpan={9} className="space-y-3 px-3 py-2">
+                  <td colSpan={10} className="space-y-3 px-3 py-2">
+                    {esperaVobo(p) && <VistoBueno id={p.id} />}
                     <DetalleEvidencias reporteClientId={p.client_id} malos={malos} />
                     <CorreccionReporte tabla="preoperacionales" reporte={p} />
                   </td>

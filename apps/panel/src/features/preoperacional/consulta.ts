@@ -7,7 +7,7 @@ import type { Filtros } from '../reportes/filtros';
 const COLUMNAS = `
   id, client_id, fecha, concepto, lectura_inicial, lectura_esperada, lectura_corregida,
   licencia_numero, licencia_vence, estado, motivo_revision,
-  capturado_en, recibido_en,
+  vobo_en, autorizado_en, capturado_en, recibido_en,
   equipo:equipos(codigo, tipo, marca, linea, unidad),
   obra:obras(nombre),
   operador:perfiles!preoperacionales_operador_id_fkey(nombre, usuario),
@@ -26,6 +26,8 @@ function consultaBase(f: Filtros) {
   if (f.persona) q = q.eq('operador_id', f.persona);
   if (f.desde) q = q.gte('fecha', f.desde);
   if (f.hasta) q = q.lte('fecha', f.hasta);
+  if (f.vobo === 'pendiente') q = q.eq('concepto', 'RESTR').is('vobo_en', null).neq('estado', 'anulado');
+  if (f.vobo === 'dado') q = q.not('vobo_en', 'is', null);
   return q.order('fecha', { ascending: false }).order('capturado_en', { ascending: false });
 }
 
@@ -57,4 +59,14 @@ export async function traerTodoPreop(f: Filtros): Promise<PreoperacionalFila[]> 
     filas.push(...lote.filas);
   }
   return filas;
+}
+
+/** Vo.Bo. a un Restringido: autoriza a operar. autorizadoEn: hora real si lo autorizó por teléfono. */
+export async function darVobo(id: string, autorizadoEn?: string): Promise<void> {
+  const { data, error } = await supabase.rpc('dar_vobo_preoperacionales', {
+    p_ids: [id],
+    ...(autorizadoEn ? { p_autorizado_en: autorizadoEn } : {}),
+  });
+  if (error) throw new Error('No se pudo dar el Vo.Bo. Revise la conexión e intente de nuevo.');
+  if (!data) throw new Error('Ese preoperacional ya no espera Vo.Bo. Actualice la página.');
 }

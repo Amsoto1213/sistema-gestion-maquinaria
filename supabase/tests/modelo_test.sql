@@ -279,16 +279,15 @@ select public._afirmar((select count(*) from public.reportes_diarios
   'panel: filtro por persona y rango de fechas');
 select public._afirmar((select count(*) from public.perfiles where rol <> 'admin') >= 4,
   'panel: la administradora lista a las personas de campo');
-do $$ begin
-  perform public.dar_vobo_preoperacionales(array(select id from public.preoperacionales));
-  raise exception 'FALLÓ: Vo.Bo. sin firma guardada';
-exception when no_data_found then raise notice 'ok  sin firma guardada no hay Vo.Bo.';
-end $$;
+select public._afirmar(public.dar_vobo_preoperacionales(array(select id from public.preoperacionales), now() - interval '30 minutes') = 1,
+  'Vo.Bo. sin firma guardada: de todos los preoperacionales, solo toma el Restringido');
+select public._afirmar((select bool_and((vobo_en is not null) = (concepto = 'RESTR')) from public.preoperacionales)
+                   and (select bool_and(vobo_por = auth.uid() and vobo_firma_id is null and autorizado_en < vobo_en)
+                          from public.preoperacionales where concepto = 'RESTR'),
+  'el Vo.Bo. guarda quién, cuándo y la hora de la autorización telefónica');
 insert into public.firmas default values;
 insert into public.firmas default values;
 select public._afirmar((select count(*) from public.firmas where vigente) = 1, 'una sola firma vigente por persona');
-select public._afirmar(public.dar_vobo_preoperacionales(array(select id from public.preoperacionales where concepto = 'RESTR'),
-                                                        now() - interval '30 minutes') = 1, 'Vo.Bo. en lote con hora de autorización telefónica');
 select public._afirmar(public.firmar_reportes_diarios(array(select id from public.reportes_diarios)) = 3, 'firma en lote de controles diarios');
 select public.cerrar_novedad(id, 'OT-001', 'Mecánico de prueba') from public.novedades where equipo_id = public._eq('EXC-01');
 select public._afirmar((select estado from public.equipos where codigo = 'EXC-01') = 'operativo', 'cerrar la última novedad libera el equipo');
@@ -899,10 +898,11 @@ select public._afirmar((select (t -> 'novedades' ->> 'abiertas')::int >= 0
                            and t ? 'firma_pendientes'
                           from public.tablero_hoy() t),
   'tablero: novedades, Vo.Bo., firmas y pedidos de combustible');
-select public._afirmar((select coalesce(bool_and(not (x ->> 'concepto' = 'RESTR' and lag_c is distinct from 'RESTR' and i > 1)), true)
-                          from (select x, i, lag(x ->> 'concepto') over (order by i) as lag_c
-                                  from jsonb_array_elements(public.tablero_hoy() -> 'vobo_pendientes' -> 'lista') with ordinality t (x, i)) a),
-  'tablero: los RESTR. sin Vo.Bo. van primero');
+select public._afirmar((select (public.tablero_hoy() -> 'vobo_pendientes' ->> 'total')::int = count(*) from public.preoperacionales
+                         where concepto = 'RESTR' and vobo_en is null and estado <> 'anulado')
+                   and not exists (select 1 from jsonb_array_elements(public.tablero_hoy() -> 'vobo_pendientes' -> 'lista') x
+                                    where x ->> 'concepto' <> 'RESTR'),
+  'tablero: solo los Restringidos esperan Vo.Bo.');
 reset role;
 
 -- 15. HU-29: resúmenes que elige la administradora -------------------------------------------

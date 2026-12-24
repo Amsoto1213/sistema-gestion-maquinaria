@@ -27,6 +27,8 @@ export const filtrosSchema = z
     persona: z.uuid().optional().catch(undefined),
     desde: fecha.optional().catch(undefined),
     hasta: fecha.optional().catch(undefined),
+    // Preoperacional: solo los Restringidos que esperan Vo.Bo., o solo los que ya lo tienen.
+    vobo: z.enum(['pendiente', 'dado']).optional().catch(undefined),
     // Tanqueos (HU-32): quién lo pagó.
     pago: z.enum(['hyn', 'por_cobrar', 'sin_marcar']).optional().catch(undefined),
     pagina: z.coerce.number().int().min(1).catch(1),
@@ -38,7 +40,7 @@ export const filtrosSchema = z
 
 export type Filtros = z.output<typeof filtrosSchema>;
 
-const CLAVES = ['tipo', 'obra', 'equipo', 'persona', 'desde', 'hasta', 'pago', 'pagina'] as const;
+const CLAVES = ['tipo', 'obra', 'equipo', 'persona', 'desde', 'hasta', 'vobo', 'pago', 'pagina'] as const;
 
 export function filtrosDesdeUrl(params: URLSearchParams): Filtros {
   const crudo: Record<string, string | undefined> = {};
@@ -53,7 +55,7 @@ export function filtrosDesdeUrl(params: URLSearchParams): Filtros {
 export function filtrosAUrl(f: Partial<Filtros>): URLSearchParams {
   const params = new URLSearchParams();
   if (f.tipo && f.tipo !== 'control_diario') params.set('tipo', f.tipo);
-  for (const clave of ['obra', 'equipo', 'persona', 'desde', 'hasta', 'pago'] as const) {
+  for (const clave of ['obra', 'equipo', 'persona', 'desde', 'hasta', 'vobo', 'pago'] as const) {
     const valor = f[clave];
     if (valor) params.set(clave, valor);
   }
@@ -65,13 +67,15 @@ type Formulario = Partial<Record<Exclude<keyof Filtros, 'pagina'>, string>>;
 
 /**
  * URL para lo que hay en el formulario de filtros: valores normalizados igual
- * que los de la URL, página 1 y sin quién pagó fuera de los tanqueos.
+ * que los de la URL, página 1, sin Vo.Bo. fuera del preoperacional y sin quién
+ * pagó fuera de los tanqueos.
  */
 export function urlDelFormulario(form: Formulario): URLSearchParams {
   const crudo = Object.fromEntries(Object.entries(form).map(([k, v]) => [k, v === '' ? undefined : v]));
   const f = filtrosSchema.parse({ ...crudo, pagina: 1 });
   return filtrosAUrl({
     ...f,
+    vobo: f.tipo === 'preoperacional' ? f.vobo : undefined,
     pago: f.tipo === 'tanqueos' ? f.pago : undefined,
   });
 }

@@ -14,7 +14,7 @@ final preoperacionalRepositoryProvider = Provider<PreoperacionalRepository>((ref
     // RLS: el operador solo ve los suyos.
     consultarRemoto: (fecha, equipoId) => supabase
         .from('preoperacionales')
-        .select('concepto, estado, liberado_en, '
+        .select('concepto, estado, vobo_en, liberado_en, '
             'preoperacional_items(calificacion, observacion, plantilla_items(numero, texto, critico))')
         .eq('fecha', fecha)
         .eq('equipo_id', equipoId)
