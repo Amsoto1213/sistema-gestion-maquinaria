@@ -70,13 +70,12 @@ describe('HU-35: los mismos totales de los archivos de H&N', () => {
     ]);
   });
 
-  it('San Jacinto, CP-01: 7 recibos, 1,4 horas y los 7 días por buscar', () => {
+  it('San Jacinto, CP-01: 7 recibos, 1,4 horas y 5 días por buscar, sin los domingos', () => {
     const d = datos({ desde: '2026-12-07', hasta: '2026-12-20', controles, maquina: { codigo: 'CP-01', tipo: 'VIBROCOMPACTADOR', vehiculo: false } });
     const g = calcular(d, HOY);
     expect(g.maquinas[0]).toMatchObject({ diasConRegistro: 7, diasConHoras: 1, trabajado: 1.4, inicial: 496.8, final: 498.2 });
     expect(g.buscar.map((b) => [b.fecha.slice(8), b.tipo])).toEqual([
-      ['08', 'Confirmar'], ['13', 'Confirmar'], ['16', 'Recibo de horas'], ['17', 'Recibo de horas'],
-      ['18', 'Recibo de horas'], ['19', 'Recibo de horas'], ['20', 'Confirmar'],
+      ['08', 'Confirmar'], ['16', 'Recibo de horas'], ['17', 'Recibo de horas'], ['18', 'Recibo de horas'], ['19', 'Recibo de horas'],
     ]);
     expect(g.buscar[0].que).toBe('Recibo de horas del 08/12 (Festivo: Inmaculada Concepción)');
     expect(g.buscar[0].pista).toBe('Anterior 3094 (07/12, final 496,8); siguiente 3095 (09/12, inicial 496,8)');
@@ -107,9 +106,20 @@ describe('reglas del reporte general', () => {
   it('no pide recibos de días que no han llegado ni de los que estuvo en otra obra', () => {
     const d = datos({ desde: '2026-12-07', hasta: '2026-12-31', controles, enOtraObra: new Map([['CP-01|2026-12-16', 'Mahates']]) });
     const g = calcular(d, '2026-12-17');
-    expect(g.buscar.map((b) => b.fecha)).toEqual(['2026-12-08', '2026-12-13', '2026-12-17']);
+    expect(g.buscar.map((b) => b.fecha)).toEqual(['2026-12-08']);
     const filas = hojasGeneral(d, g).find((h) => h.nombre === 'Horas máquina')!.bloques[0].filas;
     expect(filas.find((f) => f[0] === '16/12/2026')![7]).toBe('En otra obra: Mahates');
+  });
+
+  it('no faltan los domingos, el día de hoy ni los días con la máquina parada, y la hoja dice por qué', () => {
+    const d = datos({ desde: '2026-12-07', hasta: '2026-12-31', controles, paradas: new Set(['CP-01|2026-12-16', 'CP-01|2026-12-17']) });
+    const g = calcular(d, '2026-12-19');
+    expect(g.maquinas[0].sinRegistro).toEqual(['2026-12-08', '2026-12-18']);
+    expect(g.buscar.map((b) => b.fecha)).toEqual(['2026-12-08', '2026-12-18']);
+    const hojas = hojasGeneral(d, g);
+    expect(hojas[0].bloques[0].filas[0][4]).toBe(2);
+    const texto = (f: string) => hojas.find((h) => h.nombre === 'Horas máquina')!.bloques[0].filas.find((x) => x[0] === f)?.[7];
+    expect([texto('13/12/2026'), texto('16/12/2026'), texto('18/12/2026'), texto('19/12/2026')]).toEqual(['Domingo', 'Máquina parada', 'Sin registro', undefined]);
   });
 
   it('a una volqueta elegida sin reportes no se le piden recibos de horas', () => {

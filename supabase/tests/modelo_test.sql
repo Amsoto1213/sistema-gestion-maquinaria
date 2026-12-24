@@ -2215,6 +2215,14 @@ select public._como('admin');
 select public._afirmar((select count(*) from jsonb_array_elements(public.controles_faltantes(public.fecha_local(now()) - 7, public.fecha_local(now()) - 1)) x where x ->> 'equipo' in ('EXC-93', 'EXC-94'))
                      = 2 * (select count(*) from generate_series(1, 7) d where d not in (4, 5) and extract(isodow from public.fecha_local(now()) - d) < 7),
   'los días parada no salen como controles que faltan');
+select public._afirmar(public.dias_parados(array['EXC-93'], public.fecha_local(now()) - 7, public.fecha_local(now()) + 7)
+                     = (select coalesce(jsonb_agg(jsonb_build_object('equipo', 'EXC-93', 'fecha', f) order by f), '[]')
+                          from (select public.fecha_local(now()) - d as f from unnest(array[4, 5]) d) x where extract(isodow from f) < 7),
+  'dias_parados: solo los de las máquinas pedidas, de lunes a sábado');
+select public._como('op1');
+do $$ begin perform public.dias_parados(array['EXC-93'], current_date - 7, current_date); raise exception 'FALLÓ: un operador vio los días parada';
+exception when insufficient_privilege then raise notice 'ok  los días parada solo los ve la administradora'; end $$;
+select public._como('admin');
 select public._afirmar(public.tablero_hoy() -> 'sin_control_diario' @> '[{"equipo": "EXC-93"}]', 'Hoy pide el control de una máquina que opera');
 insert into public.novedades (origen, client_id, tipo, reportada_por, equipo_id, critico, descripcion, abierta_en)
 values ('campo', gen_random_uuid(), 'dano', '00000000-0000-0000-0000-0000000000f8', public._eq('EXC-93'), true, 'Sin frenos', now() - interval '2 days');

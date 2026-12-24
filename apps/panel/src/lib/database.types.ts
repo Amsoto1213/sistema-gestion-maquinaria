@@ -1019,6 +1019,9 @@ isOneToOne: false
               "dia": string,"rango": unknown
             }[]
                            },
+"dias_parados":
+{ Args: { "p_desde": string,"p_equipos": (string)[],"p_hasta": string }; Returns: Json
+                           },
 "ejecutar_resumen":
 { Args: { "p_clave": string,"p_desde": string,"p_dia_inicio"?: number,"p_hasta": string }; Returns: Json
                            },
