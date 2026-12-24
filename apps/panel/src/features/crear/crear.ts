@@ -1,3 +1,4 @@
+import type { Tables } from '../../lib/database.types';
 import { supabase } from '../../lib/supabase';
 import type { Opcion } from '../reportes/consulta';
 import { fechaCorta } from '../reportes/formato';
@@ -200,13 +201,14 @@ export async function traerEncendido(): Promise<boolean> {
 
 const TIPOS_VOLQUETA = ['VOLQUETA', 'CAMION'];
 
+// `order` acepta cualquier texto: el `satisfies` hace fallar el typecheck si la columna no existe.
 export async function traerListas(): Promise<Record<NombreLista, Opcion[]>> {
   const [equipos, personas, obras, materiales, canteras] = await Promise.all([
-    supabase.from('equipos').select('id, codigo, tipo').eq('activo', true).order('codigo'),
-    supabase.from('perfiles').select('id, nombre, rol').eq('activo', true).order('nombre'),
-    supabase.from('obras').select('id, nombre').eq('activa', true).order('nombre'),
-    supabase.from('materiales').select('id, nombre').eq('activo', true).order('orden'),
-    supabase.from('canteras').select('id, nombre').eq('activo', true).order('orden'),
+    supabase.from('equipos').select('id, codigo, tipo').eq('activo', true).order('codigo' satisfies keyof Tables<'equipos'>),
+    supabase.from('perfiles').select('id, nombre, rol').eq('activo', true).order('nombre' satisfies keyof Tables<'perfiles'>),
+    supabase.from('obras').select('id, nombre').eq('activa', true).order('nombre' satisfies keyof Tables<'obras'>),
+    supabase.from('materiales').select('id, nombre').eq('activo', true).order('nombre' satisfies keyof Tables<'materiales'>),
+    supabase.from('canteras').select('id, nombre').eq('activo', true).order('orden' satisfies keyof Tables<'canteras'>),
   ]);
   for (const r of [equipos, personas, obras, materiales, canteras]) if (r.error) throw r.error;
   const nombres = (l: { id: string | number; nombre: string }[] | null) => (l ?? []).map((x) => op(String(x.id), x.nombre));
