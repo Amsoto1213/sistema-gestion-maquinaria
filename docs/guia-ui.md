@@ -92,3 +92,14 @@ había que darle justo en la flecha.
   queda lo que había.
 - Con el teclado: Espacio o flechas para abrir, letras para saltar (`EXC-1…`) y
   Enter para escoger.
+
+## 8. Ningún error sale crudo (solo panel)
+
+Pedido de Amilcar, 23-dic-2026: una pantalla falló y solo se vio el error del
+navegador, en inglés.
+
+- **Una pantalla que falla muestra `PantallaError`**, con qué hacer y el menú a la
+  mano. Las rutas nuevas van dentro del grupo que ya la tiene en `App.tsx`.
+- **Los errores de consultas y cambios se traducen solos** (`lib/errores.ts`,
+  conectado en `main.tsx`). En un `try/catch` propio use `mensajeClaro(e)`.
+- **El detalle técnico queda aparte**, en "Detalle para soporte" y en la consola.

@@ -21,6 +21,7 @@ import {
   type FilaRendimiento,
   type FiltrosRendimiento,
 } from './rendimiento';
+import { mensajeClaro } from '../../lib/errores';
 
 const entrada = 'rounded-md border border-slate-300 px-2 py-1 text-sm';
 const botonSecundario = 'shrink-0 rounded-md border border-slate-300 bg-white px-3 py-1 text-sm text-slate-700 not-disabled:hover:border-indigo-500 not-disabled:hover:bg-indigo-50';
@@ -228,7 +229,7 @@ export function RendimientoPage() {
       await descargarHoja('Rendimiento', COLUMNAS_EXCEL_RENDIMIENTO, filasExcelRendimiento(filas),
         `rendimiento_${filtros.desde}_${filtros.hasta}.xlsx`);
     } catch (e) {
-      setErrorExportar(e instanceof Error ? e.message : 'No se pudo exportar.');
+      setErrorExportar(mensajeClaro(e));
     } finally {
       setExportando(false);
     }

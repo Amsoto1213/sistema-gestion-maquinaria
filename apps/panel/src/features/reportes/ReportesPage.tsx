@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useSearchParams } from 'react-router';
@@ -20,7 +20,8 @@ import { PedidosCombustible } from '../tanqueos/PedidosCombustible';
 import { traerPaginaTanqueos, traerTodoTanqueos, type TanqueoFila } from '../tanqueos/consulta';
 import { descargarExcelTanqueos } from '../tanqueos/excel';
 import { TablaTanqueos } from '../tanqueos/TablaTanqueos';
-import { TIPOS_REPORTE, cambiaronFiltros, filtrosAUrl, filtrosDesdeUrl, urlDelFormulario, type Filtros } from './filtros';
+import { TIPOS_REPORTE, cambiaronFiltros, filtrosAUrl, filtrosDesdeUrl, mismoTipo, urlDelFormulario, type Filtros } from './filtros';
+import { mensajeClaro } from '../../lib/errores';
 
 /** Espera tras el último cambio antes de filtrar (las fechas se escriben por partes). */
 const ESPERA_FILTRO_MS = 400;
@@ -60,7 +61,9 @@ export function ReportesPage() {
           : esTanqueos
             ? traerPaginaTanqueos(filtros)
             : traerPagina(filtros),
-    placeholderData: keepPreviousData,
+    // Lo anterior queda a la vista mientras llega lo nuevo, salvo al cambiar de
+    // tipo: sus filas traen otros datos y la tabla nueva fallaría al pintarlas.
+    placeholderData: (previo, consulta) => mismoTipo(consulta?.queryKey, filtros) ? previo : undefined,
   });
 
   const { register, reset, control, subscribe } = useForm<FormFiltros>({ defaultValues: aFormulario(filtros) });
@@ -114,7 +117,7 @@ export function ReportesPage() {
         await descargarExcel(await traerTodo(filtros), `control-diario_${hoy}.xlsx`, await traerCampos());
       }
     } catch (e) {
-      setErrorExportar(e instanceof Error ? e.message : 'No se pudo exportar.');
+      setErrorExportar(mensajeClaro(e));
     } finally {
       setExportando(false);
     }

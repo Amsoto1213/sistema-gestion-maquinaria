@@ -25,6 +25,7 @@ import {
   type Preferencia,
   type Resumen,
 } from './resumenes';
+import { mensajeClaro } from '../../lib/errores';
 
 const entrada = 'rounded-md border border-slate-300 px-2 py-1 text-sm';
 const botonSecundario = 'shrink-0 rounded-md border border-slate-300 bg-white px-3 py-1 text-sm text-slate-700 not-disabled:hover:border-indigo-500 not-disabled:hover:bg-indigo-50 disabled:opacity-40';
@@ -54,7 +55,7 @@ function TarjetaResumen({ r, desde, hasta, diaInicio }: { r: Resumen; desde: str
     try {
       await descargarLibro(hojasExcel(r.nombre, r.columnas, filas), `${r.clave}_${desde}_${hasta}.xlsx`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo exportar.');
+      setError(mensajeClaro(e));
     }
   }
 

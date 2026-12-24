@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cambiaronFiltros, filtrosAUrl, filtrosDesdeUrl, urlDelFormulario } from './filtros';
+import { cambiaronFiltros, filtrosAUrl, filtrosDesdeUrl, mismoTipo, urlDelFormulario } from './filtros';
 
 const OBRA = '0b5f3c1e-8a7d-4f2e-9c1b-2d3e4f5a6b7c';
 
@@ -93,6 +93,14 @@ describe('filtrado automático', () => {
     expect(urlDelFormulario({ tipo: 'tanqueos', pago: 'sin_marcar' }).toString()).toBe('tipo=tanqueos&pago=sin_marcar');
     expect(urlDelFormulario({ tipo: 'viajes', pago: 'hyn' }).toString()).toBe('tipo=viajes');
     expect(filtrosDesdeUrl(new URLSearchParams('tipo=tanqueos&pago=otro')).pago).toBeUndefined();
+  });
+
+  it('al cambiar de tipo no se reusan las filas del anterior', () => {
+    const tanqueos = filtrosDesdeUrl(new URLSearchParams('tipo=tanqueos'));
+    const control = filtrosDesdeUrl(new URLSearchParams());
+    expect(mismoTipo(['reportes', tanqueos], control)).toBe(false);
+    expect(mismoTipo(['reportes', { ...tanqueos, pagina: 2 }], tanqueos)).toBe(true);
+    expect(mismoTipo(undefined, control)).toBe(false);
   });
 
   it('fechas al revés se intercambian igual que en la URL', () => {
