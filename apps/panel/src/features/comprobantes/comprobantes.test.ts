@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ReporteDiarioFila } from '../reportes/consulta';
 import type { TanqueoFila } from '../tanqueos/consulta';
 import type { ViajeFila } from '../viajes/consulta';
-import { avisosDe, claveFirma, correcciones, pieDe, reciboHoras, recibosDe, reciboTanqueo, reciboViaje, type Recibo } from './comprobantes';
+import { avisosDe, claveFirma, conFirmasDePanel, correcciones, pieDe, reciboHoras, recibosDe, reciboTanqueo, reciboViaje, type Recibo } from './comprobantes';
 import { armarWord, tamanoPng } from './word';
 
 const control: ReporteDiarioFila = {
@@ -76,6 +76,15 @@ describe('HU-39: cada recibo con lo que dice el reporte', () => {
     expect(r.pie).toBe('Tanqueo hecho en la oficina por Yomarys el 24/12/2026.');
     expect(casilla(r, 'Hora')).toBe('');
     expect(casilla(reciboTanqueo({ ...sinHora, capturado_en: '2026-12-21T19:20:00Z' }), 'Hora')).not.toBe('');
+  });
+});
+
+describe('firmas hechas en el panel', () => {
+  it('el pie del viaje y del tanqueo dice quién firmó en la oficina', () => {
+    const r = conFirmasDePanel(recibosDe({ controles: [control], viajes: [viaje], tanqueos: [tanqueo] }), new Set([claveFirma('cv', 1), claveFirma('cv', 2), claveFirma('ct', 2), claveFirma('c1', 1)]));
+    expect(r[0].pie).not.toContain('En la oficina');
+    expect(r[1].pie).toMatch(/En la oficina firmaron el conductor y quien recibió\.$/);
+    expect(r[2].pie).toMatch(/En la oficina firmó quien despachó\.$/);
   });
 });
 

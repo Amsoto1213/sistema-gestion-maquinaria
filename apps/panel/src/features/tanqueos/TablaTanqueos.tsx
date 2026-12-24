@@ -199,7 +199,13 @@ export function TablaTanqueos({ filas, filtros, atenuada }: { filas: TanqueoFila
                 <tr className="border-b bg-slate-50">
                   <td colSpan={2} />
                   <td colSpan={COLUMNAS.length} className="space-y-3 px-3 py-3">
-                    <EvidenciasReporte clientId={t.client_id} quienReporta="Firma de quien despachó" enPanel={t.hecho_por !== null} />
+                    <EvidenciasReporte
+                      tabla="tanqueos"
+                      reporte={t}
+                      rotuloReporta="Quien despachó"
+                      reporta={t.despachador?.nombre ?? ''}
+                      recibe={(t.entregado_a_nombre ?? t.receptor?.nombre ?? '').replace('(sin firma de quien recibe)', '').trim()}
+                    />
                     <CorreccionReporte
                       tabla="tanqueos"
                       reporte={{ ...t, entregado_a_nombre: t.entregado_a_nombre ?? t.receptor?.nombre ?? null }}

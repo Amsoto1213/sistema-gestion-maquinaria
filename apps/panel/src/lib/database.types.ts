@@ -1025,6 +1025,9 @@ isOneToOne: false
 "enviar_preoperacional":
 { Args: { "p": Json }; Returns: Json
                            },
+"equipo_parado":
+{ Args: { "p_equipo": string,"p_rango": unknown }; Returns: boolean
+                           },
 "equipos_de_tanqueo":
 { Args: { "p_perfil": string,"p_ts"?: string }; Returns: (string)[]
                            },

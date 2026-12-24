@@ -16,7 +16,7 @@ export function errorAlFirmar(error: { code?: string }, respaldo: string): Error
 export type SolicitudAdjunto = {
   archivo: Blob;
   nombre: string;
-  entidad: 'firma_perfil' | 'reporte_diario';
+  entidad: 'firma_perfil' | 'reporte_diario' | 'viaje_material' | 'tanqueo';
   entidadClientId: string;
   categoria: 'firma';
   orden?: number;

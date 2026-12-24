@@ -195,3 +195,17 @@ export function correcciones(tipo: TipoRecibo, cambios: Cambio[]): Map<string, s
 }
 
 export const pieDe = (r: Recibo, corregido: string | undefined) => (corregido ? `${r.pie} Corregido el ${fechaColombia(corregido)}.` : r.pie);
+
+const FIRMANTE: Record<'viajes' | 'tanqueos', [number, string][]> = {
+  viajes: [[2, 'el conductor'], [1, 'quien recibió']],
+  tanqueos: [[2, 'quien despachó'], [1, 'quien recibió']],
+};
+
+/** El pie de un viaje o un tanqueo dice qué firmas se hicieron en la oficina. El de horas ya lo trae del reporte. */
+export function conFirmasDePanel(recibos: Recibo[], enPanel: ReadonlySet<string>): Recibo[] {
+  return recibos.map((r) => {
+    if (r.tipo === 'horas') return r;
+    const quienes = FIRMANTE[r.tipo].filter(([orden]) => enPanel.has(claveFirma(r.clientId, orden))).map(([, q]) => q);
+    return quienes.length === 0 ? r : { ...r, pie: `${r.pie} En la oficina ${quienes.length > 1 ? 'firmaron' : 'firmó'} ${quienes.join(' y ')}.` };
+  });
+}

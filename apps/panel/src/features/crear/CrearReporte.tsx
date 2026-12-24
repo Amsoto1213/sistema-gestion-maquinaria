@@ -114,7 +114,7 @@ function Formulario({ tipo, alCambiar, onCerrar, onHecho }: { tipo: Tipo; alCamb
       {m.isError && <p role="alert" className="mt-2 text-right text-sm text-red-600">{m.error.message}</p>}
       {contexto.isError && <p className="mt-2 text-sm text-red-600">{contexto.error.message}</p>}
       {listas.isError && <p className="mt-2 text-sm text-red-600">No se pudieron cargar las listas.</p>}
-      <p className="mt-2 text-xs text-slate-500">Queda como hecho por la administradora y sin firmas.</p>
+      <p className="mt-2 text-xs text-slate-500">Queda como hecho por la administradora y sin firmas. Quien lo hizo y quien recibió pueden firmarlo aquí, al abrirlo en la lista.</p>
     </form>
   );
 }

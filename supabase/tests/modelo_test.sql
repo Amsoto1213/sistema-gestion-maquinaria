@@ -2187,6 +2187,39 @@ select public._falla('select public._tanqueo(gen_random_uuid())', '%apagada%', '
 reset role;
 update public.parametros set valor = 'true' where clave = 'controles_admin';
 
+-- Días con la máquina parada: EXC-94 tuvo una falla crítica de hace 6 a hace 3 días y EXC-93 estuvo varada.
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000f7', 'op94@hyn.local'), ('00000000-0000-0000-0000-0000000000f8', 'op93@hyn.local');
+insert into public.perfiles (id, usuario, nombre, rol) values
+  ('00000000-0000-0000-0000-0000000000f7', 'op94', 'Operador 94', 'operador'), ('00000000-0000-0000-0000-0000000000f8', 'op93', 'Operador 93', 'operador');
+insert into public.equipos (codigo, tipo, unidad) values ('EXC-94', 'EXCAVADORA', 'h'), ('EXC-93', 'EXCAVADORA', 'h');
+insert into public.asignaciones (perfil_id, equipo_id, desde) values
+  ('00000000-0000-0000-0000-0000000000f7', public._eq('EXC-94'), now() - interval '20 days'),
+  ('00000000-0000-0000-0000-0000000000f8', public._eq('EXC-93'), now() - interval '20 days');
+create function public._dia(p_dias int) returns tstzrange language sql as $$
+  select tstzrange((public.fecha_local(now()) - p_dias)::timestamp at time zone 'America/Bogota',
+                   (public.fecha_local(now()) - p_dias + 1)::timestamp at time zone 'America/Bogota', '[)')
+$$;
+insert into public.novedades (origen, client_id, tipo, reportada_por, equipo_id, critico, descripcion, abierta_en, estado, cierre, orden_trabajo, mecanico_nombre, corregida_en, cerrada_en)
+values ('campo', gen_random_uuid(), 'dano', '00000000-0000-0000-0000-0000000000f7', public._eq('EXC-94'), true, 'Sin frenos', lower(public._dia(6)) + interval '9 hours', 'cerrada', 'corregida', 'OT-94', 'Mecánico', now(), lower(public._dia(3)) + interval '15 hours');
+select public._afirmar(not public.equipo_parado(public._eq('EXC-94'), public._dia(6)) and public.equipo_parado(public._eq('EXC-94'), public._dia(5))
+                   and public.equipo_parado(public._eq('EXC-94'), public._dia(4)) and not public.equipo_parado(public._eq('EXC-94'), public._dia(3)),
+  'parada: solo los días enteros; el que se dañó y el que volvió a operar se piden');
+insert into public.auditoria (tabla, registro_id, operacion, antes, despues, hecho_en) values
+  ('equipos', public._eq('EXC-93'), 'UPDATE', '{"estado_manual": "operativo"}', '{"estado_manual": "varado"}', lower(public._dia(6)) + interval '9 hours'),
+  ('equipos', public._eq('EXC-93'), 'UPDATE', '{"notas": null}', '{"notas": "x"}', lower(public._dia(5)) + interval '9 hours'),
+  ('equipos', public._eq('EXC-93'), 'UPDATE', '{"estado_manual": "varado"}', '{"estado_manual": "mantenimiento"}', lower(public._dia(4)) + interval '9 hours'),
+  ('equipos', public._eq('EXC-93'), 'UPDATE', '{"estado_manual": "mantenimiento"}', '{"estado_manual": "operativo"}', lower(public._dia(3)) + interval '9 hours');
+select public._afirmar((select array_agg(d order by d) filter (where public.equipo_parado(public._eq('EXC-93'), public._dia(d))) = array[4, 5] from generate_series(1, 7) d),
+  'parada: varada y después en mantenimiento cuenta seguido, con el estado que tenía cada día');
+select public._como('admin');
+select public._afirmar((select count(*) from jsonb_array_elements(public.controles_faltantes(public.fecha_local(now()) - 7, public.fecha_local(now()) - 1)) x where x ->> 'equipo' in ('EXC-93', 'EXC-94'))
+                     = 2 * (select count(*) from generate_series(1, 7) d where d not in (4, 5) and extract(isodow from public.fecha_local(now()) - d) < 7),
+  'los días parada no salen como controles que faltan');
+select public._afirmar(public.tablero_hoy() -> 'sin_control_diario' @> '[{"equipo": "EXC-93"}]', 'Hoy pide el control de una máquina que opera');
+insert into public.novedades (origen, client_id, tipo, reportada_por, equipo_id, critico, descripcion, abierta_en)
+values ('campo', gen_random_uuid(), 'dano', '00000000-0000-0000-0000-0000000000f8', public._eq('EXC-93'), true, 'Sin frenos', now() - interval '2 days');
+select public._afirmar(not public.tablero_hoy() -> 'sin_control_diario' @> '[{"equipo": "EXC-93"}]', 'y no el de una que lleva parada todo el día');
+
 -- Permisos: sin sesión no se llama ninguna función, tampoco las que se creen después.
 create function public._nueva() returns int language sql as 'select 1';
 select public._afirmar((select coalesce(string_agg(p.proname, ', '), '') = '' from pg_proc p

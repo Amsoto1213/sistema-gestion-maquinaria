@@ -102,7 +102,13 @@ export function TablaViajes({ filas, filtros, atenuada }: { filas: ViajeFila[]; 
                       Cantera: {v.cantera || '—'} · Remisión en papel: {v.recibo || '—'} · Cargue en: {v.punto_cargue || '—'} · Descargue en: {v.punto_descargue || '—'}
                     </p>
                     {v.observaciones && <p className="text-slate-700">Observaciones: {v.observaciones}</p>}
-                    <EvidenciasReporte clientId={v.client_id} quienReporta="Firma del conductor" enPanel={v.hecho_por !== null} />
+                    <EvidenciasReporte
+                      tabla="viajes_material"
+                      reporte={v}
+                      rotuloReporta="Conductor"
+                      reporta={v.conductor?.nombre ?? ''}
+                      recibe={v.receptor_nombre ?? ''}
+                    />
                     <CorreccionReporte tabla="viajes_material" reporte={v} />
                   </td>
                 </tr>

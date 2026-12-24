@@ -13,6 +13,8 @@ const lotes = <T,>(l: T[], tam: number) => Array.from({ length: Math.ceil(l.leng
 export type Soportes = {
   /** clave de la firma → id del adjunto. */
   firmas: Map<string, string>;
+  /** Claves de las que se hicieron en la pantalla del panel. */
+  enPanel: Set<string>;
   /** id del reporte → última corrección. */
   corregidos: Map<string, string>;
 };
@@ -20,11 +22,15 @@ export type Soportes = {
 /** Qué firmas ya llegaron y qué reportes se corrigieron. Las imágenes se traen solo al descargar. */
 export async function traerSoportes(recibos: Recibo[]): Promise<Soportes> {
   const firmas = new Map<string, string>();
+  const enPanel = new Set<string>();
   for (const ids of lotes(recibos.map((r) => r.clientId), LOTE_IDS)) {
     const { data, error } = await supabase
-      .from('adjuntos').select('id, entidad_client_id, orden').eq('categoria', 'firma').in('entidad_client_id', ids);
+      .from('adjuntos').select('id, entidad_client_id, orden, subidor:perfiles!adjuntos_subido_por_fkey(rol)').eq('categoria', 'firma').in('entidad_client_id', ids);
     if (error) throw error;
-    for (const a of data) firmas.set(claveFirma(a.entidad_client_id, a.orden), a.id);
+    for (const a of data) {
+      firmas.set(claveFirma(a.entidad_client_id, a.orden), a.id);
+      if (a.subidor?.rol === 'admin') enPanel.add(claveFirma(a.entidad_client_id, a.orden));
+    }
   }
   const corregidos = new Map<string, string>();
   for (const tipo of Object.keys(TABLA) as TipoRecibo[]) {
@@ -42,7 +48,7 @@ export async function traerSoportes(recibos: Recibo[]): Promise<Soportes> {
       for (const [id, f] of correcciones(tipo, cambios)) corregidos.set(id, f);
     }
   }
-  return { firmas, corregidos };
+  return { firmas, enPanel, corregidos };
 }
 
 async function bajar(id: string): Promise<Uint8Array> {
