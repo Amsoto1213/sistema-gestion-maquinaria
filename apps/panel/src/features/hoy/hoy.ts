@@ -16,8 +16,7 @@ export type Tablero = {
   };
   vobo_pendientes: {
     total: number;
-    restringidos: number;
-    lista: { id: string; fecha: string; equipo: string; operador: string; concepto: 'APTO' | 'RESTR' | 'NO_APTO' }[];
+    lista: { id: string; fecha: string; equipo: string; operador: string }[];
   };
   firma_pendientes: { total: number; mas_viejo: string | null };
   solicitudes: { id: string; equipo: string; obra: string | null; solicitante: string; nota: string | null; capturado_en: string }[];

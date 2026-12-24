@@ -36,10 +36,12 @@ String instruccionConcepto(Concepto c) => switch (c) {
     };
 
 /// Qué debe hacer el operador con el preoperacional de hoy: si la
-/// administradora liberó el NO APTO, ya puede operar.
-String instruccionPreop(PreoperacionalDeHoy p) => p.concepto == Concepto.noApto && p.liberado
-    ? 'La administradora liberó el equipo. Puede operar.'
-    : instruccionConcepto(p.concepto);
+/// administradora liberó el NO APTO o dio el Vo.Bo. al RESTR., ya puede operar.
+String instruccionPreop(PreoperacionalDeHoy p) => switch (p.concepto) {
+      Concepto.noApto when p.liberado => 'La administradora liberó el equipo. Puede operar.',
+      Concepto.restringido when p.conVobo => 'La administradora lo autorizó. Puede operar con cuidado.',
+      _ => instruccionConcepto(p.concepto),
+    };
 
 /// Texto del estado de envío, en frases cortas.
 String estadoEnvioPreop(PreoperacionalDeHoy p) {
@@ -51,7 +53,8 @@ String estadoEnvioPreop(PreoperacionalDeHoy p) {
   }
   if (p.conVobo) return 'Enviado. Con Vo.Bo. de la administradora.';
   if (p.aRevisar) return 'Enviado. La administradora lo va a revisar.';
-  return 'Enviado. Pendiente de Vo.Bo.';
+  // Solo el RESTR. espera el Vo.Bo.: es la autorización para operar.
+  return p.concepto == Concepto.restringido ? 'Enviado. Pendiente de Vo.Bo.' : 'Enviado.';
 }
 
 /// El preoperacional de hoy ya hecho: concepto, qué hacer, ítems en M y

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { horaLocalAIso, itemsMalos, ordenarParaVobo, textoItemsMalos } from './formato';
-import { filasParaExcelPreop } from './excel';
+import { esperaVobo, horaLocalAIso, itemsMalos, textoItemsMalos } from './formato';
+import { COLUMNAS_EXCEL_PREOP, filasParaExcelPreop } from './excel';
 import type { PreoperacionalFila } from './consulta';
 
 const base = {
@@ -39,26 +39,27 @@ describe('ítems en M', () => {
   });
 });
 
-describe('ordenarParaVobo', () => {
-  it('pendientes primero; entre ellos NO APTO, RESTR. y luego APTO', () => {
-    const filas = [
-      { id: 'apto', vobo_en: null, concepto: 'APTO', fecha: '2026-12-07', capturado_en: 'b' },
-      { id: 'hecho', vobo_en: '2026-12-07T12:00:00Z', concepto: 'NO_APTO', fecha: '2026-12-07', capturado_en: 'c' },
-      { id: 'restr', vobo_en: null, concepto: 'RESTR', fecha: '2026-12-06', capturado_en: 'a' },
-      { id: 'no', vobo_en: null, concepto: 'NO_APTO', fecha: '2026-12-05', capturado_en: 'a' },
-    ];
-    expect(ordenarParaVobo(filas).map((f) => f.id)).toEqual(['no', 'restr', 'apto', 'hecho']);
+describe('esperaVobo', () => {
+  it('solo un Restringido sin Vo.Bo. y sin anular', () => {
+    const p = { concepto: 'RESTR', vobo_en: null, estado: 'enviado' } as const;
+    expect(esperaVobo(p)).toBe(true);
+    expect(esperaVobo({ ...p, concepto: 'APTO' })).toBe(false);
+    expect(esperaVobo({ ...p, concepto: 'NO_APTO' })).toBe(false);
+    expect(esperaVobo({ ...p, estado: 'anulado' })).toBe(false);
+    expect(esperaVobo({ ...p, vobo_en: '2026-12-24T12:00:00Z' })).toBe(false);
   });
 });
 
 describe('Excel del preoperacional', () => {
-  it('una fila por preoperacional, con concepto legible y Vo.Bo. pendiente', () => {
+  it('una fila por preoperacional, con concepto legible', () => {
     const [fila] = filasParaExcelPreop([{ ...base, concepto: 'RESTR' } as PreoperacionalFila]);
     expect(fila[0]).toBe('07/12/2026');
     expect(fila[4]).toBe('FT-SST-001-EX');
     expect(fila[8]).toBe(1000);
     expect(fila[10]).toBe('RESTR.');
     expect(fila[14]).toBe('Pendiente');
+    expect(filasParaExcelPreop([base])[0][14]).toBe('');
+    expect(fila).toHaveLength(COLUMNAS_EXCEL_PREOP.length);
   });
 });
 

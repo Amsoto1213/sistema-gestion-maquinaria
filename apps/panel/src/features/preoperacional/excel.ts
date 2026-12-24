@@ -1,7 +1,7 @@
 import { descargarHoja, type Celda } from '../reportes/excel';
 import { ESTADOS, fechaCorta, horaColombia } from '../reportes/formato';
 import type { PreoperacionalFila } from './consulta';
-import { CONCEPTOS, itemsMalos, textoItemsMalos } from './formato';
+import { CONCEPTOS, esperaVobo, itemsMalos, textoItemsMalos } from './formato';
 
 export const COLUMNAS_EXCEL_PREOP = [
   { titulo: 'Fecha', ancho: 11 },
@@ -40,7 +40,7 @@ export function filasParaExcelPreop(preops: PreoperacionalFila[]): Celda[][] {
     textoItemsMalos(itemsMalos(p)),
     ESTADOS[p.estado] ?? p.estado,
     p.motivo_revision ?? '',
-    p.vobo_en ? horaColombia(p.vobo_en) : 'Pendiente',
+    p.vobo_en ? horaColombia(p.vobo_en) : esperaVobo(p) ? 'Pendiente' : '',
     p.autorizado_en ? horaColombia(p.autorizado_en) : '',
     horaColombia(p.recibido_en),
   ]);

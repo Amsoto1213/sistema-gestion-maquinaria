@@ -29,7 +29,6 @@ export function Marco() {
           <NavLink to="/obras" className={enlace}>Obras y tarifas</NavLink>
           <NavLink to="/formularios" className={enlace}>Formularios</NavLink>
           <NavLink to="/personas" className={enlace}>Personas</NavLink>
-          <NavLink to="/firma" className={enlace}>Mi firma</NavLink>
         </nav>
         <div className="ml-auto flex items-center gap-4 text-sm">
           <BandejaAlertas perfilId={perfil.id} />

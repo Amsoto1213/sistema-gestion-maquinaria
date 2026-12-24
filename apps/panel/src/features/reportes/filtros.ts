@@ -27,7 +27,7 @@ export const filtrosSchema = z
     persona: z.uuid().optional().catch(undefined),
     desde: fecha.optional().catch(undefined),
     hasta: fecha.optional().catch(undefined),
-    // Preoperacional: solo los que esperan Vo.Bo., o solo los que ya lo tienen.
+    // Preoperacional: solo los Restringidos que esperan Vo.Bo., o solo los que ya lo tienen.
     vobo: z.enum(['pendiente', 'dado']).optional().catch(undefined),
     // Tanqueos (HU-32): quién lo pagó.
     pago: z.enum(['hyn', 'por_cobrar', 'sin_marcar']).optional().catch(undefined),

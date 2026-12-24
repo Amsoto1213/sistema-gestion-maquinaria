@@ -156,6 +156,8 @@ void main() {
     expect(hoy.concepto, Concepto.restringido);
     expect(hoy.aRevisar, isTrue);
     expect(hoy.conVobo, isTrue);
+    expect(instruccionPreop(hoy), contains('autorizó'));
+    expect(estadoEnvioPreop(hoy), contains('Con Vo.Bo.'));
     expect(hoy.itemsMalos.single.texto, 'Luces');
   });
 
@@ -187,6 +189,12 @@ void main() {
     expect(hoy.concepto, Concepto.apto);
     expect(hoy.enviado, isTrue);
     expect(hoy.conVobo, isFalse);
+    expect(estadoEnvioPreop(hoy), 'Enviado.');
+
+    remoto = {...remoto!, 'concepto': 'RESTR'};
+    final restringido = (await crear().deHoy('eq-1'))!;
+    expect(instruccionPreop(restringido), contains('solo con autorización'));
+    expect(estadoEnvioPreop(restringido), 'Enviado. Pendiente de Vo.Bo.');
   });
 
   test('un preoperacional de ayer no es el de hoy', () async {

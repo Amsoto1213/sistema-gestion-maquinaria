@@ -1,5 +1,4 @@
 import { supabase } from '../../lib/supabase';
-import { errorAlFirmar } from '../firma/firma';
 import { MAX_EXPORTAR, POR_PAGINA } from '../reportes/consulta';
 import type { Filtros } from '../reportes/filtros';
 
@@ -27,7 +26,7 @@ function consultaBase(f: Filtros) {
   if (f.persona) q = q.eq('operador_id', f.persona);
   if (f.desde) q = q.gte('fecha', f.desde);
   if (f.hasta) q = q.lte('fecha', f.hasta);
-  if (f.vobo === 'pendiente') q = q.is('vobo_en', null).neq('estado', 'anulado');
+  if (f.vobo === 'pendiente') q = q.eq('concepto', 'RESTR').is('vobo_en', null).neq('estado', 'anulado');
   if (f.vobo === 'dado') q = q.not('vobo_en', 'is', null);
   return q.order('fecha', { ascending: false }).order('capturado_en', { ascending: false });
 }
@@ -62,16 +61,12 @@ export async function traerTodoPreop(f: Filtros): Promise<PreoperacionalFila[]> 
   return filas;
 }
 
-/**
- * Vo.Bo. en lote con la firma guardada (`dar_vobo_preoperacionales`).
- * autorizadoEn: hora real en que autorizó por teléfono un RESTR.
- */
-export async function darVobo(ids: string[], autorizadoEn?: string): Promise<number> {
+/** Vo.Bo. a un Restringido: autoriza a operar. autorizadoEn: hora real si lo autorizó por teléfono. */
+export async function darVobo(id: string, autorizadoEn?: string): Promise<void> {
   const { data, error } = await supabase.rpc('dar_vobo_preoperacionales', {
-    p_ids: ids,
+    p_ids: [id],
     ...(autorizadoEn ? { p_autorizado_en: autorizadoEn } : {}),
   });
-  // firma_vigente() lanza P0002 si la administradora aún no guardó su firma.
-  if (error) throw errorAlFirmar(error, 'No se pudo dar el Vo.Bo. Revise la conexión e intente de nuevo.');
-  return data ?? 0;
+  if (error) throw new Error('No se pudo dar el Vo.Bo. Revise la conexión e intente de nuevo.');
+  if (!data) throw new Error('Ese preoperacional ya no espera Vo.Bo. Actualice la página.');
 }
