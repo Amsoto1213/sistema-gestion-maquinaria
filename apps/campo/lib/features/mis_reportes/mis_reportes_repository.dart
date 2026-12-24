@@ -10,6 +10,7 @@ import '../../core/providers.dart';
 import '../../core/supabase/supabase_config.dart';
 import '../control_diario/fecha_colombia.dart';
 import '../control_diario/reporte_diario_repository.dart' show CorreccionRechazada;
+import '../firma_obra/firma_obra_repository.dart';
 import 'mi_reporte.dart';
 
 typedef TraerMisReportes = Future<List<dynamic>> Function();
@@ -33,6 +34,17 @@ final misReportesRepositoryProvider = Provider<MisReportesRepository>((ref) {
     },
   );
 });
+
+/// Dirección temporal (10 minutos) para ver una firma que ya está en el servidor.
+final urlFirmaProvider = FutureProvider.autoDispose.family<String, String>(
+  retry: (_, _) => null,
+  (ref, adjuntoId) async {
+    final r = await supabase.functions
+        .invoke('adjunto-url', method: HttpMethod.get, queryParameters: {'id': adjuntoId})
+        .timeout(const Duration(seconds: 20));
+    return (r.data as Map<String, dynamic>)['url'] as String;
+  },
+);
 
 /// Lo que esta persona ha reportado en los últimos 60 días (HU-40). Con señal
 /// lo trae del servidor y lo guarda; sin señal muestra lo guardado. Lo que aún
@@ -79,7 +91,29 @@ class MisReportesRepository {
             datos: jsonDecode(f.payload) as Map<String, dynamic>,
           ),
     ]..sort((a, b) => b.fecha.compareTo(a.fecha));
-    return (reportes: [...locales, ...delServidor], sinSenal: sinSenal);
+    return (reportes: await _conFirmasDelCelular([...locales, ...delServidor]), sinSenal: sinSenal);
+  }
+
+  /// Las firmas hechas en este celular cuentan aunque no hayan salido, y su
+  /// imagen se ve mientras siga guardada aquí.
+  Future<List<MiReporte>> _conFirmasDelCelular(List<MiReporte> reportes) async {
+    final rutas = {
+      for (final a in await (_db.select(_db.adjuntosPendientes)..where((t) => t.categoria.equals('firma'))).get())
+        (a.entidadClientId, a.orden): a.ruta,
+    };
+    final firmadosPorObra = await FirmaObraRepository.firmadosAqui(_cola);
+    return [
+      for (final r in reportes)
+        r.conFirmas([
+          for (final f in r.estado == EstadoMiReporte.sinEnviar ? FirmaReporte.deTipo(r.tipo) : r.firmas)
+            f.conRuta(
+              rutas[(r.clientId, f.orden)],
+              firmado: r.tipo == TipoReporte.controlDiario &&
+                  f.orden == FirmaObraRepository.ordenRepresentante &&
+                  firmadosPorObra.contains(r.clientId),
+            ),
+        ]),
+    ];
   }
 
   /// Necesita señal: no cambia lo reportado, solo lo marca con la nota.

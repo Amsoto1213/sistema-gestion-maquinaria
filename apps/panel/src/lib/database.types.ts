@@ -1022,6 +1022,9 @@ isOneToOne: false
 "firmar_reportes_diarios":
 { Args: { "p_ids": (string)[] }; Returns: number
                            },
+"firmas_de_reporte":
+{ Args: { "p_client_id": string,"p_tipo": string }; Returns: Json
+                           },
 "guardar_campo_formulario":
 { Args: { "p": Json }; Returns: string
                            },

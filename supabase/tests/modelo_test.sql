@@ -1780,6 +1780,40 @@ select public._afirmar((select count(*) = (select count(*) from public.reportes_
                           from jsonb_array_elements(public.mis_reportes()) x where x ->> 'tipo' = 'control_diario'),
   'HU-40: el operador ve todos sus controles, también los de otros días');
 reset role;
+
+-- Firmas en Mis reportes: cuáles faltan, y ver la que se hizo en el panel.
+select public._afirmar((select bool_and(jsonb_array_length(x -> 'firmas') = case x ->> 'tipo' when 'preoperacional' then 1 else 2 end)
+                          from (select public._como('op1')) s, jsonb_array_elements(public.mis_reportes()) x),
+  'mis reportes dice las firmas que lleva cada tipo');
+do $$
+declare
+  v public.reportes_diarios;
+  v_adj uuid := gen_random_uuid();
+  v_firmas jsonb;
+begin
+  perform public._como('op1');
+  select * into v from public.reportes_diarios
+   where operador_id = auth.uid() and fecha >= current_date - 60 and not exists (
+     select 1 from public.adjuntos where entidad_client_id = client_id and categoria = 'firma') limit 1;
+  update public.reportes_diarios set representante_nombre = 'Ing. Prueba', representante_firmado_en = now() where id = v.id;
+  select x -> 'firmas' into v_firmas from jsonb_array_elements(public.mis_reportes()) x where (x ->> 'client_id')::uuid = v.client_id;
+  perform public._afirmar(v_firmas -> 1 ->> 'firmado' = 'true' and v_firmas -> 1 ->> 'nombre' = 'Ing. Prueba' and v_firmas -> 1 ->> 'adjunto_id' is null,
+    'firmó la obra aunque la imagen no haya llegado');
+  insert into public.adjuntos (id, entidad, entidad_client_id, categoria, orden, proveedor, ruta_storage, mime, subido_por)
+  values (v_adj, 'reporte_diario', v.client_id, 'firma', 2, 'supabase', 'prueba/firma.png', 'image/png',
+          (select id from public.perfiles where rol = 'admin' limit 1));
+  select x -> 'firmas' into v_firmas from jsonb_array_elements(public.mis_reportes()) x where (x ->> 'client_id')::uuid = v.client_id;
+  perform public._afirmar((v_firmas -> 1 ->> 'adjunto_id')::uuid = v_adj, 'mis reportes trae la imagen de la firma');
+  set local role authenticated;
+  perform public._afirmar(exists (select 1 from public.adjuntos where id = v_adj), 'el operador ve la firma que se hizo en el panel');
+  reset role;
+  perform public._como('op2');
+  set local role authenticated;
+  perform public._afirmar(not exists (select 1 from public.adjuntos where id = v_adj), 'otro operador no ve esa firma');
+  reset role;
+  delete from public.adjuntos where id = v_adj;
+  update public.reportes_diarios set representante_nombre = v.representante_nombre, representante_firmado_en = v.representante_firmado_en where id = v.id;
+end $$;
 select public._como('volq');
 set local role authenticated;
 insert into _suyos select 'volq', x ->> 'tipo', (x ->> 'client_id')::uuid, (x ->> 'fecha')::date

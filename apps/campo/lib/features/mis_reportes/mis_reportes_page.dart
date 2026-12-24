@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../correccion/dialogo_correccion.dart';
+import 'firmas_del_reporte.dart';
 import 'mi_reporte.dart';
 import 'mis_reportes_repository.dart';
 
@@ -30,6 +31,7 @@ class MisReportesPage extends ConsumerStatefulWidget {
 class _MisReportesPageState extends ConsumerState<MisReportesPage> {
   List<MiReporte>? _reportes;
   bool _sinSenal = false;
+  bool _soloSinFirma = false;
 
   @override
   void initState() {
@@ -53,7 +55,9 @@ class _MisReportesPageState extends ConsumerState<MisReportesPage> {
 
   @override
   Widget build(BuildContext context) {
-    final reportes = _reportes;
+    final todos = _reportes;
+    final sinFirma = todos?.where((r) => r.sinFirma).toList() ?? const [];
+    final reportes = _soloSinFirma && todos != null ? sinFirma : todos;
     return Scaffold(
       appBar: AppBar(title: const Text('Mis reportes')),
       body: reportes == null
@@ -64,19 +68,42 @@ class _MisReportesPageState extends ConsumerState<MisReportesPage> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 itemCount: reportes.length + 1,
-                itemBuilder: (context, i) => i == 0 ? _encabezado(reportes.isEmpty) : _fila(reportes[i - 1]),
+                itemBuilder: (context, i) => i == 0 ? _encabezado(todos!.isEmpty, sinFirma.length) : _fila(reportes[i - 1]),
               ),
             ),
     );
   }
 
-  Widget _encabezado(bool vacio) {
+  Widget _encabezado(bool vacio, int sinFirma) {
     final texto = _sinSenal
         ? (vacio ? 'Sin señal. Conéctese para ver sus reportes.' : 'Sin señal. Esto es lo último que se guardó.')
         : (vacio ? 'Aún no tiene reportes.' : 'Los de los últimos 60 días. Toque uno para verlo o pedir corrección.');
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-      child: Text(texto, key: const Key('mis-reportes-aviso'), style: const TextStyle(fontSize: 16, color: Colors.black54)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(texto, key: const Key('mis-reportes-aviso'), style: const TextStyle(fontSize: 16, color: Colors.black54)),
+          if (!vacio)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Wrap(spacing: 8, children: [
+                for (final (solo, texto) in [(false, 'Todos'), (true, 'Sin firma ($sinFirma)')])
+                  ChoiceChip(
+                    key: Key(solo ? 'ver-sin-firma' : 'ver-todos'),
+                    label: Text(texto, style: const TextStyle(fontSize: 16)),
+                    selected: _soloSinFirma == solo,
+                    onSelected: (_) => setState(() => _soloSinFirma = solo),
+                  ),
+              ]),
+            ),
+          if (_soloSinFirma && sinFirma == 0)
+            const Padding(
+              padding: EdgeInsets.only(top: 16),
+              child: Text('Todos sus reportes tienen firma.', style: TextStyle(fontSize: 18)),
+            ),
+        ],
+      ),
     );
   }
 
@@ -89,6 +116,11 @@ class _MisReportesPageState extends ConsumerState<MisReportesPage> {
         TextSpan(children: [
           TextSpan(text: [r.fechaLegible, if (r.resumen.isNotEmpty) r.resumen].join(' · ')),
           TextSpan(text: '\n${r.textoEstado}', style: TextStyle(color: _color(r.estado))),
+          if (r.textoFirmas.isNotEmpty)
+            TextSpan(
+              text: '\n${r.textoFirmas}',
+              style: TextStyle(color: r.sinFirma ? Colors.orange.shade900 : Colors.green.shade800),
+            ),
         ]),
         style: const TextStyle(fontSize: 16),
       ),
@@ -128,6 +160,7 @@ class MiReportePage extends ConsumerWidget {
                 ],
               ),
             ),
+          if (r.firmas.isNotEmpty) FirmasDelReporte(firmas: r.firmas),
         ],
       ),
       bottomNavigationBar: !r.puedePedir

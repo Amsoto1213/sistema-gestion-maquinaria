@@ -113,7 +113,7 @@ Los archivos van al bucket privado `evidencias` de Supabase Storage (migración 
 | `rpc('firmar_reportes_diarios')` | Admin | En desuso desde la HU-37: el panel ya no la llama |
 | `rpc('firmar_por_obra', {p})` | Campo | HU-37. `client_id`, `nombre`, `cedula`, `firmado_en` y `reportes` (varios `client_id`). Idempotente; solo toca controles propios sin firma. `datos_campo` trae `firmas_pendientes` (60 días) |
 | `rpc('firmar_en_panel', {p_reporte, p_papel, p_nombre?, p_cedula?})` | Admin | S8. `p_papel`: `operario` u `obra` (esta exige nombre y cédula). La imagen se sube antes con `subir-adjunto` desde la misma sesión; sin ella no hay firma. No reemplaza una firma ni firma un anulado |
-| `rpc('mis_reportes', {p_dias?})` | Campo | HU-40. Lo propio de los últimos 60 días (máximo 300) de los cuatro tipos, con estado, recibo y `nota_correccion` |
+| `rpc('mis_reportes', {p_dias?})` | Campo | HU-40. Lo propio de los últimos 60 días (máximo 300) de los cuatro tipos, con estado, recibo, `nota_correccion` y `firmas` (`orden`, `firmado`, `nombre`, `adjunto_id`): cuáles lleva y cuáles faltan. La imagen se ve con `adjunto-url` |
 | `rpc('pedir_correccion_de', {p_tipo, p_client_id, p_nota})` | Campo | HU-40. Marca uno propio `a_revisar` con la nota. `p_tipo`: `control_diario`, `preoperacional`, `viaje` o `tanqueo`. `pedir_correccion` queda para apps anteriores |
 | `rpc('correcciones_pedidas')` | Admin | HU-40. Reportes con un pedido de corrección sin atender, el más viejo primero |
 | `rpc('reportar_novedad', {p})` | Operador, conductor, mecánico | HU-41. `client_id`, `capturado_en`, `tipo` y `descripcion`. Máquina y obra las pone el servidor. Abre la novedad y su alerta; nunca bloquea. Idempotente |
