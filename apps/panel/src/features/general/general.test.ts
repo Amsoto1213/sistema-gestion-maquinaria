@@ -14,13 +14,13 @@ const comun = { client_id: 'c', estado: 'enviado' as const, motivo_revision: nul
 const tanqueos: TanqueoFila[] = TANQUEOS.map(([fecha, recibo, codigo, galones, precio, valor, lectura, hyn], i) => ({
   ...comun, equipo_id: null, obra_id: null, id: `t${i}`, numero: i + 1, fecha, recibo, galones, precio_galon: precio, ciudad: null, valor_cop: Math.round(valor), lectura,
   pagado_hyn: hyn, combustible: 'ACPM', entregado_a_nombre: 'X', capturado_en: `${fecha}T15:00:00Z`,
-  equipo: codigo ? { id: codigo, codigo, tipo: 'T', placa: null, unidad: 'h' } : null, obra: { nombre: 'Mahates' }, despachador: null as never, receptor: null,
+  equipo: codigo ? { id: codigo, codigo, tipo: 'T', placa: null, unidad: 'h' } : null, obra: { nombre: 'Mahates' }, despachador: null as never, receptor: null, hecho_por: null,
 }));
 const viajes: ViajeFila[] = VIAJES.map(([fecha, recibo, cantera, material], i) => ({
   ...comun, id: `v${i}`, numero: i + 1, fecha, recibo, cantera, m3: 15, material: { nombre: material }, material_otro: null, hora_cargue: null,
   hora_descargue: null, punto_cargue: null, punto_descargue: null, receptor_nombre: null, observaciones: null,
   capturado_en: `${fecha}T15:00:00Z`, equipo: { id: 'v2', codigo: 'VOL-02', tipo: 'VOLQUETA', placa: 'QJZ862' }, obra: { nombre: 'Mahates' },
-  conductor: { nombre: 'X', usuario: 'x' }, cuenta_id: null,
+  conductor: { nombre: 'X', usuario: 'x' }, cuenta_id: null, hecho_por: null,
 }));
 const controles: ReporteDiarioFila[] = CONTROLES.map(([fecha, recibo, ini, fin, horas, standby], i) => ({
   ...comun, id: `r${i}`, numero: i + 1, fecha, recibo, lectura_inicial: ini, lectura_final: fin, trabajado: horas, hubo_standby: standby,

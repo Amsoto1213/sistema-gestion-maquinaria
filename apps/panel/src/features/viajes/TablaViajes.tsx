@@ -74,7 +74,10 @@ export function TablaViajes({ filas, filtros, atenuada }: { filas: ViajeFila[]; 
                 <td className="px-3 py-2 whitespace-nowrap text-slate-600">{textoRecibo('viaje', v)}</td>
                 <td className="px-3 py-2">{v.obra?.nombre ?? '—'}</td>
                 <td className="px-3 py-2 whitespace-nowrap" title={v.equipo?.placa ?? undefined}>{v.equipo?.codigo}</td>
-                <td className="px-3 py-2">{v.conductor?.nombre}</td>
+                <td className="px-3 py-2">
+                  {v.conductor?.nombre}
+                  {v.hecho_por && <p className="text-xs text-slate-500">Lo hizo {v.hecho_por.nombre} en el panel</p>}
+                </td>
                 <td className="px-3 py-2">{textoMaterial(v)}</td>
                 <td className="px-3 py-2 text-right">{m3Texto(Number(v.m3))}</td>
                 <td className="px-3 py-2 whitespace-nowrap">{horaSola(v.hora_cargue)}</td>
@@ -99,7 +102,7 @@ export function TablaViajes({ filas, filtros, atenuada }: { filas: ViajeFila[]; 
                       Cantera: {v.cantera || '—'} · Remisión en papel: {v.recibo || '—'} · Cargue en: {v.punto_cargue || '—'} · Descargue en: {v.punto_descargue || '—'}
                     </p>
                     {v.observaciones && <p className="text-slate-700">Observaciones: {v.observaciones}</p>}
-                    <EvidenciasReporte clientId={v.client_id} quienReporta="Firma del conductor" />
+                    <EvidenciasReporte clientId={v.client_id} quienReporta="Firma del conductor" enPanel={v.hecho_por !== null} />
                     <CorreccionReporte tabla="viajes_material" reporte={v} />
                   </td>
                 </tr>

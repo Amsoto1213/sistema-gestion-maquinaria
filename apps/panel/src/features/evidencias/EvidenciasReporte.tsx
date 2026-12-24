@@ -6,7 +6,7 @@ import { firmaDe, traerEvidencias } from './evidencias';
  * conductor o el encargado que lo reporta (HU-38). Llegan después
  * del reporte: mientras no estén, se dice que vienen en camino.
  */
-export function EvidenciasReporte({ clientId, quienReporta }: { clientId: string; quienReporta: string }) {
+export function EvidenciasReporte({ clientId, quienReporta, enPanel = false }: { clientId: string; quienReporta: string; /** Lo creó la administradora: no hay celular que mande nada. */ enPanel?: boolean }) {
   const evidencias = useQuery({
     queryKey: ['evidencias', clientId],
     queryFn: () => traerEvidencias([clientId]),
@@ -28,7 +28,7 @@ export function EvidenciasReporte({ clientId, quienReporta }: { clientId: string
           {url ? (
             <img src={url} alt={etiqueta} className="h-12 rounded border bg-white px-2" />
           ) : (
-            <span className="text-slate-500">{evidencias.isPending ? 'Cargando…' : 'Sin firma o aún no llega del celular'}</span>
+            <span className="text-slate-500">{evidencias.isPending ? 'Cargando…' : enPanel ? 'Sin firma: se hizo en el panel' : 'Sin firma o aún no llega del celular'}</span>
           )}
         </div>
       ))}
