@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { EvidenciasReporte } from '../evidencias/EvidenciasReporte';
 import { hoyColombia } from '../faltantes/faltantes';
 import { Lista } from '../marco/Lista';
 import {
@@ -10,13 +11,16 @@ import {
 const entrada = 'mt-1 block w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm';
 const secundario = 'shrink-0 rounded-md border border-slate-300 bg-white px-3 py-1 text-sm text-slate-700 not-disabled:hover:border-indigo-500 not-disabled:hover:bg-indigo-50 disabled:opacity-40';
 
+type Guardado = { texto: string; otro: boolean; clientId: string; reporta: string; recibe: string };
+
 /**
  * La administradora crea el viaje o el tanqueo que no se reportó desde el
- * celular (24-dic-2026). Se apaga con el parámetro controles_admin.
+ * celular (24-dic-2026). Apenas lo guarda, quienes estén ahí lo firman sin
+ * buscarlo en la lista. Se apaga con el parámetro controles_admin.
  */
 export function CrearReporte({ tipo }: { tipo: Tipo }) {
   const [abierto, setAbierto] = useState(false);
-  const [hecho, setHecho] = useState<string | null>(null);
+  const [hecho, setHecho] = useState<Guardado | null>(null);
   const encendido = useQuery({ queryKey: ['crear-encendido'], queryFn: traerEncendido, staleTime: 5 * 60_000 });
   if (!encendido.data) return null;
   return (
@@ -27,15 +31,32 @@ export function CrearReporte({ tipo }: { tipo: Tipo }) {
           Agregar {tipo}
         </button>
       </div>
-      {hecho && <p role="status" className="mt-2 text-sm text-emerald-700">{hecho}</p>}
+      {hecho && <p role="status" className="mt-2 text-sm text-emerald-700">{hecho.texto}</p>}
+      {hecho && !hecho.otro && (
+        <div className="mt-3 rounded-md border border-slate-300 bg-slate-50 p-3">
+          <p className="mb-3 text-sm">Si están aquí, pueden firmarlo de una vez. Si no, firman después al abrirlo en la lista.</p>
+          <EvidenciasReporte
+            key={hecho.clientId}
+            tabla={tipo === 'viaje' ? 'viajes_material' : 'tanqueos'}
+            reporte={{ client_id: hecho.clientId, estado: 'enviado', hecho_por: { nombre: '' } }}
+            rotuloReporta={tipo === 'viaje' ? 'Conductor' : 'Quien despachó'}
+            reporta={hecho.reporta}
+            recibe={hecho.recibe}
+            soloFirmas
+          />
+          <div className="mt-2 flex justify-end">
+            <button type="button" className={`${secundario} w-28`} onClick={() => setHecho(null)}>Cerrar</button>
+          </div>
+        </div>
+      )}
       {abierto && (
         <Formulario
           tipo={tipo}
           alCambiar={() => setHecho(null)}
           onCerrar={() => setAbierto(false)}
-          onHecho={(t, otro) => {
-            setHecho(t);
-            if (!otro) setAbierto(false);
+          onHecho={(g) => {
+            setHecho(g);
+            if (!g.otro) setAbierto(false);
           }}
         />
       )}
@@ -43,7 +64,7 @@ export function CrearReporte({ tipo }: { tipo: Tipo }) {
   );
 }
 
-function Formulario({ tipo, alCambiar, onCerrar, onHecho }: { tipo: Tipo; alCambiar: () => void; onCerrar: () => void; onHecho: (t: string, otro: boolean) => void }) {
+function Formulario({ tipo, alCambiar, onCerrar, onHecho }: { tipo: Tipo; alCambiar: () => void; onCerrar: () => void; onHecho: (g: Guardado) => void }) {
   const cliente = useQueryClient();
   // El mismo id en cada intento: si la red falla y repite, no se duplica.
   const [clientId, setClientId] = useState(() => crypto.randomUUID());
@@ -67,13 +88,14 @@ function Formulario({ tipo, alCambiar, onCerrar, onHecho }: { tipo: Tipo; alCamb
       await crear(tipo, r.p);
     },
     onSuccess: (_, { otro }) => {
+      const reporta = listas.data?.personas.find((x) => x.id === valores.persona)?.etiqueta ?? '';
       for (const k of ['reportes', 'resumen-viajes', 'pedidos-combustible', 'tablero-hoy']) void cliente.invalidateQueries({ queryKey: [k] });
       if (otro) {
         setF(paraOtro(tipo, valores));
         setTocado(new Set(tipo === 'viaje' ? ['obra', 'persona'] : []));
         setClientId(crypto.randomUUID());
       }
-      onHecho(textoGuardado(tipo, valores), otro);
+      onHecho({ texto: textoGuardado(tipo, valores), otro, clientId, reporta, recibe: valores.recibe.trim() });
     },
   });
   const poner = (k: string, v: string) => {
@@ -114,7 +136,7 @@ function Formulario({ tipo, alCambiar, onCerrar, onHecho }: { tipo: Tipo; alCamb
       {m.isError && <p role="alert" className="mt-2 text-right text-sm text-red-600">{m.error.message}</p>}
       {contexto.isError && <p className="mt-2 text-sm text-red-600">{contexto.error.message}</p>}
       {listas.isError && <p className="mt-2 text-sm text-red-600">No se pudieron cargar las listas.</p>}
-      <p className="mt-2 text-xs text-slate-500">Queda como hecho por la administradora y sin firmas. Quien lo hizo y quien recibió pueden firmarlo aquí, al abrirlo en la lista.</p>
+      <p className="mt-2 text-xs text-slate-500">Queda como hecho por la administradora. Al guardarlo salen las firmas: la de quien lo hizo y la de quien recibió.</p>
     </form>
   );
 }

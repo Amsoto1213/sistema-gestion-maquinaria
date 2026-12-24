@@ -11,13 +11,15 @@ import { laFirma, traerEvidencias } from './evidencias';
  * conductor o el encargado que lo reporta (HU-38). Llegan después del reporte.
  * La que falte la puede hacer esa misma persona aquí, en la pantalla del panel.
  */
-export function EvidenciasReporte({ tabla, reporte: r, rotuloReporta, reporta, recibe }: {
+export function EvidenciasReporte({ tabla, reporte: r, rotuloReporta, reporta, recibe, soloFirmas = false }: {
   tabla: TablaEntrega;
   reporte: { client_id: string; estado: string; hecho_por: { nombre: string } | null };
   /** "Conductor", "Quien despachó". */
   rotuloReporta: string;
   reporta: string;
   recibe: string;
+  /** Recién creado en el panel: no hay fotos que mostrar. */
+  soloFirmas?: boolean;
 }) {
   const cliente = useQueryClient();
   const [firmando, setFirmando] = useState<PapelEntrega | null>(null);
@@ -53,7 +55,7 @@ export function EvidenciasReporte({ tabla, reporte: r, rotuloReporta, reporta, r
             />
           );
         })}
-        <div>
+        {!soloFirmas && <div>
           <p className="text-slate-600">Fotos</p>
           {fotos.length === 0 && <p className="my-1 text-slate-500">{evidencias.isPending ? 'Cargando…' : 'Ninguna'}</p>}
           <div className="my-1 flex flex-wrap gap-2">
@@ -63,7 +65,7 @@ export function EvidenciasReporte({ tabla, reporte: r, rotuloReporta, reporta, r
               </a>
             ))}
           </div>
-        </div>
+        </div>}
         {evidencias.isError && <p className="w-full text-red-600">No se pudieron cargar las firmas y las fotos.</p>}
       </div>
       {firmando && (
