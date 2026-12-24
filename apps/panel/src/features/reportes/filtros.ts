@@ -84,3 +84,8 @@ export function urlDelFormulario(form: Formulario): URLSearchParams {
 export function cambiaronFiltros(form: Formulario, actuales: Filtros): boolean {
   return urlDelFormulario(form).toString() !== filtrosAUrl({ ...actuales, pagina: 1 }).toString();
 }
+
+/** Si una consulta de Reportes (`['reportes', filtros]`) trae las mismas columnas que piden estos filtros. */
+export function mismoTipo(clave: readonly unknown[] | undefined, f: Pick<Filtros, 'tipo'>): boolean {
+  return (clave?.[1] as Partial<Filtros> | undefined)?.tipo === f.tipo;
+}
