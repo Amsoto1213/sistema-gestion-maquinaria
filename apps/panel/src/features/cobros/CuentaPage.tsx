@@ -60,7 +60,7 @@ function Anular({ c }: { c: Cuenta }) {
   );
 }
 
-/** Los recibos de lo que se cobró, más los tanqueos de la misma obra o máquina y fechas (HU-39). */
+/** Los recibos de lo que se cobró (HU-39). */
 function ComprobantesCuenta({ c }: { c: Cuenta & { reportes: string[] } }) {
   const general = useQuery({
     queryKey: ['general', 'cuenta', c.id],

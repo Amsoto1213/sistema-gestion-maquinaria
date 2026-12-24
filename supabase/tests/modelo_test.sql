@@ -1425,6 +1425,11 @@ create function public._cuenta(p_id text, p_renglones jsonb) returns jsonb langu
                             'obra_id', obra, 'desde', desde, 'hasta', hasta, 'renglones', p_renglones) from _cc
 $$;
 grant execute on function public._cuenta(text, jsonb) to authenticated;
+create function public._combustible(p_valor numeric, variadic p_n text[]) returns jsonb language sql stable as $$
+  select jsonb_build_object('tipo', 'combustible', 'equipo_id', public._eq('EXC-01'), 'cantidad', 30.5, 'valor', p_valor,
+                            'ids', (select jsonb_agg('00000000-0000-0000-0000-0000000036' || n) from unnest(p_n) n))
+$$;
+grant execute on function public._combustible(numeric, text[]) to authenticated;
 insert into public.reportes_diarios (id, client_id, operador_id, equipo_id, obra_id, fecha, lectura_inicial, lectura_final, hubo_standby, recibo, capturado_en)
 select ('00000000-0000-0000-0000-0000000036' || n)::uuid, ('00000000-0000-0000-0000-0000000036' || n)::uuid,
        '00000000-0000-0000-0000-000000000001', public._eq('EXC-01'), obra, desde + n - 10, 0, 1, false, '36' || n, now() - interval '60 days'
@@ -1440,6 +1445,14 @@ update public.reportes_diarios r set equipo_id = public._eq('EXC-01'), obra_id =
 update public.reportes_diarios set lectura_inicial = 100 where id::text like '00000000-0000-0000-0000-00000000361%';
 update public.viajes_material v set equipo_id = public._eq('VOL-01'), obra_id = c.obra, fecha = c.desde, estado = 'enviado', motivo_revision = null
   from _cc c where v.id::text like '00000000-0000-0000-0000-00000000362%';
+insert into public.tanqueos (id, client_id, despachado_por, equipo_id, obra_id, fecha, combustible, galones, precio_galon, ciudad, capturado_en)
+select ('00000000-0000-0000-0000-0000000036' || n)::uuid, ('00000000-0000-0000-0000-0000000036' || n)::uuid,
+       '00000000-0000-0000-0000-000000000001', public._eq('EXC-01'), obra, desde, 'ACPM', 10, 10000, 'Cartagena', now() - interval '60 days' + n * interval '1 minute'
+  from _cc, generate_series(30, 33) n;
+update public.tanqueos t set equipo_id = case when v.n < 33 then public._eq('EXC-01') end, obra_id = c.obra, fecha = c.desde, estado = 'enviado',
+       motivo_revision = null, galones = v.g, precio_galon = v.p, valor_cop = null
+  from _cc c, (values (30, 10.5, 10000), (31, 20, 11000), (32, 5, null), (33, 8, 10000)) v (n, g, p)
+ where t.id = ('00000000-0000-0000-0000-0000000036' || v.n)::uuid;
 
 select public._como('admin');
 set local role authenticated;
@@ -1498,6 +1511,45 @@ do $$ begin
 exception when insufficient_privilege then
   perform public._afirmar(true, 'una cuenta cerrada no se edita');
 end $$;
+-- Se escoge uno por uno: un control de tres, y dos tanqueos con precios distintos.
+select public._afirmar((select jsonb_array_length(j -> 'tanqueos') = 2 and jsonb_array_length(j -> 'tanqueos' -> 0 -> 'detalle') = 3
+                               and (j -> 'tanqueos' -> 0 -> 'detalle' -> 0 ->> 'valor')::numeric = 105000
+                               and j -> 'tanqueos' -> 1 ->> 'codigo' is null and jsonb_array_length(j -> 'renglones' -> 0 -> 'detalle') = 3 from _cp),
+  'los tanqueos salen aparte, por máquina y Bodega, y cada renglón trae sus reportes');
+do $$ begin
+  perform public.crear_cuenta_cobro(public._cuenta('02', jsonb_build_array(public._combustible(1, '30', '31'))));
+  raise exception 'FALLÓ: valor de combustible inventado';
+exception when others then
+  perform public._afirmar(sqlerrm like 'Los tanqueos cambiaron%', 'el valor del combustible lo suma el servidor');
+end $$;
+do $$ begin
+  perform public.crear_cuenta_cobro(public._cuenta('02', jsonb_build_array(public._combustible(325000, '30', '31', '32'))));
+  raise exception 'FALLÓ: se cobró un tanqueo sin precio';
+exception when others then
+  perform public._afirmar(sqlerrm like 'Los tanqueos cambiaron%', 'un tanqueo sin precio no se cobra');
+end $$;
+savepoint escoger;
+select public.crear_cuenta_cobro(public._cuenta('08', jsonb_build_array(
+  (select (j -> 'renglones' -> 0) || jsonb_build_object('cantidad', 8.5, 'ids', '["00000000-0000-0000-0000-000000003611"]'::jsonb) from _cp),
+  public._combustible(325000, '30', '31'),
+  '{"tipo": "combustible", "equipo_id": null, "cantidad": 8, "valor": 80000, "ids": ["00000000-0000-0000-0000-000000003633"]}'::jsonb)));
+select public._afirmar((select total = 8.5 * 150000 + 325000 + 80000 and cardinality(reportes) = 4
+                               and jsonb_typeof(renglones -> 1 -> 'valor_unitario') = 'null' and (renglones -> 2 ->> 'valor_unitario')::numeric = 10000
+                               and renglones -> 2 ->> 'descripcion' = 'Combustible para Bodega'
+                          from public.cuentas_cobro where numero = 42)
+                   and (select public.cobro_pendiente(desde, hasta, obra) -> 'tanqueos' -> 0 -> 'detalle' -> 0 -> 'cuentas' = '[42]' from _cc),
+  'solo se cobra lo marcado, y los tanqueos suman con su valor');
+select public.corregir_reporte('tanqueos', '00000000-0000-0000-0000-000000003630', '{"pagado_hyn": true}', 'Lo pagó H&N');
+do $$ begin
+  perform public.corregir_reporte('tanqueos', '00000000-0000-0000-0000-000000003630', '{"galones": 12}', 'Galones mal');
+  raise exception 'FALLÓ: se corrigió un tanqueo cobrado';
+exception when others then
+  perform public._afirmar(sqlerrm like '%cuenta de cobro N.º 42%', 'un tanqueo cobrado no cambia de valor sin anular la cuenta');
+end $$;
+select public.anular_cuenta_cobro('00000000-0000-0000-0000-000000003708', 'Era una prueba');
+select public.corregir_reporte('tanqueos', '00000000-0000-0000-0000-000000003630', '{"galones": 12}', 'Galones mal');
+select public._afirmar((select count(*) = 0 from public.tanqueos where cuenta_id is not null), 'al anularla, los tanqueos quedan libres');
+rollback to savepoint escoger;
 -- Las horas también van en una segunda cuenta; la primera no las pierde.
 select public.crear_cuenta_cobro(public._cuenta('09', jsonb_build_array((select j -> 'renglones' -> 0 from _cp))));
 select public._afirmar((select cardinality(reportes) = 5 from public.cuentas_cobro where numero = 41)
