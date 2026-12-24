@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
+import { Lista } from '../marco/Lista';
 import { traerObras } from '../catalogos/catalogos';
 import { FilaClic } from '../marco/Fila';
 import { ESTADOS_EQUIPO } from '../novedades/novedades';
@@ -92,7 +93,7 @@ function FichaEquipo({ equipo, codigos, cerrar }: { equipo: Equipo | null; codig
       <div className="mt-3 grid gap-3 sm:grid-cols-3">
         <label className="text-sm">
           Tipo
-          <select className={entrada} value={f.tipo} onChange={(e) => ponerTipo(e.target.value)}>
+          <Lista className={entrada} value={f.tipo} onChange={(e) => ponerTipo(e.target.value)}>
             <option value="">Escoja el tipo</option>
             {(tipos.data ?? []).map((t) => (
               <option key={t.codigo} value={t.codigo}>
@@ -100,7 +101,7 @@ function FichaEquipo({ equipo, codigos, cerrar }: { equipo: Equipo | null; codig
                 {t.clase === 'menor' ? ' (menor)' : ''}
               </option>
             ))}
-          </select>
+          </Lista>
         </label>
         <label className="text-sm">
           Código
@@ -116,13 +117,13 @@ function FichaEquipo({ equipo, codigos, cerrar }: { equipo: Equipo | null; codig
         </label>
         <label className="text-sm">
           Se mide en
-          <select className={entrada} value={f.unidad} onChange={(e) => poner('unidad', e.target.value as Unidad)}>
+          <Lista className={entrada} value={f.unidad} onChange={(e) => poner('unidad', e.target.value as Unidad)}>
             {(Object.keys(ETIQUETA_UNIDAD) as Unidad[]).map((u) => (
               <option key={u} value={u}>
                 {ETIQUETA_UNIDAD[u]}
               </option>
             ))}
-          </select>
+          </Lista>
         </label>
         {campo('marca', 'Marca')}
         {campo('linea', 'Línea o modelo')}
@@ -135,24 +136,24 @@ function FichaEquipo({ equipo, codigos, cerrar }: { equipo: Equipo | null; codig
         })}
         <label className="text-sm">
           Estado
-          <select className={entrada} value={f.estado_manual} onChange={(e) => poner('estado_manual', e.target.value)}>
+          <Lista className={entrada} value={f.estado_manual} onChange={(e) => poner('estado_manual', e.target.value)}>
             {ESTADOS_MANUALES.map((s) => (
               <option key={s.valor} value={s.valor}>
                 {s.etiqueta}
               </option>
             ))}
-          </select>
+          </Lista>
         </label>
         <label className="text-sm">
           Obra donde está
-          <select className={entrada} value={f.obra_id} onChange={(e) => poner('obra_id', e.target.value)}>
+          <Lista className={entrada} value={f.obra_id} onChange={(e) => poner('obra_id', e.target.value)}>
             <option value="">Sin obra fija (anda por varias obras)</option>
             {obrasAbiertas.map((o) => (
               <option key={o.id} value={o.id}>
                 {o.nombre}
               </option>
             ))}
-          </select>
+          </Lista>
         </label>
         {campo('tarifa_hora', 'Valor hora que cobra H&N', { placeholder: 'Sin tarifa' })}
         <label className="text-sm sm:col-span-2">
@@ -198,7 +199,7 @@ function CambiarOperador({ e, personas, cerrar }: { e: Equipo; personas: Persona
       <div className="flex flex-wrap items-end gap-3">
         <label className="text-sm">
           {e.vehiculo ? 'Conductor' : 'Operador'}
-          <select className={`${entrada} w-72`} value={perfil} onChange={(x) => (setError(null), setPerfil(x.target.value))}>
+          <Lista className={`${entrada} w-72`} value={perfil} onChange={(x) => (setError(null), setPerfil(x.target.value))}>
             <option value="">Sin operador</option>
             {personas.filter((p) => puedeManejar(e, p) || p.id === e.operadorId).map((p) => (
               <option key={p.id} value={p.id}>
@@ -207,7 +208,7 @@ function CambiarOperador({ e, personas, cerrar }: { e: Equipo; personas: Persona
                 {p.maquina && p.maquina !== e.codigo ? ` · maneja ${p.maquina}` : ''}
               </option>
             ))}
-          </select>
+          </Lista>
         </label>
         <label className="text-sm">
           Desde
@@ -449,18 +450,18 @@ export function EquiposPage() {
             </label>
             <label className="text-sm">
               Tipo
-              <select className={entrada} value={tipo} onChange={(e) => setTipo(e.target.value)}>
+              <Lista className={entrada} value={tipo} onChange={(e) => setTipo(e.target.value)}>
                 <option value="">Todos</option>
                 {(tipos.data ?? []).map((t) => (
                   <option key={t.codigo} value={t.codigo}>
                     {t.nombre}
                   </option>
                 ))}
-              </select>
+              </Lista>
             </label>
             <label className="text-sm">
               Obra
-              <select className={entrada} value={obra} onChange={(e) => setObra(e.target.value)}>
+              <Lista className={entrada} value={obra} onChange={(e) => setObra(e.target.value)}>
                 <option value="">Todas</option>
                 <option value="sin">Sin obra fija</option>
                 {(obras.data ?? []).map((o) => (
@@ -468,7 +469,7 @@ export function EquiposPage() {
                     {o.nombre}
                   </option>
                 ))}
-              </select>
+              </Lista>
             </label>
             <label className="flex items-center gap-2 pb-1 text-sm">
               <input type="checkbox" checked={verInactivos} onChange={(e) => setVerInactivos(e.target.checked)} />

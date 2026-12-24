@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import { Lista } from '../marco/Lista';
 import { Comprobantes } from '../comprobantes/Comprobantes';
 import { diasSinReporte, recibosDe } from '../comprobantes/comprobantes';
 import { hoyColombia, num, pesos } from '../rendimiento/rendimiento';
@@ -102,17 +103,17 @@ export function GeneralPage() {
           <div className="flex flex-1 flex-wrap items-end gap-3">
             <label className="text-sm">
               Obra
-              <select className={`${entrada} block`} value={form.obra} onChange={(e) => setForm({ ...form, obra: e.target.value })}>
+              <Lista className={`${entrada} block`} value={form.obra} onChange={(e) => setForm({ ...form, obra: e.target.value })}>
                 <option value="">Todas</option>
                 {(catalogos.data?.obras ?? []).map((o) => <option key={o.id} value={o.id}>{o.etiqueta}</option>)}
-              </select>
+              </Lista>
             </label>
             <label className="text-sm">
               Máquina
-              <select className={`${entrada} block`} value={form.equipo} onChange={(e) => setForm({ ...form, equipo: e.target.value })}>
+              <Lista className={`${entrada} block`} value={form.equipo} onChange={(e) => setForm({ ...form, equipo: e.target.value })}>
                 <option value="">Todas</option>
                 {(catalogos.data?.equipos ?? []).map((o) => <option key={o.id} value={o.id}>{o.etiqueta}</option>)}
-              </select>
+              </Lista>
             </label>
             <label className="text-sm">
               Desde

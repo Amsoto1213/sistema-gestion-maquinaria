@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useSearchParams } from 'react-router';
+import { Lista } from '../marco/Lista';
 import { traerCampos } from '../formularios/formularios';
 import { AvisosEnvio } from '../avisos/AvisosEnvio';
 import { traerPaginaPreop, traerTodoPreop, type PreoperacionalFila } from '../preoperacional/consulta';
@@ -137,11 +138,11 @@ export function ReportesPage() {
         <form onSubmit={(e) => e.preventDefault()} className="flex items-start gap-4 rounded-lg bg-white p-4 shadow-sm">
           <div className="flex flex-1 flex-wrap items-end gap-3">
             <Campo etiqueta="Tipo">
-              <select {...register('tipo')} className={entrada}>
+              <Lista {...register('tipo')} className={entrada}>
                 {Object.entries(TIPOS_REPORTE).map(([valor, t]) => (
                   <option key={valor} value={valor}>{t.etiqueta}</option>
                 ))}
-              </select>
+              </Lista>
             </Campo>
             <Selector etiqueta="Obra" opciones={catalogos.data?.obras} {...register('obra')} />
             <Selector etiqueta="Equipo" opciones={catalogos.data?.equipos} {...register('equipo')} />
@@ -154,21 +155,21 @@ export function ReportesPage() {
             </Campo>
             {tipoElegido === 'preoperacional' && (
               <Campo etiqueta="Vo.Bo.">
-                <select {...register('vobo')} className={entrada}>
+                <Lista {...register('vobo')} className={entrada}>
                   <option value="">Todos</option>
                   <option value="pendiente">Pendientes</option>
                   <option value="dado">Con Vo.Bo.</option>
-                </select>
+                </Lista>
               </Campo>
             )}
             {tipoElegido === 'tanqueos' && (
               <Campo etiqueta="Quién pagó">
-                <select {...register('pago')} className={entrada}>
+                <Lista {...register('pago')} className={entrada}>
                   <option value="">Todos</option>
                   <option value="hyn">H&N</option>
                   <option value="por_cobrar">Por cobrar</option>
                   <option value="sin_marcar">Sin marcar</option>
-                </select>
+                </Lista>
               </Campo>
             )}
           </div>
@@ -256,12 +257,12 @@ function Selector({
 }: { etiqueta: string; opciones: Opcion[] | undefined } & React.ComponentProps<'select'>) {
   return (
     <Campo etiqueta={etiqueta}>
-      <select {...select} className={`${entrada} min-w-40`}>
+      <Lista {...select} className={`${entrada} min-w-40`}>
         <option value="">Todas</option>
         {opciones?.map((o) => (
           <option key={o.id} value={o.id}>{o.etiqueta}</option>
         ))}
-      </select>
+      </Lista>
     </Campo>
   );
 }

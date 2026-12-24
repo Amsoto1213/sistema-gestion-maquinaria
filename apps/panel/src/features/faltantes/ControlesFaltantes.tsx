@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
+import { Lista } from '../marco/Lista';
 import { FilaClic } from '../marco/Fila';
 import type { Opcion } from '../reportes/consulta';
 import { fechaCorta } from '../reportes/formato';
@@ -132,7 +133,7 @@ function Formulario({ inicial, onCerrar, onHecho }: { inicial: { fecha: string; 
     setF((x) => ({ ...x, ...cambio }));
   };
   const lista = (campo: 'equipo' | 'operador' | 'obra' | 'actividad', opciones: Opcion[] | undefined, vacio: string) => (
-    <select
+    <Lista
       className={entrada}
       disabled={!opciones}
       value={valores[campo]}
@@ -145,7 +146,7 @@ function Formulario({ inicial, onCerrar, onHecho }: { inicial: { fecha: string; 
     >
       <option value="">{vacio}</option>
       {opciones?.map((o) => <option key={o.id} value={o.id}>{o.etiqueta}</option>)}
-    </select>
+    </Lista>
   );
   const nota = contexto.isError ? contexto.error.message : c ? (textoTrabajado(f.lectura, c) ?? textoLecturas(c)) : ' ';
 
@@ -168,10 +169,10 @@ function Formulario({ inicial, onCerrar, onHecho }: { inicial: { fecha: string; 
           <input className={entrada} inputMode="decimal" value={f.lectura} onChange={(e) => poner({ lectura: e.target.value })} />
         </Campo>
         <Campo etiqueta="Hubo standby">
-          <select className={entrada} value={f.standby} onChange={(e) => poner({ standby: e.target.value as 'si' | 'no' })}>
+          <Lista className={entrada} value={f.standby} onChange={(e) => poner({ standby: e.target.value as 'si' | 'no' })}>
             <option value="no">No</option>
             <option value="si">Sí</option>
-          </select>
+          </Lista>
         </Campo>
         <Campo etiqueta="Actividad (opcional)">{lista('actividad', listas.data?.actividades, 'Sin decir')}</Campo>
         <Campo etiqueta="Recibo N.º (opcional)">

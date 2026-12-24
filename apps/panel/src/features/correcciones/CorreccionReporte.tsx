@@ -1,3 +1,4 @@
+import { Lista } from '../marco/Lista';
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
@@ -82,7 +83,7 @@ function EntradaItem({
     <label className="text-sm">
       {item.etiqueta}
       {item.tipo === "si_no" || item.tipo === "lista" ? (
-        <select
+        <Lista
           className={entrada}
           disabled={anulado}
           value={valor}
@@ -94,7 +95,7 @@ function EntradaItem({
               {t}
             </option>
           ))}
-        </select>
+        </Lista>
       ) : (
         <input
           className={entrada}
@@ -263,7 +264,7 @@ export function CorreccionReporte({
           <label key={c.campo} className="text-sm">
             {c.etiqueta}
             {c.tipo === "si_no" ? (
-              <select
+              <Lista
                 className={entrada}
                 disabled={anulado}
                 value={valores[c.campo]}
@@ -271,9 +272,9 @@ export function CorreccionReporte({
               >
                 <option value="si">Sí</option>
                 <option value="no">No</option>
-              </select>
+              </Lista>
             ) : c.tipo === "pago" ? (
-              <select
+              <Lista
                 className={entrada}
                 disabled={anulado}
                 value={valores[c.campo]}
@@ -282,9 +283,9 @@ export function CorreccionReporte({
                 <option value="">Sin marcar</option>
                 <option value="si">H&N</option>
                 <option value="no">Por cobrar</option>
-              </select>
+              </Lista>
             ) : c.tipo === "lista" ? (
-              <select
+              <Lista
                 className={entrada}
                 disabled={
                   anulado ||
@@ -305,7 +306,7 @@ export function CorreccionReporte({
                     {t}
                   </option>
                 ))}
-              </select>
+              </Lista>
             ) : (
               <input
                 className={entrada}

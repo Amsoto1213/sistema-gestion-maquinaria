@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { useSearchParams } from 'react-router';
+import { Lista } from '../marco/Lista';
 import { BotonDetalle, FilaClic } from '../marco/Fila';
 import { traerCatalogos } from '../reportes/consulta';
 import { horaColombia } from '../reportes/formato';
@@ -73,27 +74,27 @@ export function HistorialNovedades() {
       <form onSubmit={(e) => e.preventDefault()} className="flex items-start gap-4 rounded-lg bg-white p-4 text-sm shadow-sm">
         <div className="flex flex-1 flex-wrap items-end gap-3">
           <Campo etiqueta="Equipo">
-            <select {...register('equipo')} className={entrada}>
+            <Lista {...register('equipo')} className={entrada}>
               <option value="">Todos</option>
               {catalogos.data?.equipos.map((e) => (
                 <option key={e.id} value={e.id}>{e.etiqueta}</option>
               ))}
-            </select>
+            </Lista>
           </Campo>
           <Campo etiqueta="De dónde viene">
-            <select {...register('origen')} className={entrada}>
+            <Lista {...register('origen')} className={entrada}>
               <option value="">Todas</option>
               <option value="campo">Reportada en campo</option>
               <option value="preoperacional">Preoperacional</option>
-            </select>
+            </Lista>
           </Campo>
           <Campo etiqueta="Resultado">
-            <select {...register('resultado')} className={entrada}>
+            <Lista {...register('resultado')} className={entrada}>
               <option value="">Todos</option>
               {Object.entries(RESULTADOS).map(([v, t]) => (
                 <option key={v} value={v}>{t}</option>
               ))}
-            </select>
+            </Lista>
           </Campo>
           <Campo etiqueta="Desde">
             <input type="date" {...register('desde')} className={entrada} />

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
+import { Lista } from '../marco/Lista';
 import { traerCatalogos } from '../reportes/consulta';
 import { FilaClic } from '../marco/Fila';
 import {
@@ -52,18 +53,18 @@ function FormItem({ formulario, campo, cerrar }: { formulario: Formulario; campo
         </label>
         <label className="text-sm">
           Cómo se responde
-          <select className={entrada} disabled={campo !== null} value={d.tipo} onChange={(e) => poner({ tipo: e.target.value })}>
+          <Lista className={entrada} disabled={campo !== null} value={d.tipo} onChange={(e) => poner({ tipo: e.target.value })}>
             {Object.entries(TIPOS_ITEM).map(([v, t]) => (
               <option key={v} value={v}>{t}</option>
             ))}
-          </select>
+          </Lista>
         </label>
         <label className="text-sm">
           Quién lo llena
-          <select className={entrada} value={d.llena} onChange={(e) => poner({ llena: e.target.value })}>
+          <Lista className={entrada} value={d.llena} onChange={(e) => poner({ llena: e.target.value })}>
             <option value="celular">La persona de campo, en el celular</option>
             <option value="panel">La administradora, en el panel</option>
-          </select>
+          </Lista>
         </label>
         <label className="flex items-end gap-2 pb-1 text-sm">
           <input type="checkbox" checked={d.obligatorio} onChange={(e) => poner({ obligatorio: e.target.checked })} />
@@ -100,7 +101,7 @@ function FormItem({ formulario, campo, cerrar }: { formulario: Formulario; campo
         <div className="text-sm sm:col-span-2">
           <label>
             Para máquinas específicas
-            <select
+            <Lista
               className={`${entrada} block sm:w-80`}
               value=""
               onChange={(e) => e.target.value && poner({ equipos: [...d.equipos, e.target.value] })}
@@ -109,7 +110,7 @@ function FormItem({ formulario, campo, cerrar }: { formulario: Formulario; campo
               {maquinas.filter((x) => !d.equipos.includes(x.id)).map((x) => (
                 <option key={x.id} value={x.id}>{x.etiqueta}</option>
               ))}
-            </select>
+            </Lista>
           </label>
           {catalogos.isError && <p className="text-red-600">No se pudieron cargar las máquinas. Revise la conexión.</p>}
           {d.equipos.length > 0 && (
