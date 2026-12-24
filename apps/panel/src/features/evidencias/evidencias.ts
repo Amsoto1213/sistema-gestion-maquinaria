@@ -1,7 +1,7 @@
 import { supabase } from '../../lib/supabase';
 import { urlAdjunto } from '../firma/firma';
 
-export type Evidencia = { entidadClientId: string; categoria: string; orden: number; url: string | null };
+export type Evidencia = { entidadClientId: string; categoria: string; orden: number; url: string | null; /** Se firmó en la pantalla del panel: con qué usuario y cuándo. */ enPanel?: { usuario: string; cuando: string } | null };
 
 /**
  * Fotos y firmas de un reporte y de sus ítems (HU-27), con URL firmada de
@@ -11,7 +11,7 @@ export async function traerEvidencias(clientIds: string[]): Promise<Evidencia[]>
   if (clientIds.length === 0) return [];
   const { data, error } = await supabase
     .from('adjuntos')
-    .select('id, entidad_client_id, categoria, orden')
+    .select('id, entidad_client_id, categoria, orden, creado_en, subidor:perfiles!adjuntos_subido_por_fkey(nombre, rol)')
     .in('entidad_client_id', clientIds)
     .order('orden');
   if (error) throw error;
@@ -21,6 +21,8 @@ export async function traerEvidencias(clientIds: string[]): Promise<Evidencia[]>
       categoria: a.categoria,
       orden: a.orden,
       url: await urlAdjunto(a.id),
+      // La administradora no reporta desde el celular: lo que sube ella se hizo en el panel.
+      enPanel: a.subidor?.rol === 'admin' ? { usuario: a.subidor.nombre, cuando: a.creado_en } : null,
     })),
   );
 }
@@ -38,5 +40,10 @@ export function indexarEvidencias(evidencias: Evidencia[]): Map<string, Evidenci
 const ORDEN_FIRMA = { operario: 1, representante: 2, recibe: 1, reporta: 2 } as const;
 
 export function firmaDe(evidencias: Evidencia[], quien: keyof typeof ORDEN_FIRMA): string | null {
-  return evidencias.find((e) => e.categoria === 'firma' && e.orden === ORDEN_FIRMA[quien])?.url ?? null;
+  return laFirma(evidencias, quien)?.url ?? null;
+}
+
+/** La firma aunque su imagen no haya podido cargar. */
+export function laFirma(evidencias: Evidencia[], quien: keyof typeof ORDEN_FIRMA): Evidencia | undefined {
+  return evidencias.find((e) => e.categoria === 'firma' && e.orden === ORDEN_FIRMA[quien]);
 }

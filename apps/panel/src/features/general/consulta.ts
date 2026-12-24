@@ -52,6 +52,14 @@ async function traerEnOtraObra(f: FiltrosGeneral, codigos: string[]) {
   return dias;
 }
 
+/** Días enteros con la máquina parada: tampoco falta su control. */
+async function traerParadas(f: FiltrosGeneral, codigos: string[]): Promise<ReadonlySet<string>> {
+  if (codigos.length === 0) return new Set();
+  const { data, error } = await supabase.rpc('dias_parados', { p_equipos: codigos, p_desde: f.desde, p_hasta: f.hasta });
+  if (error) throw error;
+  return new Set((data as { equipo: string; fecha: string }[]).map((x) => `${x.equipo}|${x.fecha}`));
+}
+
 export async function traerGeneral(f: FiltrosGeneral): Promise<DatosGeneral> {
   const filtros = filtrosSchema.parse({
     obra: f.obra || undefined, equipo: f.equipo || undefined, desde: f.desde, hasta: f.hasta, pagina: 1,
@@ -64,6 +72,6 @@ export async function traerGeneral(f: FiltrosGeneral): Promise<DatosGeneral> {
     f.equipo ? traerMaquina(f.equipo) : null,
   ]);
   const codigos = [...new Set([...controles.map((r) => r.equipo?.codigo), maquina?.codigo].filter((c) => c !== undefined))];
-  const enOtraObra = f.obra ? await traerEnOtraObra(f, codigos) : undefined;
-  return { desde: f.desde, hasta: f.hasta, controles, tanqueos, viajes, campos, maquina, enOtraObra };
+  const [enOtraObra, paradas] = await Promise.all([f.obra ? traerEnOtraObra(f, codigos) : undefined, traerParadas(f, codigos)]);
+  return { desde: f.desde, hasta: f.hasta, controles, tanqueos, viajes, campos, maquina, enOtraObra, paradas };
 }

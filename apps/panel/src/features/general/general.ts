@@ -6,7 +6,7 @@ import { sumarDias } from '../resumenes/resumenes';
 import { textoDestino, textoPago, textoReceptor, totalesPago, valorDe, type TanqueoFila, type TotalPago } from '../tanqueos/consulta';
 import type { ViajeFila } from '../viajes/consulta';
 import { textoMaterial, textoOrigen } from '../viajes/formato';
-import { descanso, diaCorto } from './festivos';
+import { descanso, diaCorto, esDomingo } from './festivos';
 
 /**
  * HU-35: el reporte general que H&N arma a mano para cobrar. Junta horas,
@@ -29,6 +29,8 @@ export type DatosGeneral = {
   maquina: Maquina | null;
   /** 'EXC-01|2026-12-08' → obra donde sí reportó ese día (al filtrar por obra). */
   enOtraObra?: Map<string, string>;
+  /** 'EXC-01|2026-12-08': días enteros con la máquina parada. No falta su control. */
+  paradas?: ReadonlySet<string>;
 };
 
 const suma = (v: (number | null)[]) => v.reduce<number>((s, x) => s + (x ?? 0), 0);
@@ -73,9 +75,13 @@ export function calcular(d: DatosGeneral, hoy: string) {
       ? Number(conLectura.at(-1)!.lectura) - Number(conLectura[0].lectura) : null;
     // De tanqueo a tanqueo: el primero es la base y sus galones no cuentan.
     const galonesKm = km === null ? 0 : suma(ts.slice(ts.indexOf(conLectura[0]) + 1, ts.indexOf(conLectura.at(-1)!) + 1).map((t) => Number(t.galones)));
+    // Igual que en Reportes: no faltan los domingos, el día de hoy ni los días con la máquina parada.
+    const parada = (f: string) => d.paradas?.has(`${codigo}|${f}`) ?? false;
+    const sinControl = esperaControl ? dias.filter((f) => f < hoy && !conControl.has(f)) : [];
     return {
       codigo, tipo, controles: cs, tanqueos: ts, viajes: vs, esperaControl,
-      sinRegistro: esperaControl ? dias.filter((f) => !conControl.has(f)) : [],
+      sinRegistro: sinControl.filter((f) => !esDomingo(f) && !parada(f)),
+      noSeEsperaba: new Map(sinControl.filter((f) => esDomingo(f) || parada(f)).map((f) => [f, parada(f) ? 'Máquina parada' : 'Domingo'])),
       sinViajes: vs.length > 0 ? dias.filter((f) => !conViaje.has(f)) : [],
       diasConRegistro: conControl.size,
       diasConHoras: new Set(cs.filter((r) => (r.trabajado ?? 0) > 0).map((r) => r.fecha)).size,
@@ -204,13 +210,13 @@ export function hojasGeneral(d: DatosGeneral, g: General): HojaGeneral[] {
       bloques: conControl.map((m) => ({
         titulo: `${m.codigo} · ${m.tipo}`,
         columnas: [col('Fecha'), col('Día', 6), col('Recibo', 10), col('Lectura inicial', 12, 'numero'), col('Lectura final', 12, 'numero'), col('Trabajado', 11, 'numero'), col('Operador', 22), col('Actividad u observación', 40), col('Estado', 11), ...items.columnas, VERIFICADO],
-        filas: [...m.controles.map((r) => ({ f: r.fecha, r })), ...m.sinRegistro.map((f) => ({ f, r: null }))]
+        filas: [...m.controles.map((r) => ({ f: r.fecha, r })), ...[...m.sinRegistro, ...m.noSeEsperaba.keys()].map((f) => ({ f, r: null }))]
           .sort((a, b) => a.f.localeCompare(b.f))
           .map(({ f, r }): Celda[] => {
             if (!r) {
               const otra = d.enOtraObra?.get(`${m.codigo}|${f}`);
               const nota = descanso(f);
-              const texto = otra ? `En otra obra: ${otra}` : `Sin registro${nota ? ` (${nota})` : ''}`;
+              const texto = otra ? `En otra obra: ${otra}` : m.noSeEsperaba.get(f) ?? `Sin registro${nota ? ` (${nota})` : ''}`;
               return [fechaCorta(f), diaCorto(f), '—', null, null, null, '', texto, '', ...items.columnas.map(() => ''), ''];
             }
             const nota = [r.hubo_standby ? 'Standby' : '', textoActividad(r.actividad, r.actividad_otra), textoNovedades(r.novedades, r.novedad_otro), r.observaciones ?? '', r.hecho_por ? `Hecho en el panel por ${r.hecho_por.nombre}` : ''].filter(Boolean).join(' · ');

@@ -195,7 +195,6 @@ class MiReporte {
             (km ? 'Km recorridos' : 'Horas trabajadas', lectura('trabajado')),
             ('Standby', datos['hubo_standby'] == true ? 'Sí' : 'No'),
             ('Observaciones', _texto('observaciones')),
-            ('Quién lo hizo', datos['hecho_en_oficina'] == true ? 'La administradora, en la oficina' : null),
           ],
         TipoReporte.preoperacional => [
             ('Resultado', Concepto.desdeValor(datos['concepto'] as String?)?.etiqueta),
@@ -219,6 +218,7 @@ class MiReporte {
             ('Ciudad', _texto('ciudad')),
           ],
       },
+      ('Quién lo hizo', datos['hecho_en_oficina'] == true ? 'La administradora, en la oficina' : null),
       ('Pidió corregir', nota),
     ];
     return [

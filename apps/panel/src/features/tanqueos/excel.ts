@@ -1,7 +1,7 @@
 import { itemsParaExcel, type Campo } from '../formularios/formularios';
 import { descargarHoja, type Celda } from '../reportes/excel';
 import { ESTADOS, fechaCorta, horaColombia, textoRecibo } from '../reportes/formato';
-import { textoDestino, textoPago, textoReceptor, type TanqueoFila } from './consulta';
+import { horaTanqueo, textoDestino, textoPago, textoReceptor, type TanqueoFila } from './consulta';
 
 export const COLUMNAS_EXCEL_TANQUEOS = [
   { titulo: 'Fecha', ancho: 11 },
@@ -23,6 +23,7 @@ export const COLUMNAS_EXCEL_TANQUEOS = [
   { titulo: 'Hora', ancho: 16 },
   { titulo: 'Quién pagó', ancho: 12 },
   { titulo: 'Ciudad', ancho: 14 },
+  { titulo: 'Hecho en el panel por', ancho: 22 },
 ] as const;
 
 export function filasTanqueosParaExcel(tanqueos: TanqueoFila[]): Celda[][] {
@@ -43,9 +44,10 @@ export function filasTanqueosParaExcel(tanqueos: TanqueoFila[]): Celda[][] {
     textoReceptor(t),
     ESTADOS[t.estado] ?? t.estado,
     t.motivo_revision ?? '',
-    horaColombia(t.capturado_en),
+    horaColombia(horaTanqueo(t)),
     textoPago(t.pagado_hyn),
     t.ciudad ?? '',
+    t.hecho_por?.nombre ?? '',
   ]);
 }
 

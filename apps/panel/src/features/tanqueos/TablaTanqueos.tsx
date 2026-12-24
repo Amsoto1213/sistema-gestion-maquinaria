@@ -6,7 +6,7 @@ import { EvidenciasReporte } from '../evidencias/EvidenciasReporte';
 import { BotonDetalle, FilaClic } from '../marco/Fila';
 import { ESTADOS, fechaCorta, horaColombia, textoRecibo } from '../reportes/formato';
 import { filtrosAUrl, type Filtros } from '../reportes/filtros';
-import { marcarPago, textoDestino, textoPago, textoReceptor, totalesPago, traerTodoTanqueos, type TanqueoFila, type TotalPago } from './consulta';
+import { horaTanqueo, marcarPago, textoDestino, textoPago, textoReceptor, totalesPago, traerTodoTanqueos, type TanqueoFila, type TotalPago } from './consulta';
 
 const num = (v: number | null, dec = 1) => (v === null ? '—' : Number(v).toLocaleString('es-CO', { maximumFractionDigits: dec }));
 const COLUMNAS = ['Fecha', 'Recibo', 'Obra', 'Equipo', 'Lectura', 'Combustible', 'Ciudad', 'Galones', 'Precio galón', 'Valor total', 'Quién pagó', 'Despachó', 'Recibió', 'Estado', 'Hora'];
@@ -179,7 +179,10 @@ export function TablaTanqueos({ filas, filtros, atenuada }: { filas: TanqueoFila
                     {textoPago(t.pagado_hyn)}
                   </span>
                 </td>
-                <td className="px-3 py-2">{t.despachador?.nombre}</td>
+                <td className="px-3 py-2">
+                  {t.despachador?.nombre}
+                  {t.hecho_por && <p className="text-xs text-slate-500">Lo hizo {t.hecho_por.nombre} en el panel</p>}
+                </td>
                 <td className="px-3 py-2">{textoReceptor(t)}</td>
                 <td className="px-3 py-2 whitespace-nowrap">
                   <span
@@ -190,13 +193,19 @@ export function TablaTanqueos({ filas, filtros, atenuada }: { filas: TanqueoFila
                   </span>
                   {t.motivo_revision && <p className="mt-1 max-w-48 whitespace-normal text-xs text-slate-500">{t.motivo_revision}</p>}
                 </td>
-                <td className="px-3 py-2 whitespace-nowrap text-slate-500">{horaColombia(t.capturado_en)}</td>
+                <td className="px-3 py-2 whitespace-nowrap text-slate-500">{horaColombia(horaTanqueo(t)) || 'Sin hora'}</td>
               </FilaClic>
               {abierto === t.id && (
                 <tr className="border-b bg-slate-50">
                   <td colSpan={2} />
                   <td colSpan={COLUMNAS.length} className="space-y-3 px-3 py-3">
-                    <EvidenciasReporte clientId={t.client_id} quienReporta="Firma de quien despachó" />
+                    <EvidenciasReporte
+                      tabla="tanqueos"
+                      reporte={t}
+                      rotuloReporta="Quien despachó"
+                      reporta={t.despachador?.nombre ?? ''}
+                      recibe={(t.entregado_a_nombre ?? t.receptor?.nombre ?? '').replace('(sin firma de quien recibe)', '').trim()}
+                    />
                     <CorreccionReporte
                       tabla="tanqueos"
                       reporte={{ ...t, entregado_a_nombre: t.entregado_a_nombre ?? t.receptor?.nombre ?? null }}

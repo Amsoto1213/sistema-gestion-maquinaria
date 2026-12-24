@@ -713,14 +713,14 @@ isOneToOne: false
                   ]
                 },"tanqueos": {
                   Row: {
-                    "capturado_en": string,"ciudad": string | null,"client_id": string,"combustible": Database["public"]['Enums']["tipo_combustible"],"cuenta_id": string | null,"datos_extra": NonNullable<Json>,"despachado_por": string,"entregado_a_id": string | null,"entregado_a_nombre": string | null,"equipo_id": string | null,"estado": Database["public"]['Enums']["estado_reporte"],"fecha": string,"galones": number,"id": string,"lectura": number | null,"motivo_revision": string | null,"numero": number,"obra_id": string | null,"pagado_hyn": boolean | null,"precio_galon": number | null,"recibido_en": string,"recibo": string | null,"valor_cop": number | null,"valor_tanqueo": number | null
+                    "capturado_en": string,"ciudad": string | null,"client_id": string,"combustible": Database["public"]['Enums']["tipo_combustible"],"cuenta_id": string | null,"datos_extra": NonNullable<Json>,"despachado_por": string,"entregado_a_id": string | null,"entregado_a_nombre": string | null,"equipo_id": string | null,"estado": Database["public"]['Enums']["estado_reporte"],"fecha": string,"galones": number,"hecho_por": string | null,"id": string,"lectura": number | null,"motivo_revision": string | null,"numero": number,"obra_id": string | null,"pagado_hyn": boolean | null,"precio_galon": number | null,"recibido_en": string,"recibo": string | null,"valor_cop": number | null,"valor_tanqueo": number | null
                   }
                   ComputedFields: "valor_tanqueo"
                   Insert: {
-                    "capturado_en": string,"ciudad"?: string | null,"client_id": string,"combustible": Database["public"]['Enums']["tipo_combustible"],"cuenta_id"?: string | null,"datos_extra"?: NonNullable<Json>,"despachado_por": string,"entregado_a_id"?: string | null,"entregado_a_nombre"?: string | null,"equipo_id"?: string | null,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha": string,"galones": number,"id"?: string,"lectura"?: number | null,"motivo_revision"?: string | null,"numero": number,"obra_id"?: string | null,"pagado_hyn"?: boolean | null,"precio_galon"?: number | null,"recibido_en"?: string,"recibo"?: string | null,"valor_cop"?: number | null
+                    "capturado_en": string,"ciudad"?: string | null,"client_id": string,"combustible": Database["public"]['Enums']["tipo_combustible"],"cuenta_id"?: string | null,"datos_extra"?: NonNullable<Json>,"despachado_por": string,"entregado_a_id"?: string | null,"entregado_a_nombre"?: string | null,"equipo_id"?: string | null,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha": string,"galones": number,"hecho_por"?: string | null,"id"?: string,"lectura"?: number | null,"motivo_revision"?: string | null,"numero": number,"obra_id"?: string | null,"pagado_hyn"?: boolean | null,"precio_galon"?: number | null,"recibido_en"?: string,"recibo"?: string | null,"valor_cop"?: number | null
                   }
                   Update: {
-                    "capturado_en"?: string,"ciudad"?: string | null,"client_id"?: string,"combustible"?: Database["public"]['Enums']["tipo_combustible"],"cuenta_id"?: string | null,"datos_extra"?: NonNullable<Json>,"despachado_por"?: string,"entregado_a_id"?: string | null,"entregado_a_nombre"?: string | null,"equipo_id"?: string | null,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha"?: string,"galones"?: number,"id"?: string,"lectura"?: number | null,"motivo_revision"?: string | null,"numero"?: number,"obra_id"?: string | null,"pagado_hyn"?: boolean | null,"precio_galon"?: number | null,"recibido_en"?: string,"recibo"?: string | null,"valor_cop"?: number | null
+                    "capturado_en"?: string,"ciudad"?: string | null,"client_id"?: string,"combustible"?: Database["public"]['Enums']["tipo_combustible"],"cuenta_id"?: string | null,"datos_extra"?: NonNullable<Json>,"despachado_por"?: string,"entregado_a_id"?: string | null,"entregado_a_nombre"?: string | null,"equipo_id"?: string | null,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha"?: string,"galones"?: number,"hecho_por"?: string | null,"id"?: string,"lectura"?: number | null,"motivo_revision"?: string | null,"numero"?: number,"obra_id"?: string | null,"pagado_hyn"?: boolean | null,"precio_galon"?: number | null,"recibido_en"?: string,"recibo"?: string | null,"valor_cop"?: number | null
                   }
                   Relationships: [
                     {
@@ -746,6 +746,12 @@ isOneToOne: false
       columns: ["equipo_id"]
 isOneToOne: false
       referencedRelation: "equipos"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "tanqueos_hecho_por_fkey"
+      columns: ["hecho_por"]
+isOneToOne: false
+      referencedRelation: "perfiles"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "tanqueos_obra_id_fkey"
@@ -837,14 +843,14 @@ isOneToOne: false
                   ]
                 },"viajes_material": {
                   Row: {
-                    "cantera": string | null,"capturado_en": string,"client_id": string,"conductor_id": string,"cuenta_id": string | null,"datos_extra": NonNullable<Json>,"equipo_id": string,"estado": Database["public"]['Enums']["estado_reporte"],"fecha": string,"hora_cargue": string | null,"hora_descargue": string | null,"id": string,"m3": number,"material_id": number | null,"material_otro": string | null,"motivo_revision": string | null,"numero": number,"obra_id": string | null,"observaciones": string | null,"punto_cargue": string | null,"punto_descargue": string | null,"receptor_nombre": string | null,"recibido_en": string,"recibo": string | null
+                    "cantera": string | null,"capturado_en": string,"client_id": string,"conductor_id": string,"cuenta_id": string | null,"datos_extra": NonNullable<Json>,"equipo_id": string,"estado": Database["public"]['Enums']["estado_reporte"],"fecha": string,"hecho_por": string | null,"hora_cargue": string | null,"hora_descargue": string | null,"id": string,"m3": number,"material_id": number | null,"material_otro": string | null,"motivo_revision": string | null,"numero": number,"obra_id": string | null,"observaciones": string | null,"punto_cargue": string | null,"punto_descargue": string | null,"receptor_nombre": string | null,"recibido_en": string,"recibo": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "cantera"?: string | null,"capturado_en": string,"client_id": string,"conductor_id": string,"cuenta_id"?: string | null,"datos_extra"?: NonNullable<Json>,"equipo_id": string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha": string,"hora_cargue"?: string | null,"hora_descargue"?: string | null,"id"?: string,"m3": number,"material_id"?: number | null,"material_otro"?: string | null,"motivo_revision"?: string | null,"numero": number,"obra_id"?: string | null,"observaciones"?: string | null,"punto_cargue"?: string | null,"punto_descargue"?: string | null,"receptor_nombre"?: string | null,"recibido_en"?: string,"recibo"?: string | null
+                    "cantera"?: string | null,"capturado_en": string,"client_id": string,"conductor_id": string,"cuenta_id"?: string | null,"datos_extra"?: NonNullable<Json>,"equipo_id": string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha": string,"hecho_por"?: string | null,"hora_cargue"?: string | null,"hora_descargue"?: string | null,"id"?: string,"m3": number,"material_id"?: number | null,"material_otro"?: string | null,"motivo_revision"?: string | null,"numero": number,"obra_id"?: string | null,"observaciones"?: string | null,"punto_cargue"?: string | null,"punto_descargue"?: string | null,"receptor_nombre"?: string | null,"recibido_en"?: string,"recibo"?: string | null
                   }
                   Update: {
-                    "cantera"?: string | null,"capturado_en"?: string,"client_id"?: string,"conductor_id"?: string,"cuenta_id"?: string | null,"datos_extra"?: NonNullable<Json>,"equipo_id"?: string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha"?: string,"hora_cargue"?: string | null,"hora_descargue"?: string | null,"id"?: string,"m3"?: number,"material_id"?: number | null,"material_otro"?: string | null,"motivo_revision"?: string | null,"numero"?: number,"obra_id"?: string | null,"observaciones"?: string | null,"punto_cargue"?: string | null,"punto_descargue"?: string | null,"receptor_nombre"?: string | null,"recibido_en"?: string,"recibo"?: string | null
+                    "cantera"?: string | null,"capturado_en"?: string,"client_id"?: string,"conductor_id"?: string,"cuenta_id"?: string | null,"datos_extra"?: NonNullable<Json>,"equipo_id"?: string,"estado"?: Database["public"]['Enums']["estado_reporte"],"fecha"?: string,"hecho_por"?: string | null,"hora_cargue"?: string | null,"hora_descargue"?: string | null,"id"?: string,"m3"?: number,"material_id"?: number | null,"material_otro"?: string | null,"motivo_revision"?: string | null,"numero"?: number,"obra_id"?: string | null,"observaciones"?: string | null,"punto_cargue"?: string | null,"punto_descargue"?: string | null,"receptor_nombre"?: string | null,"recibido_en"?: string,"recibo"?: string | null
                   }
                   Relationships: [
                     {
@@ -864,6 +870,12 @@ isOneToOne: false
       columns: ["equipo_id"]
 isOneToOne: false
       referencedRelation: "equipos"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "viajes_material_hecho_por_fkey"
+      columns: ["hecho_por"]
+isOneToOne: false
+      referencedRelation: "perfiles"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "viajes_material_material_id_fkey"
@@ -969,6 +981,9 @@ isOneToOne: false
 "contexto_control":
 { Args: { "p_equipo": string,"p_fecha": string }; Returns: Json
                            },
+"contexto_oficina":
+{ Args: { "p_equipo": string,"p_fecha": string }; Returns: Json
+                           },
 "controles_faltantes":
 { Args: { "p_desde": string,"p_hasta": string }; Returns: Json
                            },
@@ -982,6 +997,12 @@ isOneToOne: false
 { Args: { "p": Json }; Returns: string
                            },
 "crear_cuenta_cobro":
+{ Args: { "p": Json }; Returns: string
+                           },
+"crear_tanqueo_admin":
+{ Args: { "p": Json }; Returns: string
+                           },
+"crear_viaje_admin":
 { Args: { "p": Json }; Returns: string
                            },
 "cuentas_de":
@@ -998,11 +1019,17 @@ isOneToOne: false
               "dia": string,"rango": unknown
             }[]
                            },
+"dias_parados":
+{ Args: { "p_desde": string,"p_equipos": (string)[],"p_hasta": string }; Returns: Json
+                           },
 "ejecutar_resumen":
 { Args: { "p_clave": string,"p_desde": string,"p_dia_inicio"?: number,"p_hasta": string }; Returns: Json
                            },
 "enviar_preoperacional":
 { Args: { "p": Json }; Returns: Json
+                           },
+"equipo_parado":
+{ Args: { "p_equipo": string,"p_rango": unknown }; Returns: boolean
                            },
 "equipos_de_tanqueo":
 { Args: { "p_perfil": string,"p_ts"?: string }; Returns: (string)[]
@@ -1178,6 +1205,9 @@ isOneToOne: false
 { Args: { "p_desde": string,"p_dia_inicio": number,"p_hasta": string }; Returns: {
               "combustible": string,"costo": number,"equipo": string,"galones": number,"galones_anterior": number,"obra": string,"tanqueos": number,"variacion": number
             }[]
+                           },
+"revisar_creacion_admin":
+{ Args: { "p_fecha": string }; Returns: undefined
                            },
 "siguiente_codigo":
 { Args: { "p_prefijo": string }; Returns: string

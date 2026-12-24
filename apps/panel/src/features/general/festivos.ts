@@ -6,6 +6,8 @@ const diaSemana = (f: string) => new Date(`${f}T00:00:00Z`).getUTCDay();
 /** 'YYYY-MM-DD' → 'LUN'. */
 export const diaCorto = (f: string) => DIAS[diaSemana(f)];
 
+export const esDomingo = (f: string) => diaSemana(f) === 0;
+
 /** Domingo de Pascua (algoritmo de Butcher). */
 function pascua(a: number): string {
   const g = a % 19, c = Math.floor(a / 100), d = a % 100;

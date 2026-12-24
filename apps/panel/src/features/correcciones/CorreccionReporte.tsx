@@ -133,7 +133,7 @@ function HistorialCambios({
   if (c.data.length === 0)
     return (
       <p className="text-xs text-slate-500">
-        Sin cambios: está como llegó del celular.
+        Sin cambios desde que se hizo.
       </p>
     );
   return (

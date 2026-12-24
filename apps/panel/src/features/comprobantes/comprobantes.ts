@@ -2,7 +2,7 @@ import { num, pesos } from '../rendimiento/rendimiento';
 import type { General } from '../general/general';
 import type { ReporteDiarioFila } from '../reportes/consulta';
 import { fechaCorta, textoActividad, textoNovedades, textoRecibo } from '../reportes/formato';
-import { textoReceptor, valorDe, type TanqueoFila } from '../tanqueos/consulta';
+import { horaTanqueo, textoReceptor, valorDe, type TanqueoFila } from '../tanqueos/consulta';
 import type { ViajeFila } from '../viajes/consulta';
 import { horaSola, textoMaterial, textoOrigen } from '../viajes/formato';
 
@@ -45,6 +45,8 @@ const fechaColombia = (iso: string) => fechaCorta(new Date(iso).toLocaleDateStri
 const sinNota = (t: string | null) => (t ?? '').replace('(sin firma de quien recibe)', '').trim();
 const vacio = (t: string) => (t === '—' ? '' : t);
 const hecho = (iso: string) => `Reporte hecho en el celular el ${fechaColombia(iso)} a las ${horaSola(iso)}`.replace(/\.?$/, '.'); // "p. m." ya trae el punto
+/** `cuando` es el día en que lo escribió, no el del trabajo. */
+const enOficina = (que: string, por: string, cuando: string) => `${que} hecho en la oficina por ${por} el ${fechaColombia(cuando)}.`;
 
 const VARADO = ['varado', 'varado_combustible'];
 
@@ -78,7 +80,7 @@ export function reciboHoras(r: ReporteDiarioFila): Recibo {
       { rotulo: 'Firma operario', nombre: r.operador?.nombre ?? '', cedula: r.operador?.cedula ?? '', orden: 1 },
       { rotulo: 'Firma representante de la obra', nombre: r.representante_nombre ?? '', cedula: r.representante_cedula ?? '', orden: 2 },
     ],
-    pie: (r.hecho_por ? `Control hecho en la oficina por ${r.hecho_por.nombre} el ${fechaColombia(r.capturado_en)}.` : hecho(r.capturado_en)) + (firmoOtroDia ? ` La obra firmó el ${fechaColombia(r.representante_firmado_en!)}.` : '')
+    pie: (r.hecho_por ? enOficina('Control', r.hecho_por.nombre, r.capturado_en) : hecho(r.capturado_en)) + (firmoOtroDia ? ` La obra firmó el ${fechaColombia(r.representante_firmado_en!)}.` : '')
       + (enPanel.length > 0 ? ` En la oficina ${enPanel.length > 1 ? 'firmaron' : 'firmó'} ${enPanel.join(' y ')}.` : ''),
   };
 }
@@ -100,7 +102,7 @@ export function reciboViaje(v: ViajeFila): Recibo {
       { rotulo: 'Transportado por', nombre: v.conductor?.nombre ?? '', cedula: null, orden: 2 },
       { rotulo: 'Recibido por', nombre: v.receptor_nombre ?? '', cedula: null, orden: 1 },
     ],
-    pie: hecho(v.capturado_en),
+    pie: v.hecho_por ? enOficina('Viaje', v.hecho_por.nombre, v.recibido_en) : hecho(v.capturado_en),
   };
 }
 
@@ -111,7 +113,7 @@ export function reciboTanqueo(t: TanqueoFila): Recibo {
     tipo: 'tanqueos', id: t.id, clientId: t.client_id, titulo: 'CONTROL DE SUMINISTRO DE COMBUSTIBLE', numero: textoRecibo('tanqueo', t),
     fecha: t.fecha, aRevisar: t.estado === 'a_revisar',
     casillas: [
-      [c('Hora', horaSola(t.capturado_en), 4), c('Ciudad', t.ciudad, 4), c('Obra', t.obra?.nombre, 4)],
+      [c('Hora', hora(horaTanqueo(t)), 4), c('Ciudad', t.ciudad, 4), c('Obra', t.obra?.nombre, 4)],
       [c('Equipo', t.equipo ? `${t.equipo.codigo} · ${t.equipo.tipo}` : 'Bodega', 8), c('Placa', t.equipo?.placa, 4)],
       [
         c('Conductor u operador', recibe, 4), c('Horómetro', t.equipo?.unidad === 'h' ? n(t.lectura, 1) : '', 4),
@@ -127,7 +129,7 @@ export function reciboTanqueo(t: TanqueoFila): Recibo {
       { rotulo: 'Despachado por', nombre: t.despachador?.nombre ?? '', cedula: null, orden: 2 },
       { rotulo: 'Recibido por', nombre: recibe, cedula: null, orden: 1 },
     ],
-    pie: hecho(t.capturado_en),
+    pie: t.hecho_por ? enOficina('Tanqueo', t.hecho_por.nombre, t.recibido_en) : hecho(t.capturado_en),
   };
 }
 
@@ -193,3 +195,17 @@ export function correcciones(tipo: TipoRecibo, cambios: Cambio[]): Map<string, s
 }
 
 export const pieDe = (r: Recibo, corregido: string | undefined) => (corregido ? `${r.pie} Corregido el ${fechaColombia(corregido)}.` : r.pie);
+
+const FIRMANTE: Record<'viajes' | 'tanqueos', [number, string][]> = {
+  viajes: [[2, 'el conductor'], [1, 'quien recibió']],
+  tanqueos: [[2, 'quien despachó'], [1, 'quien recibió']],
+};
+
+/** El pie de un viaje o un tanqueo dice qué firmas se hicieron en la oficina. El de horas ya lo trae del reporte. */
+export function conFirmasDePanel(recibos: Recibo[], enPanel: ReadonlySet<string>): Recibo[] {
+  return recibos.map((r) => {
+    if (r.tipo === 'horas') return r;
+    const quienes = FIRMANTE[r.tipo].filter(([orden]) => enPanel.has(claveFirma(r.clientId, orden))).map(([, q]) => q);
+    return quienes.length === 0 ? r : { ...r, pie: `${r.pie} En la oficina ${quienes.length > 1 ? 'firmaron' : 'firmó'} ${quienes.join(' y ')}.` };
+  });
+}

@@ -2,14 +2,15 @@ import { supabase } from '../../lib/supabase';
 import { MAX_EXPORTAR, POR_PAGINA } from '../reportes/consulta';
 import type { Filtros } from '../reportes/filtros';
 
-// Dos FK van a perfiles (despachado_por y entregado_a_id): cada embed nombra la suya.
+// Tres FK van a perfiles (despachado_por, entregado_a_id y hecho_por): cada embed nombra la suya.
 const COLUMNAS = `
   id, client_id, equipo_id, obra_id, fecha, lectura, combustible, galones, precio_galon, ciudad, valor_cop, recibo, numero, pagado_hyn, entregado_a_nombre,
   estado, motivo_revision, capturado_en, recibido_en, datos_extra,
   equipo:equipos(id, codigo, tipo, placa, unidad),
   obra:obras(nombre),
   despachador:perfiles!tanqueos_despachado_por_fkey(nombre),
-  receptor:perfiles!tanqueos_entregado_a_id_fkey(nombre)
+  receptor:perfiles!tanqueos_entregado_a_id_fkey(nombre),
+  hecho_por:perfiles!tanqueos_hecho_por_fkey(nombre)
 `;
 
 function consultaBase(f: Filtros) {
@@ -56,6 +57,15 @@ export async function traerTodoTanqueos(f: Filtros): Promise<TanqueoFila[]> {
 /** Código de la máquina; sin máquina es combustible para la bodega de la obra (HU-34). */
 export function textoDestino(t: Pick<TanqueoFila, 'equipo'>): string {
   return t.equipo?.codigo ?? 'Bodega';
+}
+
+/**
+ * Cuándo fue. Uno creado en el panel sin hora queda a las 12:00 a. m. de su
+ * día: esa hora no la escribió nadie, así que no se muestra.
+ */
+export function horaTanqueo(t: Pick<TanqueoFila, 'fecha' | 'capturado_en' | 'hecho_por'>): string | null {
+  const sinHora = t.hecho_por !== null && new Date(t.capturado_en).getTime() === Date.parse(`${t.fecha}T00:00:00-05:00`);
+  return sinHora ? null : t.capturado_en;
 }
 
 /** Quién recibió: el operador registrado o el nombre escrito. */

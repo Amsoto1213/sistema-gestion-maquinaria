@@ -64,11 +64,13 @@ describe('filasViajesParaExcel', () => {
         equipo: { id: 'v1', codigo: 'VOL-01', tipo: 'VOLQUETA', placa: 'ABC123' },
         obra: { nombre: 'Vía Turbaco' },
         conductor: { nombre: 'Orlando', usuario: 'orlando' },
+        hecho_por: { nombre: 'Yomarys' },
       },
     ]);
     expect(fila.slice(0, 8)).toEqual(['16/12/2026', 'Vía Turbaco', 'VOL-01', 'ABC123', 'Orlando', 'Zahorra', 'Turbaco', 7.5]);
     expect(fila[12]).toBe('Pedro');
     expect(fila[14]).toBe('Enviado');
     expect(fila[17]).toBe('R-2040');
+    expect(fila[18]).toBe('Yomarys');
   });
 });

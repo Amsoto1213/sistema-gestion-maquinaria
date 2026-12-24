@@ -49,3 +49,31 @@ export async function firmarEnPanel(d: DatosFirma): Promise<void> {
   });
   if (error) throw new Error(error.code === 'P0001' ? error.message : 'No se pudo guardar la firma. Intente de nuevo.');
 }
+
+/** Las dos firmas de un viaje o un tanqueo, con el orden del celular: quien recibe y quien lo reporta. */
+export type PapelEntrega = 'recibe' | 'reporta';
+const ORDEN_ENTREGA: Record<PapelEntrega, number> = { recibe: 1, reporta: 2 };
+export type TablaEntrega = 'viajes_material' | 'tanqueos';
+const ENTIDAD = { viajes_material: 'viaje_material', tanqueos: 'tanqueo' } as const;
+
+/**
+ * Quien recibe, el conductor o el encargado firma él mismo en esta pantalla. La
+ * imagen es la firma: quién la subió y cuándo dicen que se hizo en el panel.
+ */
+export async function firmarEntrega(d: { tabla: TablaEntrega; clientId: string; papel: PapelEntrega; png: Blob | null }): Promise<void> {
+  if (!d.png) throw new Error('Falta la firma en el recuadro.');
+  const orden = ORDEN_ENTREGA[d.papel];
+  const [reporte, imagen] = await Promise.all([
+    supabase.from(d.tabla).select('estado').eq('client_id', d.clientId).single(),
+    supabase.from('adjuntos').select('id').eq('entidad', ENTIDAD[d.tabla]).eq('entidad_client_id', d.clientId)
+      .eq('categoria', 'firma').eq('orden', orden).maybeSingle(),
+  ]);
+  if (reporte.error || imagen.error) throw new Error('No se pudo revisar el reporte. Revise la conexión e intente de nuevo.');
+  if (reporte.data.estado === 'anulado') throw new Error('Ese reporte está anulado.');
+  // La firma del celular pudo llegar mientras tanto: no se le pasa por encima.
+  if (imagen.data) throw new Error('Ese reporte ya tiene esa firma. Actualice la página para verla.');
+  const { error } = await supabase.functions.invoke('subir-adjunto', {
+    body: formularioAdjunto({ archivo: d.png, nombre: 'firma.png', entidad: ENTIDAD[d.tabla], entidadClientId: d.clientId, categoria: 'firma', orden }),
+  });
+  if (error) throw new Error('No se pudo subir la firma. Revise la conexión e intente de nuevo.');
+}

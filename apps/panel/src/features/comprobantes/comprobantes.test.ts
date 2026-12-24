@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ReporteDiarioFila } from '../reportes/consulta';
 import type { TanqueoFila } from '../tanqueos/consulta';
 import type { ViajeFila } from '../viajes/consulta';
-import { avisosDe, claveFirma, correcciones, pieDe, reciboHoras, recibosDe, reciboTanqueo, reciboViaje, type Recibo } from './comprobantes';
+import { avisosDe, claveFirma, conFirmasDePanel, correcciones, pieDe, reciboHoras, recibosDe, reciboTanqueo, reciboViaje, type Recibo } from './comprobantes';
 import { armarWord, tamanoPng } from './word';
 
 const control: ReporteDiarioFila = {
@@ -18,12 +18,12 @@ const viaje: ViajeFila = {
   id: 'v1', client_id: 'cv', fecha: '2026-12-19', material_otro: null, cantera: 'Obra', m3: 15, hora_cargue: '2026-12-19T13:10:00Z', hora_descargue: null,
   punto_cargue: null, punto_descargue: 'K2+300', receptor_nombre: 'Pedro', recibo: '2040', numero: 7, observaciones: 'Llovió (sin firma de quien recibe)', estado: 'a_revisar',
   motivo_revision: 'x', capturado_en: '2026-12-19T14:31:00Z', recibido_en: '2026-12-19T14:31:00Z', datos_extra: {}, cuenta_id: null,
-  material: { nombre: 'Subbase' }, equipo: { id: 'v', codigo: 'VOL-02', tipo: 'VOLQUETA', placa: 'QJZ862' }, obra: { nombre: 'Mahates' }, conductor: { nombre: 'Conductor Uno', usuario: 'c' },
+  material: { nombre: 'Subbase' }, equipo: { id: 'v', codigo: 'VOL-02', tipo: 'VOLQUETA', placa: 'QJZ862' }, obra: { nombre: 'Mahates' }, conductor: { nombre: 'Conductor Uno', usuario: 'c' }, hecho_por: null,
 };
 const tanqueo: TanqueoFila = {
   id: 't1', client_id: 'ct', equipo_id: 'e1', obra_id: 'o1', fecha: '2026-12-21', lectura: 155.2, combustible: 'ACPM', galones: 14, precio_galon: 10840, ciudad: 'Mahates', valor_cop: null, recibo: null, numero: 3,
   pagado_hyn: null, entregado_a_nombre: 'Fredy (sin firma de quien recibe)', estado: 'enviado', motivo_revision: null, capturado_en: '2026-12-21T19:20:00Z', recibido_en: '2026-12-21T19:20:00Z',
-  datos_extra: {}, equipo: { id: 'e', codigo: 'CP-01', tipo: 'VIBROCOMPACTADOR', placa: null, unidad: 'h' }, obra: { nombre: 'Mahates' }, despachador: { nombre: 'Encargado' }, receptor: null,
+  datos_extra: {}, equipo: { id: 'e', codigo: 'CP-01', tipo: 'VIBROCOMPACTADOR', placa: null, unidad: 'h' }, obra: { nombre: 'Mahates' }, despachador: { nombre: 'Encargado' }, receptor: null, hecho_por: null,
 };
 const casilla = (r: Recibo, etiqueta: string) => r.casillas.flat().find((c) => c.etiqueta === etiqueta)?.valor;
 
@@ -66,6 +66,25 @@ describe('HU-39: cada recibo con lo que dice el reporte', () => {
     expect(casilla(r, 'Precio del galón')).toMatch(/10\.840/);
     expect(r.firmas[1].nombre).toBe('Fredy');
     expect(casilla(reciboTanqueo({ ...tanqueo, equipo: null, lectura: null }), 'Equipo')).toBe('Bodega');
+  });
+
+  it('viaje y tanqueo creados en la oficina: el pie dice quién y cuándo, y sin hora va en blanco', () => {
+    const hecho_por = { nombre: 'Yomarys' };
+    expect(reciboViaje({ ...viaje, hecho_por, recibido_en: '2026-12-24T14:00:00Z' }).pie).toBe('Viaje hecho en la oficina por Yomarys el 24/12/2026.');
+    const sinHora = { ...tanqueo, hecho_por, capturado_en: '2026-12-21T05:00:00+00:00', recibido_en: '2026-12-24T14:00:00Z' };
+    const r = reciboTanqueo(sinHora);
+    expect(r.pie).toBe('Tanqueo hecho en la oficina por Yomarys el 24/12/2026.');
+    expect(casilla(r, 'Hora')).toBe('');
+    expect(casilla(reciboTanqueo({ ...sinHora, capturado_en: '2026-12-21T19:20:00Z' }), 'Hora')).not.toBe('');
+  });
+});
+
+describe('firmas hechas en el panel', () => {
+  it('el pie del viaje y del tanqueo dice quién firmó en la oficina', () => {
+    const r = conFirmasDePanel(recibosDe({ controles: [control], viajes: [viaje], tanqueos: [tanqueo] }), new Set([claveFirma('cv', 1), claveFirma('cv', 2), claveFirma('ct', 2), claveFirma('c1', 1)]));
+    expect(r[0].pie).not.toContain('En la oficina');
+    expect(r[1].pie).toMatch(/En la oficina firmaron el conductor y quien recibió\.$/);
+    expect(r[2].pie).toMatch(/En la oficina firmó quien despachó\.$/);
   });
 });
 

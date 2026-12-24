@@ -9,7 +9,8 @@ const COLUMNAS = `
   material:materiales(nombre),
   equipo:equipos(id, codigo, tipo, placa),
   obra:obras(nombre),
-  conductor:perfiles!viajes_material_conductor_id_fkey(nombre, usuario)
+  conductor:perfiles!viajes_material_conductor_id_fkey(nombre, usuario),
+  hecho_por:perfiles!viajes_material_hecho_por_fkey(nombre)
 `;
 
 function consultaBase(f: Filtros) {

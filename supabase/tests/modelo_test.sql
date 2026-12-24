@@ -2078,6 +2078,156 @@ exception when others then
   perform public._afirmar(sqlerrm like '%orden de trabajo' or sqlerrm like '%inexistente%', 'una del preoperacional no se descarta'); end $$;
 reset role;
 
+-- Viajes y tanqueos que crea la administradora: VOL-95 y Bodega, en la Obra 95.
+reset role;
+select public._como('admin');
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000f5', 'cond95@hyn.local'), ('00000000-0000-0000-0000-0000000000f6', 'comb95@hyn.local');
+insert into public.perfiles (id, usuario, nombre, rol) values
+  ('00000000-0000-0000-0000-0000000000f5', 'cond95', 'Conductor 95', 'volquetero'),
+  ('00000000-0000-0000-0000-0000000000f6', 'comb95', 'Encargado 95', 'combustible');
+insert into public.equipos (codigo, tipo, unidad) values ('VOL-95', 'VOLQUETA', 'km');
+insert into public.obras (id, nombre) values ('00000000-0000-0000-0000-0000000b0095', 'Obra 95');
+insert into public.asignaciones (perfil_id, equipo_id, obra_id, desde) values
+  ('00000000-0000-0000-0000-0000000000f5', public._eq('VOL-95'), '00000000-0000-0000-0000-0000000b0095', now() - interval '20 days'),
+  ('00000000-0000-0000-0000-0000000000f6', null, '00000000-0000-0000-0000-0000000b0095', now() - interval '20 days');
+create function public._viaje(p_id uuid, p_mas jsonb default '{}') returns uuid language sql as $$
+  select public.crear_viaje_admin(jsonb_build_object('client_id', p_id, 'equipo_id', public._eq('VOL-95'),
+    'conductor_id', '00000000-0000-0000-0000-0000000000f5', 'obra_id', '00000000-0000-0000-0000-0000000b0095',
+    'fecha', public.fecha_local(now()) - 3, 'material_otro', 'Recebo', 'm3', 7, 'receptor_nombre', 'Pedro') || p_mas)
+$$;
+create function public._tanqueo(p_id uuid, p_mas jsonb default '{}') returns uuid language sql as $$
+  select public.crear_tanqueo_admin(jsonb_build_object('client_id', p_id, 'equipo_id', public._eq('VOL-95'),
+    'despachado_por', '00000000-0000-0000-0000-0000000000f6', 'obra_id', '00000000-0000-0000-0000-0000000b0095',
+    'fecha', public.fecha_local(now()) - 3, 'combustible', 'ACPM', 'galones', 10.5, 'precio_galon', 10000,
+    'ciudad', 'Mahates', 'lectura', 5000, 'entregado_a_nombre', 'Conductor 95') || p_mas)
+$$;
+create function public._falla(p_sql text, p_texto text, p_msg text) returns void language plpgsql as $$
+begin
+  execute p_sql;
+  raise exception 'FALLÓ: %', p_msg;
+exception when raise_exception then
+  if sqlerrm not like p_texto then raise exception 'FALLÓ: % (%)', p_msg, sqlerrm; end if;
+  raise notice 'ok  %', p_msg;
+end $$;
+grant execute on function public._viaje(uuid, jsonb), public._tanqueo(uuid, jsonb), public._falla(text, text, text) to authenticated;
+
+-- El conductor pide combustible hace 3 días y manda un viaje diciendo que lo hizo la oficina.
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f5', true);
+set local role authenticated;
+insert into public.solicitudes_combustible (client_id, solicitante_id, equipo_id, capturado_en)
+values ('00000000-0000-0000-0000-0000000095c1', auth.uid(), public._eq('VOL-95'), (public.fecha_local(now()) - 3 + time '15:00') at time zone 'America/Bogota');
+insert into public.viajes_material (client_id, conductor_id, equipo_id, fecha, material_otro, m3, capturado_en, hecho_por)
+values ('00000000-0000-0000-0000-0000000095a0', auth.uid(), public._eq('VOL-95'), current_date, 'Arena', 7, now() - interval '5 days', auth.uid());
+select public._afirmar((select hecho_por is null and obra_id = '00000000-0000-0000-0000-0000000b0095' from public.viajes_material
+                         where client_id = '00000000-0000-0000-0000-0000000095a0'),
+  'el celular no puede decir que un viaje lo hizo la administradora');
+do $$ begin
+  perform public._viaje(gen_random_uuid());
+  raise exception 'FALLÓ: un conductor creó un viaje por el panel';
+exception when insufficient_privilege then raise notice 'ok  solo la administradora crea viajes desde el panel';
+end $$;
+do $$ begin
+  perform public._tanqueo(gen_random_uuid());
+  raise exception 'FALLÓ: un conductor creó un tanqueo por el panel';
+exception when insufficient_privilege then raise notice 'ok  solo la administradora crea tanqueos desde el panel';
+end $$;
+reset role;
+select public._como('admin');
+set local role authenticated;
+select public._afirmar((select c ->> 'conductor_id' = '00000000-0000-0000-0000-0000000000f5' and c ->> 'recibe' = 'Conductor 95'
+                           and c ->> 'despachador_id' = '00000000-0000-0000-0000-0000000000f6'
+                           and c ->> 'obra_id' = '00000000-0000-0000-0000-0000000b0095' and (c ->> 'viajes_dia')::int = 0
+                          from public.contexto_oficina(public._eq('VOL-95'), public.fecha_local(now()) - 3) c),
+  'propone el conductor, la obra, quién despacha y quién recibe de ese día');
+select public._viaje('00000000-0000-0000-0000-0000000095a1', '{"hora_cargue": "08:00", "hora_descargue": "09:30"}');
+select public._viaje('00000000-0000-0000-0000-0000000095a1');
+select public._viaje('00000000-0000-0000-0000-0000000095a2');
+select public._afirmar((select count(*) = 2 and bool_and(estado = 'enviado' and hecho_por = auth.uid() and numero is not null
+                               and conductor_id = '00000000-0000-0000-0000-0000000000f5' and fecha = public.fecha_local(now()) - 3)
+                          from public.viajes_material where client_id::text like '%95a1' or client_id::text like '%95a2'),
+  'viajes de la administradora: varios al día, a nombre del conductor, con quién los hizo y sin repetirse');
+select public._afirmar((select to_char(hora_descargue at time zone 'America/Bogota', 'HH24:MI') = '09:30' and capturado_en = hora_descargue
+                          from public.viajes_material where client_id = '00000000-0000-0000-0000-0000000095a1'),
+  'las horas del viaje son las de Colombia');
+select public._falla('select public._viaje(gen_random_uuid(), ''{"hora_cargue": "10:00", "hora_descargue": "09:00"}'')', '%antes del cargue%', 'viaje: no se descarga antes de cargar');
+select public._falla('select public._viaje(gen_random_uuid(), ''{"material_otro": " "}'')', '%material%', 'viaje: pide el material');
+select public._falla('select public._viaje(gen_random_uuid(), ''{"m3": 0}'')', '%m³%', 'viaje: pide los m³');
+select public._falla('select public._viaje(gen_random_uuid(), ''{"conductor_id": "00000000-0000-0000-0000-0000000000f6"}'')', '%conductor de volqueta%', 'viaje: solo de un conductor de volqueta');
+select public._falla('select public._viaje(gen_random_uuid(), jsonb_build_object(''fecha'', public.fecha_local(now()) + 1))', '%no ha llegado%', 'viaje: ni de un día que no ha llegado');
+
+select public._tanqueo('00000000-0000-0000-0000-0000000095b1', '{"recibo": "R-95", "pagado_hyn": false}');
+select public._tanqueo('00000000-0000-0000-0000-0000000095b1');
+select public._afirmar((select estado = 'enviado' and hecho_por = auth.uid() and valor_cop = 105000 and pagado_hyn = false and numero is not null
+                               and despachado_por = '00000000-0000-0000-0000-0000000000f6' and to_char(capturado_en at time zone 'America/Bogota', 'HH24:MI') = '00:00'
+                          from public.tanqueos where client_id = '00000000-0000-0000-0000-0000000095b1'),
+  'tanqueo de la administradora: con quién lo hizo, su valor calculado y sin inventar la hora');
+select public._afirmar((select estado = 'atendida' and atendida_en >= capturado_en from public.solicitudes_combustible where client_id = '00000000-0000-0000-0000-0000000095c1'),
+  'y atiende el pedido de combustible de ese día');
+select public._falla('select public._tanqueo(gen_random_uuid(), jsonb_build_object(''fecha'', public.fecha_local(now()) - 2, ''lectura'', 4000))', '%menor que la del tanqueo anterior (5000)%', 'tanqueo: la lectura no baja');
+select public._falla('select public._tanqueo(gen_random_uuid(), jsonb_build_object(''fecha'', public.fecha_local(now()) - 4, ''lectura'', 6000))', '%mayor que la del tanqueo siguiente (5000)%', 'ni pasa la del siguiente');
+select public._falla('select public._tanqueo(gen_random_uuid(), ''{"ciudad": ""}'')', '%ciudad%', 'tanqueo: pide la ciudad');
+select public._falla('select public._tanqueo(gen_random_uuid(), ''{"precio_galon": null}'')', '%precio%', 'y el precio del galón');
+select public._tanqueo('00000000-0000-0000-0000-0000000095b2', '{"equipo_id": null, "recibo": "r-95"}');
+select public._afirmar((select equipo_id is null and lectura is null and obra_id = '00000000-0000-0000-0000-0000000b0095'
+                               and estado = 'a_revisar' and motivo_revision like 'recibo repetido%'
+                          from public.tanqueos where client_id = '00000000-0000-0000-0000-0000000095b2'),
+  'tanqueo a Bodega: con obra, sin lectura, y un recibo repetido queda a revisar');
+reset role;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f5', true);
+set local role authenticated;
+select public._afirmar((select count(*) filter (where x ->> 'hecho_en_oficina' = 'true') = 2 and count(*) filter (where x ->> 'hecho_en_oficina' = 'false') = 1
+                          from jsonb_array_elements(public.mis_reportes()) x where x ->> 'tipo' = 'viaje'),
+  'Mis reportes dice cuáles viajes se hicieron en la oficina');
+reset role;
+select public._como('admin');
+update public.parametros set valor = 'false' where clave = 'controles_admin';
+set local role authenticated;
+select public._falla('select public._viaje(gen_random_uuid())', '%apagada%', 'apagada la opción, no se crean más viajes');
+select public._falla('select public._tanqueo(gen_random_uuid())', '%apagada%', 'ni tanqueos');
+reset role;
+update public.parametros set valor = 'true' where clave = 'controles_admin';
+
+-- Días con la máquina parada: EXC-94 tuvo una falla crítica de hace 6 a hace 3 días y EXC-93 estuvo varada.
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000f7', 'op94@hyn.local'), ('00000000-0000-0000-0000-0000000000f8', 'op93@hyn.local');
+insert into public.perfiles (id, usuario, nombre, rol) values
+  ('00000000-0000-0000-0000-0000000000f7', 'op94', 'Operador 94', 'operador'), ('00000000-0000-0000-0000-0000000000f8', 'op93', 'Operador 93', 'operador');
+insert into public.equipos (codigo, tipo, unidad) values ('EXC-94', 'EXCAVADORA', 'h'), ('EXC-93', 'EXCAVADORA', 'h');
+insert into public.asignaciones (perfil_id, equipo_id, desde) values
+  ('00000000-0000-0000-0000-0000000000f7', public._eq('EXC-94'), now() - interval '20 days'),
+  ('00000000-0000-0000-0000-0000000000f8', public._eq('EXC-93'), now() - interval '20 days');
+create function public._dia(p_dias int) returns tstzrange language sql as $$
+  select tstzrange((public.fecha_local(now()) - p_dias)::timestamp at time zone 'America/Bogota',
+                   (public.fecha_local(now()) - p_dias + 1)::timestamp at time zone 'America/Bogota', '[)')
+$$;
+insert into public.novedades (origen, client_id, tipo, reportada_por, equipo_id, critico, descripcion, abierta_en, estado, cierre, orden_trabajo, mecanico_nombre, corregida_en, cerrada_en)
+values ('campo', gen_random_uuid(), 'dano', '00000000-0000-0000-0000-0000000000f7', public._eq('EXC-94'), true, 'Sin frenos', lower(public._dia(6)) + interval '9 hours', 'cerrada', 'corregida', 'OT-94', 'Mecánico', now(), lower(public._dia(3)) + interval '15 hours');
+select public._afirmar(not public.equipo_parado(public._eq('EXC-94'), public._dia(6)) and public.equipo_parado(public._eq('EXC-94'), public._dia(5))
+                   and public.equipo_parado(public._eq('EXC-94'), public._dia(4)) and not public.equipo_parado(public._eq('EXC-94'), public._dia(3)),
+  'parada: solo los días enteros; el que se dañó y el que volvió a operar se piden');
+insert into public.auditoria (tabla, registro_id, operacion, antes, despues, hecho_en) values
+  ('equipos', public._eq('EXC-93'), 'UPDATE', '{"estado_manual": "operativo"}', '{"estado_manual": "varado"}', lower(public._dia(6)) + interval '9 hours'),
+  ('equipos', public._eq('EXC-93'), 'UPDATE', '{"notas": null}', '{"notas": "x"}', lower(public._dia(5)) + interval '9 hours'),
+  ('equipos', public._eq('EXC-93'), 'UPDATE', '{"estado_manual": "varado"}', '{"estado_manual": "mantenimiento"}', lower(public._dia(4)) + interval '9 hours'),
+  ('equipos', public._eq('EXC-93'), 'UPDATE', '{"estado_manual": "mantenimiento"}', '{"estado_manual": "operativo"}', lower(public._dia(3)) + interval '9 hours');
+select public._afirmar((select array_agg(d order by d) filter (where public.equipo_parado(public._eq('EXC-93'), public._dia(d))) = array[4, 5] from generate_series(1, 7) d),
+  'parada: varada y después en mantenimiento cuenta seguido, con el estado que tenía cada día');
+select public._como('admin');
+select public._afirmar((select count(*) from jsonb_array_elements(public.controles_faltantes(public.fecha_local(now()) - 7, public.fecha_local(now()) - 1)) x where x ->> 'equipo' in ('EXC-93', 'EXC-94'))
+                     = 2 * (select count(*) from generate_series(1, 7) d where d not in (4, 5) and extract(isodow from public.fecha_local(now()) - d) < 7),
+  'los días parada no salen como controles que faltan');
+select public._afirmar(public.dias_parados(array['EXC-93'], public.fecha_local(now()) - 7, public.fecha_local(now()) + 7)
+                     = (select coalesce(jsonb_agg(jsonb_build_object('equipo', 'EXC-93', 'fecha', f) order by f), '[]')
+                          from (select public.fecha_local(now()) - d as f from unnest(array[4, 5]) d) x where extract(isodow from f) < 7),
+  'dias_parados: solo los de las máquinas pedidas, de lunes a sábado');
+select public._como('op1');
+do $$ begin perform public.dias_parados(array['EXC-93'], current_date - 7, current_date); raise exception 'FALLÓ: un operador vio los días parada';
+exception when insufficient_privilege then raise notice 'ok  los días parada solo los ve la administradora'; end $$;
+select public._como('admin');
+select public._afirmar(public.tablero_hoy() -> 'sin_control_diario' @> '[{"equipo": "EXC-93"}]', 'Hoy pide el control de una máquina que opera');
+insert into public.novedades (origen, client_id, tipo, reportada_por, equipo_id, critico, descripcion, abierta_en)
+values ('campo', gen_random_uuid(), 'dano', '00000000-0000-0000-0000-0000000000f8', public._eq('EXC-93'), true, 'Sin frenos', now() - interval '2 days');
+select public._afirmar(not public.tablero_hoy() -> 'sin_control_diario' @> '[{"equipo": "EXC-93"}]', 'y no el de una que lleva parada todo el día');
+
 -- Permisos: sin sesión no se llama ninguna función, tampoco las que se creen después.
 create function public._nueva() returns int language sql as 'select 1';
 select public._afirmar((select coalesce(string_agg(p.proname, ', '), '') = '' from pg_proc p

@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { avisosDe, MAX_RECIBOS, TIPOS, type diasSinReporte, type Recibo, type TipoRecibo } from './comprobantes';
+import { avisosDe, conFirmasDePanel, MAX_RECIBOS, TIPOS, type diasSinReporte, type Recibo, type TipoRecibo } from './comprobantes';
 import { traerImagenes, traerSoportes } from './consulta';
 import simbolo from './simbolo.png';
 import { armarWord } from './word';
@@ -9,7 +9,7 @@ async function descargar(recibos: Recibo[], soportes: Awaited<ReturnType<typeof 
   const imagenes = await traerImagenes(recibos, soportes.firmas, (k, total) => avance(total === 0 ? '' : `Trayendo firmas: ${k} de ${total}`));
   avance('Armando el Word…');
   const logo = new Uint8Array(await (await fetch(simbolo)).arrayBuffer());
-  const [{ Packer }, documento] = await Promise.all([import('docx'), armarWord(recibos, soportes.corregidos, imagenes, logo)]);
+  const [{ Packer }, documento] = await Promise.all([import('docx'), armarWord(conFirmasDePanel(recibos, soportes.enPanel), soportes.corregidos, imagenes, logo)]);
   const enlace = document.createElement('a');
   enlace.href = URL.createObjectURL(await Packer.toBlob(documento));
   enlace.download = archivo;

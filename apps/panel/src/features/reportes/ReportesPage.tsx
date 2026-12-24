@@ -15,6 +15,7 @@ import { traerPaginaViajes, traerTodoViajes, type ViajeFila } from '../viajes/co
 import { descargarExcelViajes } from '../viajes/excel';
 import { TablaViajes } from '../viajes/TablaViajes';
 import { ControlesFaltantes } from '../faltantes/ControlesFaltantes';
+import { CrearReporte } from '../crear/CrearReporte';
 import { PedidosCorreccion } from '../pedidos/PedidosCorreccion';
 import { PedidosCombustible } from '../tanqueos/PedidosCombustible';
 import { traerPaginaTanqueos, traerTodoTanqueos, type TanqueoFila } from '../tanqueos/consulta';
@@ -133,6 +134,8 @@ export function ReportesPage() {
         <PedidosCorreccion />
         <PedidosCombustible />
         {!esPreop && !esViajes && !esTanqueos && <ControlesFaltantes />}
+        {esViajes && <CrearReporte key="viaje" tipo="viaje" />}
+        {esTanqueos && <CrearReporte key="tanqueo" tipo="tanqueo" />}
         {/*
           Filtros a la izquierda (los que dependen del tipo van al final) y
           acciones en un bloque fijo a la derecha: los botones no se mueven
