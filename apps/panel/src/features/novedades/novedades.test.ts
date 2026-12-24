@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { cierreSchema } from './cierre';
-import { agruparPorEquipo, textoAntiguedad, textoPlazo, textoReportadaPor, type Novedad } from './novedades';
+import { diaSiguiente, filtrosAUrl, filtrosDesdeUrl, resultadoDe, textoDecision, textoOrigen, tituloNovedad } from './historial';
+import { agruparPorEquipo, porDecidir, textoAntiguedad, textoPlazo, textoReportadaPor, type Novedad } from './novedades';
 
 const nov = (p: Partial<Novedad> & { equipo: Novedad['equipo'] }): Novedad =>
   ({
     id: Math.random().toString(),
+    origen: 'preoperacional',
     critico: false,
     descripcion: null,
     abierta_en: '2026-12-07T10:00:00Z',
@@ -73,5 +75,37 @@ describe('textoReportadaPor', () => {
 
   it('sin datos del operador (RLS o dato viejo) no muestra nada', () => {
     expect(textoReportadaPor({ apertura: null, ultimo: null } as unknown as Parameters<typeof textoReportadaPor>[0])).toBe('');
+  });
+});
+
+describe('HU-41: novedades de campo', () => {
+  const ope = { id: 'e3', codigo: 'MN-1', tipo: 'MN', estado: 'operativo' as const };
+  const campo = nov({ equipo: ope, origen: 'campo', tipo: 'dano', descripcion: 'Manguera rota', item: null, reporta: { nombre: 'Fredy Pérez' } });
+
+  it('las que esperan decisión van después de los No apto y antes de los demás', () => {
+    const g = agruparPorEquipo([nov({ equipo: exc }), campo, nov({ equipo: vol, critico: true })]);
+    expect(g.map((x) => x.codigo)).toEqual(['VOL-1', 'MN-1', 'EXC-1']);
+    expect([porDecidir(campo), porDecidir({ ...campo, critico: true }), porDecidir(nov({ equipo: exc }))]).toEqual([true, false, false]);
+  });
+
+  it('dice qué pasó, de dónde viene y quién la reportó', () => {
+    expect(tituloNovedad(campo)).toBe('Manguera rota');
+    expect(tituloNovedad(nov({ equipo: exc }))).toBe('1. x');
+    expect(textoOrigen(campo)).toBe('Daño');
+    expect(textoReportadaPor(campo)).toBe('Reportó Fredy Pérez');
+  });
+
+  it('resultado y decisión', () => {
+    expect(resultadoDe({ estado: 'abierta', cierre: null })).toBe('abierta');
+    expect(resultadoDe({ estado: 'cerrada', cierre: 'descartada' })).toBe('descartada');
+    expect(textoDecision({ nota_cierre: 'Ya abrieron', orden_trabajo: null, mecanico_nombre: null })).toBe('Ya abrieron');
+    expect(textoDecision({ nota_cierre: null, orden_trabajo: 'OT-4', mecanico_nombre: 'Luis' })).toBe('Orden de trabajo OT-4 · Luis');
+  });
+
+  it('los filtros del historial viajan en la URL; un valor raro se descarta', () => {
+    const f = filtrosDesdeUrl(new URLSearchParams('vista=historial&resultado=resuelta&origen=x&desde=2026-12-20&hasta=2026-12-01&pagina=2'));
+    expect(f).toMatchObject({ resultado: 'resuelta', origen: undefined, desde: '2026-12-01', hasta: '2026-12-20', pagina: 2 });
+    expect(filtrosAUrl(f, f.pagina).toString()).toBe('vista=historial&resultado=resuelta&desde=2026-12-01&hasta=2026-12-20&pagina=2');
+    expect(diaSiguiente('2026-12-31')).toBe('2027-01-01');
   });
 });

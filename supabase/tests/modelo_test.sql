@@ -1425,6 +1425,11 @@ create function public._cuenta(p_id text, p_renglones jsonb) returns jsonb langu
                             'obra_id', obra, 'desde', desde, 'hasta', hasta, 'renglones', p_renglones) from _cc
 $$;
 grant execute on function public._cuenta(text, jsonb) to authenticated;
+create function public._combustible(p_valor numeric, variadic p_n text[]) returns jsonb language sql stable as $$
+  select jsonb_build_object('tipo', 'combustible', 'equipo_id', public._eq('EXC-01'), 'cantidad', 30.5, 'valor', p_valor,
+                            'ids', (select jsonb_agg('00000000-0000-0000-0000-0000000036' || n) from unnest(p_n) n))
+$$;
+grant execute on function public._combustible(numeric, text[]) to authenticated;
 insert into public.reportes_diarios (id, client_id, operador_id, equipo_id, obra_id, fecha, lectura_inicial, lectura_final, hubo_standby, recibo, capturado_en)
 select ('00000000-0000-0000-0000-0000000036' || n)::uuid, ('00000000-0000-0000-0000-0000000036' || n)::uuid,
        '00000000-0000-0000-0000-000000000001', public._eq('EXC-01'), obra, desde + n - 10, 0, 1, false, '36' || n, now() - interval '60 days'
@@ -1440,6 +1445,14 @@ update public.reportes_diarios r set equipo_id = public._eq('EXC-01'), obra_id =
 update public.reportes_diarios set lectura_inicial = 100 where id::text like '00000000-0000-0000-0000-00000000361%';
 update public.viajes_material v set equipo_id = public._eq('VOL-01'), obra_id = c.obra, fecha = c.desde, estado = 'enviado', motivo_revision = null
   from _cc c where v.id::text like '00000000-0000-0000-0000-00000000362%';
+insert into public.tanqueos (id, client_id, despachado_por, equipo_id, obra_id, fecha, combustible, galones, precio_galon, ciudad, capturado_en)
+select ('00000000-0000-0000-0000-0000000036' || n)::uuid, ('00000000-0000-0000-0000-0000000036' || n)::uuid,
+       '00000000-0000-0000-0000-000000000001', public._eq('EXC-01'), obra, desde, 'ACPM', 10, 10000, 'Cartagena', now() - interval '60 days' + n * interval '1 minute'
+  from _cc, generate_series(30, 33) n;
+update public.tanqueos t set equipo_id = case when v.n < 33 then public._eq('EXC-01') end, obra_id = c.obra, fecha = c.desde, estado = 'enviado',
+       motivo_revision = null, galones = v.g, precio_galon = v.p, valor_cop = null
+  from _cc c, (values (30, 10.5, 10000), (31, 20, 11000), (32, 5, null), (33, 8, 10000)) v (n, g, p)
+ where t.id = ('00000000-0000-0000-0000-0000000036' || v.n)::uuid;
 
 select public._como('admin');
 set local role authenticated;
@@ -1469,15 +1482,10 @@ select public._afirmar((select count(*) = 5 from (select 1 from public.reportes_
   'sus reportes quedan marcados como cobrados');
 select public._afirmar((select valor = 250000 from public.tarifas_viaje where origen = 'ARROYO HONDO' and destino = 'ACOPIO'),
   'el valor del recorrido se recuerda para la próxima');
-select public._afirmar((select jsonb_array_length(public.cobro_pendiente(desde, hasta, obra) -> 'renglones') = 1
-                               and (public.cobro_pendiente(desde, hasta, obra) ->> 'ya_cobrados')::int = 5 from _cc),
-  'lo cobrado ya no sale por cobrar, y se dice cuántos son');
-do $$ begin
-  perform public.crear_cuenta_cobro(public._cuenta('02', jsonb_build_array((select j -> 'renglones' -> 0 from _cp))));
-  raise exception 'FALLÓ: se cobró dos veces';
-exception when others then
-  perform public._afirmar(sqlerrm like 'Los reportes cambiaron%', 'el mismo reporte no se cobra dos veces');
-end $$;
+select public._afirmar((select jsonb_array_length(public.cobro_pendiente(desde, hasta, obra) -> 'renglones') = 3
+                               and public.cobro_pendiente(desde, hasta, obra) -> 'en_otras_cuentas'
+                                   = '[{"id": "00000000-0000-0000-0000-000000003701", "numero": 41, "reportes": 5}]' from _cc),
+  'lo cobrado se puede volver a cobrar, y se dice en qué cuenta va');
 do $$ begin
   perform public.crear_cuenta_cobro(public._cuenta('02', (select jsonb_build_array(r, r) from (select (j -> 'renglones' -> 2) || '{"valor_unitario": 1}' r from _cp) x)));
   raise exception 'FALLÓ: un reporte en dos renglones';
@@ -1503,9 +1511,63 @@ do $$ begin
 exception when insufficient_privilege then
   perform public._afirmar(true, 'una cuenta cerrada no se edita');
 end $$;
+-- Se escoge uno por uno: un control de tres, y dos tanqueos con precios distintos.
+select public._afirmar((select jsonb_array_length(j -> 'tanqueos') = 2 and jsonb_array_length(j -> 'tanqueos' -> 0 -> 'detalle') = 3
+                               and (j -> 'tanqueos' -> 0 -> 'detalle' -> 0 ->> 'valor')::numeric = 105000
+                               and j -> 'tanqueos' -> 1 ->> 'codigo' is null and jsonb_array_length(j -> 'renglones' -> 0 -> 'detalle') = 3 from _cp),
+  'los tanqueos salen aparte, por máquina y Bodega, y cada renglón trae sus reportes');
+do $$ begin
+  perform public.crear_cuenta_cobro(public._cuenta('02', jsonb_build_array(public._combustible(1, '30', '31'))));
+  raise exception 'FALLÓ: valor de combustible inventado';
+exception when others then
+  perform public._afirmar(sqlerrm like 'Los tanqueos cambiaron%', 'el valor del combustible lo suma el servidor');
+end $$;
+do $$ begin
+  perform public.crear_cuenta_cobro(public._cuenta('02', jsonb_build_array(public._combustible(325000, '30', '31', '32'))));
+  raise exception 'FALLÓ: se cobró un tanqueo sin precio';
+exception when others then
+  perform public._afirmar(sqlerrm like 'Los tanqueos cambiaron%', 'un tanqueo sin precio no se cobra');
+end $$;
+savepoint escoger;
+select public.crear_cuenta_cobro(public._cuenta('08', jsonb_build_array(
+  (select (j -> 'renglones' -> 0) || jsonb_build_object('cantidad', 8.5, 'ids', '["00000000-0000-0000-0000-000000003611"]'::jsonb) from _cp),
+  public._combustible(325000, '30', '31'),
+  '{"tipo": "combustible", "equipo_id": null, "cantidad": 8, "valor": 80000, "ids": ["00000000-0000-0000-0000-000000003633"]}'::jsonb)));
+select public._afirmar((select total = 8.5 * 150000 + 325000 + 80000 and cardinality(reportes) = 4
+                               and jsonb_typeof(renglones -> 1 -> 'valor_unitario') = 'null' and (renglones -> 2 ->> 'valor_unitario')::numeric = 10000
+                               and renglones -> 2 ->> 'descripcion' = 'Combustible para Bodega'
+                          from public.cuentas_cobro where numero = 42)
+                   and (select public.cobro_pendiente(desde, hasta, obra) -> 'tanqueos' -> 0 -> 'detalle' -> 0 -> 'cuentas' = '[42]' from _cc),
+  'solo se cobra lo marcado, y los tanqueos suman con su valor');
+select public.corregir_reporte('tanqueos', '00000000-0000-0000-0000-000000003630', '{"pagado_hyn": true}', 'Lo pagó H&N');
+do $$ begin
+  perform public.corregir_reporte('tanqueos', '00000000-0000-0000-0000-000000003630', '{"galones": 12}', 'Galones mal');
+  raise exception 'FALLÓ: se corrigió un tanqueo cobrado';
+exception when others then
+  perform public._afirmar(sqlerrm like '%cuenta de cobro N.º 42%', 'un tanqueo cobrado no cambia de valor sin anular la cuenta');
+end $$;
+select public.anular_cuenta_cobro('00000000-0000-0000-0000-000000003708', 'Era una prueba');
+select public.corregir_reporte('tanqueos', '00000000-0000-0000-0000-000000003630', '{"galones": 12}', 'Galones mal');
+select public._afirmar((select count(*) = 0 from public.tanqueos where cuenta_id is not null), 'al anularla, los tanqueos quedan libres');
+rollback to savepoint escoger;
+-- Las horas también van en una segunda cuenta; la primera no las pierde.
+select public.crear_cuenta_cobro(public._cuenta('09', jsonb_build_array((select j -> 'renglones' -> 0 from _cp))));
+select public._afirmar((select cardinality(reportes) = 5 from public.cuentas_cobro where numero = 41)
+                   and (select cardinality(reportes) = 3 and total = 2175000 from public.cuentas_cobro where numero = 42)
+                   and (select jsonb_array_length(public.cobro_pendiente(desde, hasta, obra) -> 'en_otras_cuentas') = 2 from _cc),
+  'el mismo reporte va en dos cuentas y ninguna lo pierde');
+select public.anular_cuenta_cobro('00000000-0000-0000-0000-000000003709', 'Era una prueba');
+do $$ begin
+  perform public.corregir_reporte('reportes_diarios', '00000000-0000-0000-0000-000000003611', '{"lectura_final": 120}', 'Lectura mal');
+  raise exception 'FALLÓ: se corrigió un reporte que sigue en otra cuenta';
+exception when others then
+  perform public._afirmar(sqlerrm like '%cuenta de cobro N.º 41%', 'al anular la segunda, sigue protegido por la primera');
+end $$;
 select public.anular_cuenta_cobro('00000000-0000-0000-0000-000000003701', 'Faltó un viaje');
 select public._afirmar((select jsonb_array_length(public.cobro_pendiente(desde, hasta, obra) -> 'renglones') = 3
-                               and (public.cobro_pendiente(desde, hasta, obra) ->> 'siguiente')::int = 42 from _cc),
+                               and (public.cobro_pendiente(desde, hasta, obra) ->> 'siguiente')::int = 43
+                               and public.cobro_pendiente(desde, hasta, obra) -> 'en_otras_cuentas' = '[]' from _cc)
+                   and (select count(*) = 0 from public.reportes_diarios where cuenta_id is not null),
   'al anularla sus reportes quedan libres y el número no se repite');
 select public._afirmar((select (public.cobro_pendiente(desde, hasta, obra) -> 'renglones' -> 1 ->> 'valor_unitario')::numeric = 250000 from _cc),
   'el próximo cobro del recorrido ya trae su valor');
@@ -1780,6 +1842,40 @@ select public._afirmar((select count(*) = (select count(*) from public.reportes_
                           from jsonb_array_elements(public.mis_reportes()) x where x ->> 'tipo' = 'control_diario'),
   'HU-40: el operador ve todos sus controles, también los de otros días');
 reset role;
+
+-- Firmas en Mis reportes: cuáles faltan, y ver la que se hizo en el panel.
+select public._afirmar((select bool_and(jsonb_array_length(x -> 'firmas') = case x ->> 'tipo' when 'preoperacional' then 1 else 2 end)
+                          from (select public._como('op1')) s, jsonb_array_elements(public.mis_reportes()) x),
+  'mis reportes dice las firmas que lleva cada tipo');
+do $$
+declare
+  v public.reportes_diarios;
+  v_adj uuid := gen_random_uuid();
+  v_firmas jsonb;
+begin
+  perform public._como('op1');
+  select * into v from public.reportes_diarios
+   where operador_id = auth.uid() and fecha >= current_date - 60 and not exists (
+     select 1 from public.adjuntos where entidad_client_id = client_id and categoria = 'firma') limit 1;
+  update public.reportes_diarios set representante_nombre = 'Ing. Prueba', representante_firmado_en = now() where id = v.id;
+  select x -> 'firmas' into v_firmas from jsonb_array_elements(public.mis_reportes()) x where (x ->> 'client_id')::uuid = v.client_id;
+  perform public._afirmar(v_firmas -> 1 ->> 'firmado' = 'true' and v_firmas -> 1 ->> 'nombre' = 'Ing. Prueba' and v_firmas -> 1 ->> 'adjunto_id' is null,
+    'firmó la obra aunque la imagen no haya llegado');
+  insert into public.adjuntos (id, entidad, entidad_client_id, categoria, orden, proveedor, ruta_storage, mime, subido_por)
+  values (v_adj, 'reporte_diario', v.client_id, 'firma', 2, 'supabase', 'prueba/firma.png', 'image/png',
+          (select id from public.perfiles where rol = 'admin' limit 1));
+  select x -> 'firmas' into v_firmas from jsonb_array_elements(public.mis_reportes()) x where (x ->> 'client_id')::uuid = v.client_id;
+  perform public._afirmar((v_firmas -> 1 ->> 'adjunto_id')::uuid = v_adj, 'mis reportes trae la imagen de la firma');
+  set local role authenticated;
+  perform public._afirmar(exists (select 1 from public.adjuntos where id = v_adj), 'el operador ve la firma que se hizo en el panel');
+  reset role;
+  perform public._como('op2');
+  set local role authenticated;
+  perform public._afirmar(not exists (select 1 from public.adjuntos where id = v_adj), 'otro operador no ve esa firma');
+  reset role;
+  delete from public.adjuntos where id = v_adj;
+  update public.reportes_diarios set representante_nombre = v.representante_nombre, representante_firmado_en = v.representante_firmado_en where id = v.id;
+end $$;
 select public._como('volq');
 set local role authenticated;
 insert into _suyos select 'volq', x ->> 'tipo', (x ->> 'client_id')::uuid, (x ->> 'fecha')::date
@@ -1888,6 +1984,100 @@ begin
   perform public._afirmar((select count(*) = 2 from public.cambios_reporte('reportes_diarios', v) where motivo = 'Firma en la pantalla del panel'),
     'las dos firmas del panel quedan en el historial');
 end $$;
+-- HU-41: novedades que reporta la persona de campo -------------------------------------------
+reset role;
+insert into public.equipos (codigo, tipo, unidad, estado_manual) select 'EXC-41', tipo, unidad, 'operativo' from public.equipos where codigo = 'EXC-01';
+select public._como('admin');
+select public.asignar('00000000-0000-0000-0000-000000000002', (select id from public.obras where activa order by nombre limit 1),
+                      public._eq('EXC-41'), now() - interval '2 hours');
+select public._como('op2');
+set local role authenticated;
+create temp table _nov as select public.reportar_novedad(jsonb_build_object('client_id', '00000000-0000-0000-0000-000000005001',
+  'equipo_id', public._eq('EXC-01'), 'tipo', 'dano', 'descripcion', ' Se rompió una manguera ', 'capturado_en', now() - interval '1 hour')) r;
+select public._afirmar((public.reportar_novedad('{"client_id": "00000000-0000-0000-0000-000000005001", "tipo": "dano", "descripcion": "otra"}') ->> 'duplicado')::boolean,
+  'reenviar una novedad no duplica');
+select public.reportar_novedad(jsonb_build_object('client_id', '00000000-0000-0000-0000-000000005002', 'tipo', 'raro', 'descripcion', '  ',
+  'capturado_en', now() + interval '3 days'));
+select public._afirmar(jsonb_array_length(public.mis_novedades() -> 'novedades') = 2 and public.mis_novedades() ->> 'bloqueo' is null,
+  'la persona ve sus novedades y reportar no bloquea');
+select public._afirmar((select count(*) = 0 from public.novedades), 'la persona de campo no lee la tabla directamente');
+do $$ begin
+  perform public.bloquear_por_novedad((select (r ->> 'id')::uuid from _nov));
+  raise exception 'FALLÓ: un operador bloqueó';
+exception when insufficient_privilege then perform public._afirmar(true, 'solo la administradora bloquea'); end $$;
+do $$ begin
+  perform public.resolver_novedad((select (r ->> 'id')::uuid from _nov), 'descartada', 'no');
+  raise exception 'FALLÓ: un operador descartó';
+exception when insufficient_privilege then perform public._afirmar(true, 'solo la administradora resuelve o descarta'); end $$;
+select public._como('op1');
+do $$ begin
+  perform public.reportar_novedad('{"client_id": "00000000-0000-0000-0000-000000005001", "descripcion": "x"}');
+  raise exception 'FALLÓ: usó la novedad de otro';
+exception when insufficient_privilege then perform public._afirmar(true, 'nadie reenvía la novedad de otra persona'); end $$;
+select public._afirmar(public.mis_novedades() -> 'novedades' = '[]', 'nadie ve las novedades de otra persona');
+reset role;
+select public._afirmar((select equipo_id = public._eq('EXC-41') and descripcion = 'Se rompió una manguera' and not critico and vence_en is null
+                               and obra_id is not null and reportada_por = '00000000-0000-0000-0000-000000000002'
+                          from public.novedades where client_id = '00000000-0000-0000-0000-000000005001'),
+  'la máquina, la obra y la persona las pone el servidor');
+select public._afirmar((select descripcion = 'Sin descripción' and tipo = 'inconveniente' and abierta_en <= now()
+                          from public.novedades where client_id = '00000000-0000-0000-0000-000000005002'),
+  'una novedad incompleta o con la hora adelantada también entra');
+select public._afirmar((select count(*) = 2 from public.alertas where tipo = 'novedad_campo' and equipo_id = public._eq('EXC-41') and vista_en is null),
+  'cada novedad avisa una sola vez');
+select public.recalcular_estado_equipo(public._eq('EXC-41'));
+select public._afirmar((select estado = 'operativo' from public.equipos where codigo = 'EXC-41'), 'reportar no cambia el estado de la máquina');
+select public._como('admin');
+set local role authenticated;
+select public._afirmar(exists (select 1 from jsonb_array_elements(public.tablero_hoy() -> 'novedades' -> 'lista') x where x ->> 'item' = 'Se rompió una manguera'),
+  'el tablero de hoy muestra las de campo');
+reset role;
+select public._afirmar(exists (select 1 from public.resumen_r2_novedades_abiertas(current_date, current_date, 1) where tipo = 'Reportada en campo'),
+  'el resumen de novedades abiertas también');
+set local role authenticated;
+do $$
+declare
+  v uuid := (select (r ->> 'id')::uuid from _nov);
+  w uuid := (select id from public.novedades where client_id = '00000000-0000-0000-0000-000000005002');
+begin
+  begin
+    perform public.resolver_novedad(w, 'descartada', '  ');
+    raise exception 'FALLÓ: descartó sin motivo';
+  exception when others then perform public._afirmar(sqlerrm like 'Escriba qué se hizo%', 'descartar pide el motivo'); end;
+  perform public.resolver_novedad(w, 'descartada', ' Era una prueba ');
+  perform public._afirmar((select estado = 'cerrada' and cierre = 'descartada' and nota_cierre = 'Era una prueba' and cerrada_por = auth.uid()
+                             from public.novedades where id = w), 'descartar no borra: queda con motivo y quién');
+  perform public._afirmar((select vista_en is not null from public.alertas where novedad_id = w), 'al decidir, la alerta queda vista');
+  begin
+    perform public.resolver_novedad(w, 'resuelta', 'otra vez');
+    raise exception 'FALLÓ: cerró dos veces';
+  exception when others then perform public._afirmar(sqlerrm like '%ya cerrada', 'una cerrada no se vuelve a cerrar'); end;
+  perform public.bloquear_por_novedad(v);
+  perform public._afirmar((select estado = 'no_apto' from public.equipos where codigo = 'EXC-41'), 'bloquear deja la máquina No apta');
+  begin
+    perform public.resolver_novedad(v, 'descartada', 'no era nada');
+    raise exception 'FALLÓ: descartó una bloqueada';
+  exception when others then perform public._afirmar(sqlerrm like '%bloqueada: libérela%', 'una bloqueada solo se libera con orden de trabajo'); end;
+end $$;
+select public._como('op2');
+select public._afirmar(public.mis_novedades() -> 'bloqueo' ->> 'motivo' = 'Se rompió una manguera'
+                       and public.mis_novedades() -> 'novedades' @> '[{"resultado": "bloqueada"}, {"resultado": "descartada", "nota_cierre": "Era una prueba"}]',
+  'la persona ve el bloqueo y qué decidió la administradora');
+select public._como('admin');
+select public._afirmar(public.liberar_equipo(public._eq('EXC-41'), 'OT-41', 'Mecánico') = 1, 'se libera como cualquier No apto');
+select public._afirmar((select estado = 'operativo' from public.equipos where codigo = 'EXC-41')
+                       and (select cierre = 'corregida' and orden_trabajo = 'OT-41' from public.novedades where client_id = '00000000-0000-0000-0000-000000005001'),
+  'liberada: la máquina vuelve a operar y la novedad queda en el registro');
+select public._como('op2');
+select public._afirmar(public.mis_novedades() ->> 'bloqueo' is null, 'la persona deja de ver el bloqueo');
+select public._como('admin');
+do $$ begin
+  perform public.resolver_novedad((select id from public.novedades where origen = 'preoperacional' and estado = 'abierta' limit 1), 'descartada', 'x');
+  raise exception 'FALLÓ: descartó una del preoperacional';
+exception when others then
+  perform public._afirmar(sqlerrm like '%orden de trabajo' or sqlerrm like '%inexistente%', 'una del preoperacional no se descarta'); end $$;
+reset role;
+
 -- Permisos: sin sesión no se llama ninguna función, tampoco las que se creen después.
 create function public._nueva() returns int language sql as 'select 1';
 select public._afirmar((select coalesce(string_agg(p.proname, ', '), '') = '' from pg_proc p

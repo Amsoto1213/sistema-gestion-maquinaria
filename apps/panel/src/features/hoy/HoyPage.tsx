@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Lista } from '../marco/Lista';
 import { traerObras } from '../catalogos/catalogos';
 import { FilaClic } from '../marco/Fila';
 import { ESTADOS_EQUIPO } from '../novedades/novedades';
@@ -76,7 +77,7 @@ export function HoyPage() {
         </div>
         <label className="shrink-0 text-sm">
           Obra
-          <select
+          <Lista
             className={`${entrada} block w-56`}
             value={obra}
             onChange={(e) => setParams(e.target.value ? new URLSearchParams({ obra: e.target.value }) : new URLSearchParams())}
@@ -89,7 +90,7 @@ export function HoyPage() {
                   {o.nombre}
                 </option>
               ))}
-          </select>
+          </Lista>
         </label>
       </div>
 

@@ -5,11 +5,34 @@ import type { Celda } from '../reportes/excel';
 import { fechaCorta, textoRecibo } from '../reportes/formato';
 
 /** HU-36: cuentas de cobro. Lo que se cobra lo suma y lo congela el servidor. */
+export type ReportePendiente = {
+  id: string;
+  fecha: string;
+  recibo: string | null;
+  numero: number;
+  cantidad: number;
+  a_revisar: boolean;
+  /** Números de las cuentas sin anular en las que ya va. */
+  cuentas: number[];
+  // Horas
+  inicial?: number;
+  final?: number;
+  standby?: boolean;
+  // Viajes
+  material?: string | null;
+  m3?: number;
+  // Tanqueos: sin valor no se puede cobrar.
+  combustible?: string;
+  precio?: number | null;
+  valor?: number | null;
+  pagado_hyn?: boolean | null;
+};
 export type Pendiente = {
-  tipo: 'horas' | 'viajes';
-  equipo_id: string;
-  codigo: string;
-  equipo: string;
+  tipo: 'horas' | 'viajes' | 'combustible';
+  /** Los tres vacíos: combustible para Bodega. */
+  equipo_id: string | null;
+  codigo: string | null;
+  equipo: string | null;
   origen: string | null;
   destino: string | null;
   cantidad: number;
@@ -18,11 +41,15 @@ export type Pendiente = {
   standby: number;
   a_revisar: number;
   ids: string[];
+  detalle: ReportePendiente[];
 };
 export type Combustible = { tanqueos: number; galones: number; valor: number; pagado_hyn: number; sin_marcar: number };
 export type PorCobrar = {
   renglones: Pendiente[];
-  ya_cobrados: number;
+  /** Combustible por máquina o Bodega. Solo se cobra lo que ella marque. */
+  tanqueos: Pendiente[];
+  /** Cuentas sin anular que ya llevan alguno de estos reportes. Solo para avisar. */
+  en_otras_cuentas: { id: string; numero: number; reportes: number }[];
   sin_horas: number;
   combustible: Combustible;
   siguiente: number;
@@ -45,7 +72,7 @@ export async function traerPendiente(f: FiltrosGeneral): Promise<PorCobrar> {
 export const claveDe = (r: Pendiente) => [r.tipo, r.equipo_id, r.origen, r.destino].join('|');
 
 export const descripcionDe = (r: Pendiente) =>
-  r.tipo === 'horas' ? `Horas de ${r.equipo} ${r.codigo}` : `Viajes de ${r.equipo} ${r.codigo}: ${r.origen} a ${r.destino}`;
+  r.tipo === 'combustible' ? (r.codigo ? `Combustible de ${r.equipo} ${r.codigo}` : 'Combustible para Bodega') : r.tipo === 'horas' ? `Horas de ${r.equipo} ${r.codigo}` : `Viajes de ${r.equipo} ${r.codigo}: ${r.origen} a ${r.destino}`;
 
 /** '150.000', '150000' o '$ 150.000' → 150000. Son pesos: sin decimales. */
 export function leerPesos(texto: string): number | null {
@@ -70,8 +97,8 @@ export type Borrador = {
   numero: string;
   /** Valor unitario escrito, por clave de renglón. */
   valores: Record<string, string>;
-  /** Claves de los renglones que no van en esta cuenta. */
-  fuera: string[];
+  /** id de cada control, viaje o tanqueo que va en esta cuenta. */
+  marcados: ReadonlySet<string>;
   otros: Otro[];
 };
 
@@ -81,10 +108,25 @@ export const valorTexto = (r: Pendiente, b: Borrador) =>
 export const subtotal = (cantidad: number | null, valor: number | null) =>
   cantidad === null || valor === null ? null : Math.round(cantidad * valor);
 
+/** Un tanqueo sin precio no tiene qué cobrar. */
+export const sePuedeCobrar = (r: Pendiente, d: ReportePendiente) => r.tipo !== 'combustible' || (d.valor ?? 0) > 0;
+
+/** Al abrir van las horas y los viajes; los tanqueos los marca ella. */
+export const marcadosAlAbrir = (p: PorCobrar): ReadonlySet<string> => new Set(p.renglones.flatMap((r) => r.ids));
+
+/** Lo marcado de un renglón: cuántos, cuánto suman y cuánto valen. */
+export function marcadoDe(r: Pendiente, b: Borrador) {
+  const van = r.detalle.filter((d) => b.marcados.has(d.id));
+  // Milésimas: sumar decimales deja colas (0,1 + 0,2) y el servidor compara exacto.
+  const cantidad = Math.round(van.reduce((s, d) => s + Number(d.cantidad), 0) * 1000) / 1000;
+  const valor = r.tipo === 'combustible'
+    ? van.reduce((s, d) => s + Number(d.valor ?? 0), 0)
+    : subtotal(cantidad, leerPesos(valorTexto(r, b)));
+  return { van, cantidad, valor };
+}
+
 export function totalBorrador(pendientes: Pendiente[], b: Borrador): number {
-  const reportes = pendientes
-    .filter((r) => !b.fuera.includes(claveDe(r)))
-    .map((r) => subtotal(r.cantidad, leerPesos(valorTexto(r, b))));
+  const reportes = pendientes.map((r) => marcadoDe(r, b).valor);
   const otros = b.otros.map((o) => subtotal(leerCantidad(o.cantidad), leerPesos(o.valor)));
   return [...reportes, ...otros].reduce<number>((s, v) => s + (v ?? 0), 0);
 }
@@ -95,13 +137,19 @@ export function armarCuenta(id: string, f: FiltrosGeneral, p: PorCobrar, b: Borr
   if (b.cobrar_a.trim() === '') return error('Escriba a quién se le cobra.');
   if (p.primera && !/^[1-9]\d{0,8}$/.test(b.numero.trim())) return error('El número de la cuenta debe ser un número entero.');
   const renglones: Record<string, unknown>[] = [];
-  for (const r of p.renglones) {
-    if (b.fuera.includes(claveDe(r))) continue;
+  for (const r of [...p.renglones, ...p.tanqueos]) {
+    const m = marcadoDe(r, b);
+    if (m.van.length === 0) continue;
+    const ids = m.van.map((d) => d.id);
+    if (r.tipo === 'combustible') {
+      renglones.push({ tipo: r.tipo, equipo_id: r.equipo_id, cantidad: m.cantidad, valor: m.valor, ids });
+      continue;
+    }
     const valor = leerPesos(valorTexto(r, b));
     if (valor === null) return error(`Revise el valor de ${descripcionDe(r)}, o quítelo de la cuenta.`);
     renglones.push({
       tipo: r.tipo, equipo_id: r.equipo_id, origen: r.origen, destino: r.destino,
-      cantidad: r.cantidad, valor_unitario: valor, ids: r.ids,
+      cantidad: m.cantidad, valor_unitario: valor, ids,
     });
   }
   for (const o of b.otros) {
@@ -110,7 +158,7 @@ export function armarCuenta(id: string, f: FiltrosGeneral, p: PorCobrar, b: Borr
       return error('Complete la descripción, la cantidad y el valor de cada renglón agregado.');
     renglones.push({ tipo: 'otro', descripcion: o.descripcion.trim(), cantidad, valor_unitario: valor });
   }
-  if (renglones.length === 0) return error('La cuenta no tiene nada que cobrar.');
+  if (renglones.length === 0) return error('Marque al menos un reporte para cobrar.');
   return {
     ok: true as const,
     cuenta: {
@@ -145,14 +193,18 @@ export type DetalleReporte = {
   standby?: boolean;
   material?: string | null;
   m3?: number;
+  combustible?: string;
+  precio?: number | null;
+  valor?: number;
 };
 export type Renglon = {
-  tipo: 'horas' | 'viajes' | 'otro';
+  tipo: 'horas' | 'viajes' | 'combustible' | 'otro';
   descripcion: string;
   codigo?: string;
   cantidad: number;
   unidad: string;
-  valor_unitario: number;
+  /** Vacío si los tanqueos tienen precios distintos. */
+  valor_unitario: number | null;
   valor: number;
   detalle: DetalleReporte[];
 };
@@ -171,10 +223,11 @@ export async function traerCuentas(): Promise<Cuenta[]> {
   return data as unknown as Cuenta[];
 }
 
-export async function traerCuenta(id: string): Promise<Cuenta> {
-  const { data, error } = await consulta().eq('id', id).single();
+/** Con los reportes que lleva, para sus comprobantes. */
+export async function traerCuenta(id: string): Promise<Cuenta & { reportes: string[] }> {
+  const { data, error } = await supabase.from('cuentas_cobro').select(`${COLUMNAS}, reportes`).eq('id', id).single();
   if (error) throw new Error(error.message || 'No se encontró la cuenta.');
-  return data as unknown as Cuenta;
+  return data as unknown as Cuenta & { reportes: string[] };
 }
 
 /** A quién se le cobró la última vez en esa obra, para no escribirlo de nuevo. */
@@ -204,7 +257,9 @@ export function hojasCuenta(c: Cuenta): HojaGeneral[] {
   const bloques = [cuenta];
   if (c.combustible.tanqueos > 0)
     bloques.push({
-      titulo: 'Combustible del periodo (solo informativo, no suma ni descuenta)',
+      titulo: c.renglones.some((r) => r.tipo === 'combustible')
+        ? 'Todo el combustible del periodo (solo informativo; lo que se cobra está arriba)'
+        : 'Combustible del periodo (solo informativo, no suma ni descuenta)',
       columnas: [
         { titulo: 'Concepto', ancho: 50 },
         { titulo: 'Tanqueos' },
@@ -216,7 +271,12 @@ export function hojasCuenta(c: Cuenta): HojaGeneral[] {
     });
   const hojas: HojaGeneral[] = [{ nombre: 'Cuenta', bloques }];
 
-  const detalle = c.renglones.filter((r) => r.detalle.length > 0).map((r): Bloque => ({
+  const detalle = c.renglones.filter((r) => r.detalle.length > 0).map((r): Bloque => r.tipo === 'combustible' ? {
+    titulo: r.descripcion,
+    columnas: [{ titulo: 'Fecha', ancho: 50 }, { titulo: 'Recibo' }, { titulo: 'Combustible' }, { titulo: 'Galones', formato: 'numero' }, { titulo: 'Precio del galón', formato: 'pesos' }, { titulo: 'Valor', ancho: 15, formato: 'pesos' }],
+    filas: r.detalle.map((d) => [fechaCorta(d.fecha), textoRecibo('tanqueo', d), d.combustible ?? '', d.cantidad, d.precio ?? null, d.valor ?? null]),
+    totales: [['Total', '', '', r.cantidad, null, r.valor]],
+  } : ({
     titulo: r.descripcion,
     columnas: r.tipo === 'horas'
       ? [{ titulo: 'Fecha', ancho: 50 }, { titulo: 'Recibo' }, { titulo: 'Lectura inicial', formato: 'numero' }, { titulo: 'Lectura final', formato: 'numero' }, { titulo: 'Horas', formato: 'numero' }, { titulo: 'Standby' }]

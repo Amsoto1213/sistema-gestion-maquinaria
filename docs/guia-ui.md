@@ -79,3 +79,16 @@ Pedido de Amilcar, 22-dic-2026.
   `BotonDetalle`, el código, el número) para quien usa el teclado.
 - **Los botones cambian de color al pasar el mouse**, y los deshabilitados no
   (`not-disabled:hover:…`).
+
+## 7. Las listas se abren al lado del campo (solo panel)
+
+Pedido de Amilcar, 23-dic-2026: al abrir una lista se escogía una opción sola y
+había que darle justo en la flecha.
+
+- **Use `Lista`** (`apps/panel/src/features/marco/Lista.tsx`), nunca `<select>`.
+  Se escribe igual y sirve con `register`.
+- **Un clic en cualquier parte del campo la abre**, debajo o encima, sin taparlo.
+- **Nada se escoge hasta tocar una opción.** Un clic por fuera o Esc la cierran y
+  queda lo que había.
+- Con el teclado: Espacio o flechas para abrir, letras para saltar (`EXC-1…`) y
+  Enter para escoger.

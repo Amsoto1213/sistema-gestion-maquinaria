@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useOutletContext } from 'react-router';
+import { Lista } from '../marco/Lista';
 import { traerObras } from '../catalogos/catalogos';
 import { traerEquipos } from '../equipos/equipos';
 import { FilaClic } from '../marco/Fila';
@@ -123,18 +124,18 @@ function FormularioNueva({ alCrear, cancelar }: { alCrear: (c: ClaveEntregar) =>
         </label>
         <label className="text-sm">
           Rol
-          <select className={entrada} value={f.rol} onChange={(e) => poner('rol', e.target.value)}>
+          <Lista className={entrada} value={f.rol} onChange={(e) => poner('rol', e.target.value)}>
             {ROLES.map((r) => (
               <option key={r} value={r}>
                 {ETIQUETA_ROL[r]}
               </option>
             ))}
-          </select>
+          </Lista>
         </label>
         {conObra && (
           <label className="text-sm">
             Obra donde trabaja
-            <select className={entrada} value={f.obra_id} onChange={(e) => poner('obra_id', e.target.value)}>
+            <Lista className={entrada} value={f.obra_id} onChange={(e) => poner('obra_id', e.target.value)}>
               <option value="">Escoja la obra</option>
               {(obras.data ?? [])
                 .filter((o) => o.activa)
@@ -143,7 +144,7 @@ function FormularioNueva({ alCrear, cancelar }: { alCrear: (c: ClaveEntregar) =>
                     {o.nombre}
                   </option>
                 ))}
-            </select>
+            </Lista>
           </label>
         )}
       </div>
@@ -347,13 +348,13 @@ function FilaPersona({
                 <input aria-label="Nombre" className={entrada} value={datos.nombre} onChange={(e) => setDatos({ ...datos, nombre: e.target.value })} />
                 <input aria-label="Cédula" className={entrada} placeholder="Cédula" value={datos.cedula} onChange={(e) => setDatos({ ...datos, cedula: e.target.value })} />
                 <input aria-label="Teléfono" className={entrada} placeholder="Teléfono" value={datos.telefono} onChange={(e) => setDatos({ ...datos, telefono: e.target.value })} />
-                <select aria-label="Rol" className={entrada} value={datos.rol} disabled={esYo} onChange={(e) => setDatos({ ...datos, rol: e.target.value as Rol })}>
+                <Lista aria-label="Rol" className={entrada} value={datos.rol} disabled={esYo} onChange={(e) => setDatos({ ...datos, rol: e.target.value as Rol })}>
                   {ROLES.map((r) => (
                     <option key={r} value={r}>
                       {ETIQUETA_ROL[r]}
                     </option>
                   ))}
-                </select>
+                </Lista>
                 <div className="flex justify-end sm:col-span-4">
                   <button type="button" className={botonPrincipal} disabled={editar.isPending} onClick={() => editar.mutate()}>
                     {editar.isPending ? 'Guardando' : 'Guardar'}
@@ -433,14 +434,14 @@ export function UsuariosPage() {
             </label>
             <label className="text-sm">
               Rol
-              <select className={entrada} value={rol} onChange={(e) => setRol(e.target.value as Rol | '')}>
+              <Lista className={entrada} value={rol} onChange={(e) => setRol(e.target.value as Rol | '')}>
                 <option value="">Todos</option>
                 {ROLES.map((r) => (
                   <option key={r} value={r}>
                     {ETIQUETA_ROL[r]}
                   </option>
                 ))}
-              </select>
+              </Lista>
             </label>
             <label className="flex items-center gap-2 pb-1 text-sm">
               <input type="checkbox" checked={verInactivas} onChange={(e) => setVerInactivas(e.target.checked)} />

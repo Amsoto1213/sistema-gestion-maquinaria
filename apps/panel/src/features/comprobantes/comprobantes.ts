@@ -136,12 +136,15 @@ export function recibosDe(g: Pick<General, 'controles' | 'viajes' | 'tanqueos'>)
   return [...g.controles.map(reciboHoras), ...g.viajes.map(reciboViaje), ...g.tanqueos.map(reciboTanqueo)];
 }
 
-/** Los de una cuenta: sus controles y viajes, y los tanqueos de su obra o máquina en esas fechas. */
-export function soloDeCuenta(g: General, cuentaId: string): General {
+/** Los de una cuenta: lo que cobra. Si no cobra combustible, van de información los tanqueos de su obra o máquina en esas fechas. */
+export function soloDeCuenta(g: General, reportes: string[]): General {
+  const van = new Set(reportes);
+  const cobrados = g.tanqueos.filter((t) => van.has(t.id));
   return {
     ...g,
-    controles: g.controles.filter((r) => r.cuenta_id === cuentaId),
-    viajes: g.viajes.filter((v) => v.cuenta_id === cuentaId),
+    controles: g.controles.filter((r) => van.has(r.id)),
+    viajes: g.viajes.filter((v) => van.has(v.id)),
+    tanqueos: cobrados.length > 0 ? cobrados : g.tanqueos,
   };
 }
 

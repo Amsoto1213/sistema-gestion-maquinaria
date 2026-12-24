@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
 import { FilaClic } from '../marco/Fila';
 import { useOutletContext } from 'react-router';
+import { Lista } from '../marco/Lista';
 import { descargarLibro } from '../reportes/excel';
 import { hoyColombia } from '../rendimiento/rendimiento';
 import {
@@ -265,7 +266,7 @@ export function ResumenesPage() {
           <div className="flex flex-1 flex-wrap items-end gap-3">
             <label className="text-sm">
               Cómo ver la semana
-              <select
+              <Lista
                 className={`${entrada} block`}
                 value={p.modo}
                 onChange={(e) => (setError(null), guardar.mutate({ ...p, modo: e.target.value as ModoSemana }))}
@@ -273,7 +274,7 @@ export function ResumenesPage() {
                 <option value="calendario">Lunes a domingo</option>
                 <option value="dia_inicio">Con mi día de corte</option>
                 <option value="rango">Rango libre de fechas</option>
-              </select>
+              </Lista>
             </label>
             {p.modo === 'rango' ? (
               <>
@@ -291,7 +292,7 @@ export function ResumenesPage() {
                 {p.modo === 'dia_inicio' && (
                   <label className="text-sm">
                     La semana empieza el
-                    <select
+                    <Lista
                       className={`${entrada} block`}
                       value={p.diaInicio}
                       onChange={(e) => (setError(null), guardar.mutate({ ...p, diaInicio: Number(e.target.value) }))}
@@ -301,7 +302,7 @@ export function ResumenesPage() {
                           {d}
                         </option>
                       ))}
-                    </select>
+                    </Lista>
                   </label>
                 )}
                 <div className="flex items-center gap-1 text-sm">

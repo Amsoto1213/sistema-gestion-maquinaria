@@ -2,15 +2,20 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type MouseEvent } from 'react';
 import { useForm } from 'react-hook-form';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { clicAbre } from '../marco/clic';
 import { horaLocalAIso } from '../preoperacional/formato';
 import { horaColombia } from '../reportes/formato';
 import { cierreSchema, type Cierre } from './cierre';
+import { FilaCampo } from './FilaCampo';
+import { FotosNovedad } from './FotosNovedad';
+import { HistorialNovedades } from './HistorialNovedades';
+import { tituloNovedad } from './historial';
 import {
   ESTADOS_EQUIPO,
   cerrarNovedad,
   liberarEquipo,
+  porDecidir,
   textoAntiguedad,
   textoPlazo,
   textoReportadaPor,
@@ -18,13 +23,32 @@ import {
   type Novedad,
 } from './novedades';
 
+/** Las abiertas, para decidir, y el historial con todas (HU-41). */
+export function NovedadesPage() {
+  const [params] = useSearchParams();
+  const historial = params.get('vista') === 'historial';
+  const pestana = (activa: boolean) =>
+    `border-b-2 px-3 py-2 ${activa ? 'border-indigo-600 font-semibold text-indigo-700' : 'border-transparent text-slate-600 hover:text-indigo-700'}`;
+  return (
+    <main className="p-6">
+      <h2 className="mb-2 text-lg font-semibold">Novedades</h2>
+      <nav className="mb-4 flex gap-2 border-b text-sm">
+        <Link to="/novedades" aria-current={historial ? undefined : 'page'} className={pestana(!historial)}>Abiertas</Link>
+        <Link to="/novedades?vista=historial" aria-current={historial ? 'page' : undefined} className={pestana(historial)}>Historial</Link>
+      </nav>
+      {historial ? <HistorialNovedades /> : <NovedadesAbiertas />}
+    </main>
+  );
+}
+
 /**
  * Novedades abiertas por equipo (HU-09): los No apto arriba. Cerrar una con
  * orden de trabajo y mecánico; al cerrar la última crítica, el equipo se libera.
  * En un No apto, "Liberar equipo" cierra todas sus críticas de una vez y el
- * celular del operador se desbloquea sin repetir el preoperacional.
+ * celular del operador se desbloquea sin repetir el preoperacional. Las que
+ * reporta la gente de campo esperan su decisión: bloquear, resolver o descartar.
  */
-export function NovedadesPage() {
+function NovedadesAbiertas() {
   const grupos = useQuery({ queryKey: ['novedades'], queryFn: traerNovedadesAbiertas, refetchInterval: 60_000 });
   const ahora = new Date();
   // Desde Hoy o una alerta se llega con ?ver=<id del equipo o de la novedad>: queda a la vista y resaltado.
@@ -35,8 +59,7 @@ export function NovedadesPage() {
   }, [ver, grupos.isSuccess]);
 
   return (
-    <main className="p-6">
-      <h2 className="mb-4 text-lg font-semibold">Novedades abiertas</h2>
+    <>
       {grupos.isError ? (
         <p className="text-red-600">No se pudieron cargar las novedades. Revise la conexión.</p>
       ) : grupos.isPending ? (
@@ -62,16 +85,17 @@ export function NovedadesPage() {
                   {g.estado === 'no_apto' && <LiberarEquipo equipoId={g.equipoId} codigo={g.codigo} />}
                 </header>
                 <ul>
-                  {g.novedades.map((n) => (
-                    <FilaNovedad key={n.id} novedad={n} ahora={ahora} resaltada={n.id === ver} />
-                  ))}
+                  {g.novedades.map((n) => {
+                    const Fila = porDecidir(n) ? FilaCampo : FilaNovedad;
+                    return <Fila key={n.id} novedad={n} ahora={ahora} resaltada={n.id === ver} />;
+                  })}
                 </ul>
               </section>
             );
           })}
         </div>
       )}
-    </main>
+    </>
   );
 }
 
@@ -86,6 +110,7 @@ function FilaNovedad({ novedad: n, ahora, resaltada }: { novedad: Novedad; ahora
     mutationFn: (c: Cierre) => cerrarNovedad(n.id, c.ordenTrabajo, c.mecanico, horaLocalAIso(c.corregidaEn)),
     onSuccess: () => {
       void cliente.invalidateQueries({ queryKey: ['novedades'] });
+      void cliente.invalidateQueries({ queryKey: ['novedades-historial'] });
       void cliente.invalidateQueries({ queryKey: ['alertas'] });
     },
   });
@@ -101,15 +126,16 @@ function FilaNovedad({ novedad: n, ahora, resaltada }: { novedad: Novedad; ahora
       <div onClick={alClic} className={`fila-clic flex flex-wrap items-start gap-3 px-4 py-3 ${cerrando || resaltada ? 'fila-abierta' : ''}`}>
         <div className="min-w-64 flex-1">
           <p className="font-medium">
-            {n.item?.numero}. {n.item?.texto}
-            {n.critico && <span className="ml-2 text-xs font-semibold text-red-700">CRÍTICO</span>}
+            {tituloNovedad(n)}
+            {n.critico && <span className="ml-2 text-xs font-semibold text-red-700">{n.origen === 'campo' ? 'BLOQUEADO' : 'CRÍTICO'}</span>}
           </p>
-          {n.descripcion && <p className="text-slate-700">{n.descripcion}</p>}
+          {n.item && n.descripcion && <p className="text-slate-700">{n.descripcion}</p>}
           {reporto && <p className="text-slate-700">{reporto}</p>}
           <p className="text-xs text-slate-500">
             Abierta {horaColombia(n.abierta_en)} · hace {textoAntiguedad(n.abierta_en, ahora)}
             {n.veces_reportada > 1 && ` · reportada ${n.veces_reportada} veces`}
           </p>
+          {n.origen === 'campo' && n.client_id && <FotosNovedad clientId={n.client_id} />}
         </div>
         <span className={`whitespace-nowrap ${n.critico || vencida ? 'font-semibold text-red-700' : 'text-amber-800'}`}>{plazo}</span>
         {!cerrando && (
@@ -161,6 +187,7 @@ function LiberarEquipo({ equipoId, codigo }: { equipoId: string; codigo: string 
       setAbierto(false);
       reset();
       void cliente.invalidateQueries({ queryKey: ['novedades'] });
+      void cliente.invalidateQueries({ queryKey: ['novedades-historial'] });
       void cliente.invalidateQueries({ queryKey: ['alertas'] });
       void cliente.invalidateQueries({ queryKey: ['tablero-hoy'] });
       void cliente.invalidateQueries({ queryKey: ['equipos'] });

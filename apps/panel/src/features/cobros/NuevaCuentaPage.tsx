@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { errorFiltros, filtrosGeneral, type FiltrosGeneral } from '../general/consulta';
 import { num, pesos } from '../rendimiento/rendimiento';
 import { traerCatalogos } from '../reportes/consulta';
-import { fechaCorta } from '../reportes/formato';
+import { fechaCorta, textoRecibo } from '../reportes/formato';
 import {
   armarCuenta,
   claveDe,
@@ -12,6 +12,9 @@ import {
   descripcionDe,
   leerCantidad,
   leerPesos,
+  marcadoDe,
+  marcadosAlAbrir,
+  sePuedeCobrar,
   subtotal,
   sugerirCliente,
   totalBorrador,
@@ -20,13 +23,105 @@ import {
   valorTexto,
   type Borrador,
   type Otro,
+  type Pendiente,
   type PorCobrar,
+  type ReportePendiente,
 } from './cobros';
 
 const entrada = 'rounded-md border border-slate-300 px-2 py-1 text-sm disabled:opacity-40';
 const botonSecundario = 'shrink-0 rounded-md border border-slate-300 bg-white px-3 py-1 text-sm text-slate-700 not-disabled:hover:border-indigo-500 not-disabled:hover:bg-indigo-50';
 const boton = 'w-36 shrink-0 rounded-md bg-indigo-600 not-disabled:hover:bg-indigo-500 px-3 py-1 text-sm text-white disabled:opacity-40';
 const td = 'py-2 pr-4 align-top';
+
+const LETRA = { horas: 'control', viajes: 'viaje', combustible: 'tanqueo' } as const;
+const cantidadTexto = (r: Pendiente, n: number) =>
+  r.tipo === 'horas' ? `${num(n, 1)} h` : r.tipo === 'combustible' ? `${num(n, 3)} gal` : `${n} ${n === 1 ? 'viaje' : 'viajes'}`;
+
+/** Lo que ayuda a reconocer un reporte sin abrirlo. */
+const datosDe = (r: Pendiente, d: ReportePendiente) =>
+  [
+    r.tipo === 'horas' && `De ${num(d.inicial ?? null, 1)} a ${num(d.final ?? null, 1)}`,
+    r.tipo === 'horas' && d.standby && 'Standby',
+    r.tipo === 'viajes' && d.material,
+    r.tipo === 'viajes' && d.m3 && `${num(d.m3, 2)} m³`,
+    r.tipo === 'combustible' && d.combustible,
+    r.tipo === 'combustible' && (d.pagado_hyn == null ? 'Falta marcar quién lo pagó' : d.pagado_hyn ? 'Lo pagó H&N' : 'Por cobrar'),
+    d.cuentas.length > 0 && `Ya va en la cuenta N.º ${d.cuentas.join(', ')}`,
+  ].filter(Boolean).join(' · ');
+
+/** Un renglón de la cuenta y, debajo, cada reporte con su casilla. */
+function FilasRenglon({ r, b, marcar, ponerValor }: { r: Pendiente; b: Borrador; marcar: (ids: string[], si: boolean) => void; ponerValor: (v: string) => void }) {
+  const [abierto, setAbierto] = useState(true);
+  const { van, cantidad, valor } = marcadoDe(r, b);
+  const texto = descripcionDe(r);
+  const cobrables = r.detalle.filter((d) => sePuedeCobrar(r, d)).map((d) => d.id);
+  const todos = cobrables.length > 0 && van.length === cobrables.length;
+  return (
+    <>
+      <tr className="border-b">
+        <td className={td}>
+          <input
+            type="checkbox"
+            aria-label={`Cobrar ${texto}`}
+            disabled={cobrables.length === 0}
+            checked={todos}
+            ref={(e) => { if (e) e.indeterminate = van.length > 0 && !todos; }}
+            onChange={() => marcar(cobrables, !todos)}
+          />
+        </td>
+        <td className={td}>
+          {texto}
+          <span className="block text-xs text-slate-500">
+            {van.length} de {r.reportes} {r.reportes === 1 ? 'reporte' : 'reportes'} ·{' '}
+            <button type="button" className="text-indigo-700 hover:underline" aria-expanded={abierto} aria-label={`${abierto ? 'Ocultar' : 'Ver'} los reportes de ${texto}`} onClick={() => setAbierto(!abierto)}>
+              {abierto ? 'Ocultar' : 'Ver uno por uno'}
+            </button>
+          </span>
+        </td>
+        <td className={`${td} text-right tabular-nums`}>{van.length === 0 ? '—' : cantidadTexto(r, cantidad)}</td>
+        <td className={td}>
+          {r.tipo !== 'combustible' && (
+            <input
+              className={`${entrada} w-32 text-right`}
+              inputMode="numeric"
+              aria-label={`Valor unitario de ${texto}`}
+              disabled={van.length === 0}
+              value={valorTexto(r, b)}
+              onChange={(e) => ponerValor(e.target.value)}
+            />
+          )}
+        </td>
+        <td className={`${td} text-right tabular-nums`}>{van.length === 0 ? '—' : pesos(valor)}</td>
+      </tr>
+      {abierto &&
+        r.detalle.map((d) => {
+          const va = b.marcados.has(d.id);
+          const recibo = textoRecibo(LETRA[r.tipo], d);
+          return (
+            <tr key={d.id} className={`border-b border-slate-100 ${va ? '' : 'text-slate-500'}`}>
+              <td className="py-1.5 pr-4" />
+              <td className="py-1.5 pr-4">
+                <label className="flex items-start gap-2">
+                  <input type="checkbox" className="mt-0.5" disabled={!sePuedeCobrar(r, d)} checked={va} onChange={() => marcar([d.id], !va)} />
+                  <span>
+                    {fechaCorta(d.fecha)} · {recibo}
+                    <span className="block text-xs text-slate-500">
+                      {datosDe(r, d)}
+                      {d.a_revisar && <span className="font-medium text-amber-800"> · A revisar</span>}
+                      {!sePuedeCobrar(r, d) && <span className="font-medium text-amber-800"> · Sin precio: corríjalo en Reportes para cobrarlo</span>}
+                    </span>
+                  </span>
+                </label>
+              </td>
+              <td className="py-1.5 pr-4 text-right align-top tabular-nums">{cantidadTexto(r, Number(d.cantidad))}</td>
+              <td className="py-1.5 pr-4 text-right align-top tabular-nums">{r.tipo === 'combustible' && d.precio ? pesos(Number(d.precio)) : ''}</td>
+              <td className="py-1.5 pr-4 text-right align-top tabular-nums">{r.tipo === 'combustible' && sePuedeCobrar(r, d) ? pesos(Number(d.valor)) : ''}</td>
+            </tr>
+          );
+        })}
+    </>
+  );
+}
 
 function Formulario({ f, p, cliente }: { f: FiltrosGeneral; p: PorCobrar; cliente: { cobrar_a: string; nit: string } }) {
   const consultas = useQueryClient();
@@ -35,7 +130,7 @@ function Formulario({ f, p, cliente }: { f: FiltrosGeneral; p: PorCobrar; client
   const [id] = useState(() => crypto.randomUUID());
   const [error, setError] = useState<string | null>(null);
   const [b, setB] = useState<Borrador>({
-    ...cliente, notas: '', numero: String(p.siguiente), valores: {}, fuera: [], otros: [],
+    ...cliente, notas: '', numero: String(p.siguiente), valores: {}, marcados: marcadosAlAbrir(p), otros: [],
   });
   const poner = (c: Partial<Borrador>) => (setError(null), setB((a) => ({ ...a, ...c })));
   const ponerOtro = (clave: string, c: Partial<Otro>) =>
@@ -43,7 +138,7 @@ function Formulario({ f, p, cliente }: { f: FiltrosGeneral; p: PorCobrar; client
   const crear = useMutation({
     mutationFn: crearCuenta,
     onSuccess: (nueva) => {
-      // Lo pendiente de este periodo ya cambió; que nadie vuelva a verlo sin cobrar.
+      // En qué cuentas va cada reporte ya cambió.
       consultas.removeQueries({ queryKey: ['por-cobrar'] });
       void consultas.invalidateQueries({ queryKey: ['cuentas'] });
       void navegar(`/cuentas/${nueva}`, { replace: true });
@@ -55,7 +150,13 @@ function Formulario({ f, p, cliente }: { f: FiltrosGeneral; p: PorCobrar; client
     if (r.ok) crear.mutate(r.cuenta);
     else setError(r.error);
   };
-  const dudosos = p.renglones.reduce((s, r) => s + (b.fuera.includes(claveDe(r)) ? 0 : r.a_revisar), 0);
+  const pendientes = [...p.renglones, ...p.tanqueos];
+  const dudosos = pendientes.flatMap((r) => r.detalle).filter((d) => d.a_revisar && b.marcados.has(d.id)).length;
+  const marcar = (ids: string[], si: boolean) => {
+    const marcados = new Set(b.marcados);
+    for (const x of ids) if (si) marcados.add(x); else marcados.delete(x);
+    poner({ marcados });
+  };
 
   return (
     <>
@@ -82,8 +183,18 @@ function Formulario({ f, p, cliente }: { f: FiltrosGeneral; p: PorCobrar; client
       </section>
 
       <section className="rounded-lg bg-white p-5 shadow-sm">
-        {p.ya_cobrados > 0 && (
-          <p className="mb-3 text-sm text-slate-500">Reportes de estas fechas que ya van en otra cuenta y no salen aquí: {p.ya_cobrados}.</p>
+        {p.en_otras_cuentas.length > 0 && (
+          <p className="mb-3 text-sm text-slate-500">
+            De estas fechas,{' '}
+            {p.en_otras_cuentas.map((c, i) => (
+              <Fragment key={c.id}>
+                {i > 0 && (i === p.en_otras_cuentas.length - 1 ? ' y ' : ', ')}
+                {c.reportes === 1 ? '1 reporte ya va' : `${c.reportes} reportes ya van`} en la{' '}
+                <Link to={`/cuentas/${c.id}`} className="text-indigo-700 hover:underline">cuenta N.º {c.numero}</Link>
+              </Fragment>
+            ))}
+            . Se pueden cobrar también en esta.
+          </p>
         )}
         {p.sin_horas > 0 && (
           <p className="mb-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
@@ -107,48 +218,15 @@ function Formulario({ f, p, cliente }: { f: FiltrosGeneral; p: PorCobrar; client
               </tr>
             </thead>
             <tbody>
-              {p.renglones.map((r) => {
-                const clave = claveDe(r);
-                const fuera = b.fuera.includes(clave);
-                const texto = descripcionDe(r);
-                const v = subtotal(r.cantidad, leerPesos(valorTexto(r, b)));
-                return (
-                  <tr key={clave} className="border-b">
-                    <td className={td}>
-                      <input
-                        type="checkbox"
-                        aria-label={`Cobrar ${texto}`}
-                        checked={!fuera}
-                        onChange={() => poner({ fuera: fuera ? b.fuera.filter((x) => x !== clave) : [...b.fuera, clave] })}
-                      />
-                    </td>
-                    <td className={td}>
-                      {texto}
-                      <span className="block text-xs text-slate-500">
-                        {[
-                          `${r.reportes} ${r.reportes === 1 ? 'reporte' : 'reportes'}`,
-                          r.standby > 0 && `${r.standby} con standby`,
-                          r.a_revisar > 0 && `${r.a_revisar} a revisar`,
-                        ].filter(Boolean).join(' · ')}
-                      </span>
-                    </td>
-                    <td className={`${td} text-right tabular-nums`}>
-                      {num(r.cantidad, 1)} {r.tipo === 'horas' ? 'h' : r.cantidad === 1 ? 'viaje' : 'viajes'}
-                    </td>
-                    <td className={td}>
-                      <input
-                        className={`${entrada} w-32 text-right`}
-                        inputMode="numeric"
-                        aria-label={`Valor unitario de ${texto}`}
-                        disabled={fuera}
-                        value={valorTexto(r, b)}
-                        onChange={(e) => poner({ valores: { ...b.valores, [clave]: e.target.value } })}
-                      />
-                    </td>
-                    <td className={`${td} text-right tabular-nums`}>{fuera ? '—' : pesos(v)}</td>
-                  </tr>
-                );
-              })}
+              {pendientes.map((r) => (
+                <FilasRenglon
+                  key={claveDe(r)}
+                  r={r}
+                  b={b}
+                  marcar={marcar}
+                  ponerValor={(v) => poner({ valores: { ...b.valores, [claveDe(r)]: v } })}
+                />
+              ))}
               {b.otros.map((o) => (
                 <tr key={o.clave} className="border-b">
                   <td className={td}>
@@ -170,12 +248,12 @@ function Formulario({ f, p, cliente }: { f: FiltrosGeneral; p: PorCobrar; client
               ))}
               <tr className="font-semibold">
                 <td className="py-3 pr-4" colSpan={4}>Total</td>
-                <td className="py-3 pr-4 text-right tabular-nums">{pesos(totalBorrador(p.renglones, b))}</td>
+                <td className="py-3 pr-4 text-right tabular-nums">{pesos(totalBorrador(pendientes, b))}</td>
               </tr>
             </tbody>
           </table>
         </div>
-        {p.renglones.length === 0 && <p className="mb-3 text-sm text-slate-500">No hay horas ni viajes por cobrar en esas fechas.</p>}
+        {pendientes.length === 0 && <p className="mb-3 text-sm text-slate-500">No hay horas, viajes ni tanqueos en esas fechas.</p>}
         <button
           type="button"
           className={botonSecundario}
@@ -184,13 +262,13 @@ function Formulario({ f, p, cliente }: { f: FiltrosGeneral; p: PorCobrar; client
           Agregar otro renglón
         </button>
         <p className="mt-3 text-xs text-slate-500">
-          El valor hora sale de Obras y tarifas; si lo cambia aquí, solo cambia en esta cuenta. El valor de cada recorrido se recuerda para la próxima.
+          El valor hora sale de Obras y tarifas; si lo cambia aquí, solo cambia en esta cuenta. El valor de cada recorrido se recuerda para la próxima. Cada tanqueo se cobra por su valor.
         </p>
       </section>
 
       <section className="rounded-lg bg-white p-5 shadow-sm">
         <p className="text-sm">
-          Combustible del periodo, solo como información: {p.combustible.tanqueos} tanqueos, {num(p.combustible.galones, 3)} galones,{' '}
+          Todo el combustible del periodo, solo como información: {p.combustible.tanqueos} tanqueos, {num(p.combustible.galones, 3)} galones,{' '}
           {pesos(p.combustible.valor)}; H&amp;N pagó {pesos(p.combustible.pagado_hyn)}.
           {p.combustible.sin_marcar > 0 && <span className="font-medium text-amber-800"> Falta marcar quién pagó {p.combustible.sin_marcar}.</span>}
         </p>
@@ -200,7 +278,7 @@ function Formulario({ f, p, cliente }: { f: FiltrosGeneral; p: PorCobrar; client
         </label>
         <div className="mt-3 flex items-start gap-4">
           <p className="flex-1 text-xs text-slate-500">
-            Al cerrarla, los valores quedan fijos y los reportes marcados como cobrados. Si algo queda mal, se anula y se hace otra.
+            Al cerrarla, los valores quedan fijos y los reportes no se corrigen sin anularla. Si algo queda mal, se anula y se hace otra.
           </p>
           <button type="button" className={boton} disabled={crear.isPending} onClick={guardar}>
             {crear.isPending ? 'Cerrando…' : 'Cerrar la cuenta'}
@@ -212,7 +290,7 @@ function Formulario({ f, p, cliente }: { f: FiltrosGeneral; p: PorCobrar; client
   );
 }
 
-/** HU-36: arma una cuenta de cobro con lo que falta por cobrar de una obra o una máquina. */
+/** HU-36: arma una cuenta de cobro con las horas, los viajes y los tanqueos de una obra o una máquina. */
 export function NuevaCuentaPage() {
   const [params] = useSearchParams();
   const f = filtrosGeneral(params);
@@ -255,7 +333,7 @@ export function NuevaCuentaPage() {
       ) : pendiente.data && cuentas.data ? (
         <Formulario f={f} p={pendiente.data} cliente={sugerirCliente(cuentas.data, f, pendiente.data.contratista)} />
       ) : (
-        <p className="text-sm text-slate-500">Buscando lo que falta por cobrar…</p>
+        <p className="text-sm text-slate-500">Buscando los reportes…</p>
       )}
     </main>
   );

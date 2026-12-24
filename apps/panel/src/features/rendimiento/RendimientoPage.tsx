@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Lista } from '../marco/Lista';
 import { traerObras } from '../catalogos/catalogos';
 import { FilaClic } from '../marco/Fila';
 import { descargarHoja } from '../reportes/excel';
@@ -248,14 +249,14 @@ export function RendimientoPage() {
             </label>
             <label className="text-sm">
               Obra
-              <select className={`${entrada} block`} value={form.obra} onChange={(e) => setForm({ ...form, obra: e.target.value })}>
+              <Lista className={`${entrada} block`} value={form.obra} onChange={(e) => setForm({ ...form, obra: e.target.value })}>
                 <option value="">Todas</option>
                 {(obras.data ?? []).map((o) => (
                   <option key={o.id} value={o.id}>
                     {o.nombre}
                   </option>
                 ))}
-              </select>
+              </Lista>
             </label>
           </div>
           <div className="flex shrink-0 items-end gap-2 self-end">

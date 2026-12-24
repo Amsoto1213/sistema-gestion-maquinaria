@@ -1,3 +1,4 @@
+import 'package:campo/core/adjuntos/adjuntos_repository.dart';
 import 'package:campo/core/cola/cola_salida_repository.dart';
 import 'package:campo/core/db/app_database.dart';
 import 'package:campo/features/control_diario/reporte_diario_repository.dart';
@@ -76,6 +77,65 @@ void main() {
     expect(r.reportes.map((x) => x.clientId), ['local', 'c1', 'v1', 't1']);
     expect(r.reportes.first.puedePedir, isFalse);
     expect(r.reportes.first.resumen, 'Final 1016');
+  });
+
+  test('dice qué firma falta, y la hecha en el celular cuenta aunque no haya salido', () async {
+    Map<String, dynamic> con(String id, bool operario, bool obra) => {
+          ..._control, 'client_id': id,
+          'firmas': [
+            {'orden': 1, 'firmado': operario, 'nombre': null, 'adjunto_id': operario ? 'a1' : null},
+            {'orden': 2, 'firmado': obra, 'nombre': obra ? 'Ing. Prueba' : null, 'adjunto_id': null},
+          ],
+        };
+    servidor = () => [con('ok', true, true), con('obra', true, false), con('aqui', true, false), con('nada', false, false), _viaje];
+    await cola.encolar(
+      clientId: 'fo', tipo: 'firma_obra', payloadJson: '{"reportes": ["aqui"]}', capturadoEn: DateTime.utc(2026, 12, 20, 15),
+    );
+    await cola.encolar(clientId: 'local', tipo: 'viaje_material', payloadJson: '{"m3": 7}', capturadoEn: DateTime.utc(2026, 12, 21, 15));
+    await AdjuntosRepository(db).registrar('local', const [
+      NuevoAdjunto(entidad: 'viaje_material', entidadClientId: 'local', categoria: 'firma', ruta: '/x.png', mime: 'image/png', orden: 2),
+    ]);
+    final r = (await repo().obtener()).reportes;
+    expect({for (final x in r) x.clientId: x.textoFirmas}, {
+      'local': 'Falta la firma de quien recibe',
+      'ok': 'Firmado',
+      'obra': 'Falta la firma de la obra',
+      'aqui': 'Firmado',
+      'nada': 'Falta su firma y la firma de la obra',
+      // Guardado antes de que el servidor mandara las firmas: no se inventa.
+      'v1': '',
+    });
+    expect(r.firstWhere((x) => x.clientId == 'ok').firmas.map((f) => (f.adjuntoId, f.nombre)), [('a1', null), (null, 'Ing. Prueba')]);
+    expect(r.first.firmas.last.ruta, '/x.png');
+    final anulado = MiReporte.desde({...con('x', false, false), 'estado': 'anulado'})!;
+    expect((anulado.sinFirma, anulado.textoFirmas), (false, ''));
+  });
+
+  testWidgets('filtra los que no tienen firma y al abrirlo dice cuál falta', (tester) async {
+    MiReporte reporte(String id, String equipo, bool obra) => MiReporte.desde({
+          ..._control, 'client_id': id, 'equipo': equipo,
+          'firmas': [
+            {'orden': 1, 'firmado': true, 'adjunto_id': 'a1'},
+            {'orden': 2, 'firmado': obra, 'nombre': obra ? 'Ing. Prueba' : null},
+          ],
+        })!;
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        misReportesRepositoryProvider.overrideWithValue(_RepoFalso(db, cola, [reporte('a', 'EXC-01', true), reporte('b', 'EXC-02', false)])),
+        urlFirmaProvider.overrideWith((ref, id) => throw Exception('sin red')),
+      ],
+      child: const MaterialApp(home: MisReportesPage()),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Sin firma (1)'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('ver-sin-firma')));
+    await tester.pumpAndSettle();
+    expect(find.text('Control diario · EXC-01'), findsNothing);
+    await tester.tap(find.text('Control diario · EXC-02'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.byKey(const Key('firma-2')), 100);
+    expect(find.descendant(of: find.byKey(const Key('firma-2')), matching: find.text('Sin firma')), findsOneWidget);
+    expect(find.text('Firmado. Conéctese para ver la firma.'), findsOneWidget);
   });
 
   test('si cambió la persona mientras llegaba, no se guarda', () async {

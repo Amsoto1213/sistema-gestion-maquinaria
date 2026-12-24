@@ -1,4 +1,5 @@
-// Novedades abiertas del preoperacional y su cierre con orden de trabajo
+// Novedades abiertas (del preoperacional y las que reporta la gente de campo,
+// HU-41) y su cierre con orden de trabajo
 // (HU-09: "solo la administradora libera un equipo No apto, registrando
 // orden de trabajo y mecánico").
 import { supabase } from '../../lib/supabase';
@@ -6,8 +7,10 @@ import { supabase } from '../../lib/supabase';
 // Dos FK van a preoperacionales (donde se abrió y el último que la repitió):
 // el embed nombra cada una para traer quién hizo cada reporte.
 const COLUMNAS = `
-  id, critico, descripcion, abierta_en, vence_en, veces_reportada, alerta_vencida_en,
+  id, origen, client_id, tipo, critico, descripcion, bloqueada_en, abierta_en, vence_en, veces_reportada, alerta_vencida_en,
   equipo:equipos(id, codigo, tipo, estado),
+  obra:obras(nombre),
+  reporta:perfiles!novedades_reportada_por_fkey(nombre),
   item:plantilla_items(numero, texto),
   apertura:preoperacionales!novedades_preoperacional_id_fkey(operador:perfiles!preoperacionales_operador_id_fkey(nombre)),
   ultimo:preoperacionales!novedades_ultimo_preoperacional_id_fkey(operador:perfiles!preoperacionales_operador_id_fkey(nombre))
@@ -36,7 +39,12 @@ const PRIORIDAD_ESTADO: Record<string, number> = {
   operativo: 5,
 };
 
-/** Una fila por equipo; No apto primero, luego por código. Dentro, las críticas y las más viejas primero. */
+/** Reportada en campo y la administradora aún no decide. */
+export const porDecidir = (n: Pick<Novedad, 'origen' | 'critico'>) => n.origen === 'campo' && !n.critico;
+
+export const TIPOS_CAMPO: Record<string, string> = { dano: 'Daño', inconveniente: 'Inconveniente' };
+
+/** Una fila por equipo; No apto primero, después los que esperan una decisión, luego por estado y código. Dentro, las críticas y las más viejas primero. */
 export function agruparPorEquipo(novedades: Novedad[]): GrupoEquipo[] {
   const grupos = new Map<string, GrupoEquipo>();
   for (const n of novedades) {
@@ -52,13 +60,14 @@ export function agruparPorEquipo(novedades: Novedad[]): GrupoEquipo[] {
     grupos.set(n.equipo.id, g);
   }
   for (const g of grupos.values()) {
-    g.novedades.sort((a, b) =>
-      a.critico !== b.critico ? (a.critico ? -1 : 1) : a.abierta_en < b.abierta_en ? -1 : 1,
-    );
+    const orden = (n: Novedad) => (n.critico ? 0 : porDecidir(n) ? 1 : 2);
+    g.novedades.sort((a, b) => orden(a) - orden(b) || (a.abierta_en < b.abierta_en ? -1 : 1));
   }
   return [...grupos.values()].sort((a, b) => {
-    const pa = PRIORIDAD_ESTADO[a.estado] ?? 9;
-    const pb = PRIORIDAD_ESTADO[b.estado] ?? 9;
+    const prioridad = (g: GrupoEquipo) =>
+      g.estado !== 'no_apto' && g.novedades.some(porDecidir) ? 0.5 : (PRIORIDAD_ESTADO[g.estado] ?? 9);
+    const pa = prioridad(a);
+    const pb = prioridad(b);
     return pa !== pb ? pa - pb : a.codigo.localeCompare(b.codigo);
   });
 }
@@ -71,7 +80,8 @@ export async function traerNovedadesAbiertas(): Promise<GrupoEquipo[]> {
  * Quién reportó la novedad: el operador del preoperacional donde se abrió y,
  * si otro la volvió a reportar después, también el último.
  */
-export function textoReportadaPor(n: Pick<Novedad, 'apertura' | 'ultimo'>): string {
+export function textoReportadaPor(n: Pick<Novedad, 'apertura' | 'ultimo'> & { reporta?: Novedad['reporta'] }): string {
+  if (n.reporta) return `Reportó ${n.reporta.nombre}`;
   const primero = n.apertura?.operador?.nombre;
   const ultimo = n.ultimo?.operador?.nombre;
   if (!primero) return ultimo ? `Último reporte: ${ultimo}` : '';
@@ -131,4 +141,18 @@ export async function liberarEquipo(equipoId: string, ordenTrabajo: string, meca
     );
   }
   return data;
+}
+
+/** Bloquear por una novedad de campo: el equipo queda No apto hasta liberarlo con orden de trabajo. */
+export async function bloquearPorNovedad(id: string) {
+  const { error } = await supabase.rpc('bloquear_por_novedad', { p_id: id });
+  if (error) throw new Error(error.message.includes('ya estaba') ? error.message : 'No se pudo bloquear el equipo.');
+}
+
+export type CierreCampo = 'resuelta' | 'descartada';
+
+/** Cerrar una de campo que no bloqueó. No se borra: queda en el historial con la nota. */
+export async function resolverNovedad(id: string, cierre: CierreCampo, nota: string) {
+  const { error } = await supabase.rpc('resolver_novedad', { p_id: id, p_cierre: cierre, p_nota: nota.trim() });
+  if (error) throw new Error(error.message.includes('ya cerrada') ? 'Esa novedad ya estaba cerrada.' : 'No se pudo guardar.');
 }

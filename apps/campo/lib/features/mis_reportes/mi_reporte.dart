@@ -26,6 +26,60 @@ enum TipoReporte {
 
 enum EstadoMiReporte { sinEnviar, enviado, aRevisar, correccionPedida, anulado }
 
+/// Una firma que lleva un reporte, esté o no.
+class FirmaReporte {
+  const FirmaReporte({required this.orden, required this.quien, required this.firmado, this.nombre, this.adjuntoId, this.ruta});
+
+  /// Cuál es, como en los adjuntos: control diario 1 el operario y 2 la obra;
+  /// viaje y tanqueo 1 quien recibe y 2 quien reporta.
+  final int orden;
+
+  /// "su firma", "la firma de la obra", "la firma de quien recibe".
+  final String quien;
+  final bool firmado;
+  final String? nombre;
+
+  /// La imagen en el servidor; null si aún no ha llegado.
+  final String? adjuntoId;
+
+  /// La imagen en el celular, mientras no haya subido.
+  final String? ruta;
+
+  String get titulo => '${quien[0].toUpperCase()}${quien.substring(1)}';
+
+  FirmaReporte conRuta(String? ruta, {bool firmado = false}) => FirmaReporte(
+        orden: orden,
+        quien: quien,
+        firmado: this.firmado || firmado || ruta != null,
+        nombre: nombre,
+        adjuntoId: adjuntoId,
+        ruta: ruta,
+      );
+
+  /// Las que lleva cada tipo, con lo que dijo el servidor en [datos].
+  static List<FirmaReporte> deTipo(TipoReporte tipo, [List<dynamic> datos = const []]) {
+    final quienes = switch (tipo) {
+      TipoReporte.controlDiario => ['su firma', 'la firma de la obra'],
+      TipoReporte.preoperacional => ['su firma'],
+      TipoReporte.viaje || TipoReporte.tanqueo => ['la firma de quien recibe', 'su firma'],
+    };
+    final porOrden = {
+      for (final d in datos)
+        if (d is Map<String, dynamic>) d['orden']: d,
+    };
+    return [
+      for (final (i, quien) in quienes.indexed)
+        FirmaReporte(
+          orden: i + 1,
+          quien: quien,
+          firmado: porOrden[i + 1]?['firmado'] == true,
+          nombre: porOrden[i + 1]?['nombre'] as String?,
+          adjuntoId: porOrden[i + 1]?['adjunto_id'] as String?,
+        ),
+    ];
+  }
+}
+
 /// Un reporte propio (HU-40), de cualquier tipo y día.
 class MiReporte {
   const MiReporte({
@@ -38,6 +92,7 @@ class MiReporte {
     this.obra,
     this.recibo,
     this.nota,
+    this.firmas = const [],
   });
 
   final TipoReporte tipo;
@@ -55,6 +110,14 @@ class MiReporte {
 
   /// Lo que pidió corregir.
   final String? nota;
+
+  /// Vacía si se guardó antes de que el servidor las mandara.
+  final List<FirmaReporte> firmas;
+
+  MiReporte conFirmas(List<FirmaReporte> firmas) => MiReporte(
+        tipo: tipo, clientId: clientId, fecha: fecha, estado: estado, datos: datos,
+        equipo: equipo, obra: obra, recibo: recibo, nota: nota, firmas: firmas, //
+      );
 
   /// Null si el servidor mandó un tipo que esta versión no conoce.
   static MiReporte? desde(Map<String, dynamic> x) {
@@ -75,7 +138,18 @@ class MiReporte {
         _ => EstadoMiReporte.enviado,
       },
       datos: x,
+      firmas: x['firmas'] is List ? FirmaReporte.deTipo(tipo, x['firmas'] as List) : const [],
     );
+  }
+
+  /// Le falta alguna firma. Un anulado ya no la necesita.
+  bool get sinFirma => estado != EstadoMiReporte.anulado && firmas.any((f) => !f.firmado);
+
+  /// "Falta la firma de la obra", "Firmado", o vacío si no se sabe.
+  String get textoFirmas {
+    if (estado == EstadoMiReporte.anulado || firmas.isEmpty) return '';
+    final faltan = [for (final f in firmas) if (!f.firmado) f.quien];
+    return faltan.isEmpty ? 'Firmado' : 'Falta ${faltan.join(' y ')}';
   }
 
   /// `dd/MM/yyyy`.

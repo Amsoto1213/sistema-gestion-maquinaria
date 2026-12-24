@@ -54,14 +54,14 @@ function Anular({ c }: { c: Cuenta }) {
           {m.isPending ? 'Anulando…' : 'Anular'}
         </button>
       </div>
-      <p className="mt-1 text-xs text-slate-500">Sus reportes quedan libres para otra cuenta. El número no se vuelve a usar.</p>
+      <p className="mt-1 text-xs text-slate-500">Sus reportes se pueden volver a corregir, si no van en otra cuenta. El número no se vuelve a usar.</p>
       {m.isError && <p className="mt-1 text-sm text-red-600">{m.error.message}</p>}
     </div>
   );
 }
 
-/** Los recibos de lo que se cobró, más los tanqueos de la misma obra o máquina y fechas (HU-39). */
-function ComprobantesCuenta({ c }: { c: Cuenta }) {
+/** Los recibos de lo que se cobró (HU-39). */
+function ComprobantesCuenta({ c }: { c: Cuenta & { reportes: string[] } }) {
   const general = useQuery({
     queryKey: ['general', 'cuenta', c.id],
     queryFn: () => traerGeneral({ desde: c.desde, hasta: c.hasta, obra: c.obra_id ?? '', equipo: c.equipo_id ?? '' }),
@@ -70,7 +70,7 @@ function ComprobantesCuenta({ c }: { c: Cuenta }) {
   if (general.isError) return <p className="text-sm text-red-600">No se pudieron traer los reportes. {general.error.message}</p>;
   const g = calcular(general.data, hoyColombia());
   return (
-    <Comprobantes recibos={recibosDe(soloDeCuenta(g, c.id))} sinReporte={diasSinReporte(g, general.data.enOtraObra)} archivo={`comprobantes_cuenta_${c.numero}`} />
+    <Comprobantes recibos={recibosDe(soloDeCuenta(g, c.reportes))} sinReporte={diasSinReporte(g, general.data.enOtraObra)} archivo={`comprobantes_cuenta_${c.numero}`} />
   );
 }
 
@@ -117,7 +117,7 @@ export function CuentaPage() {
             {c.notas && <p className="mt-1 text-sm">{c.notas}</p>}
           </div>
           <div className="flex shrink-0 gap-2">
-            {/* Anulada ya no tiene reportes: sus recibos salen del Reporte general. */}
+            {/* Anulada no tiene comprobantes: sus recibos salen del Reporte general. */}
             {!c.anulada_en && (
               <button type="button" className={botonSecundario} aria-expanded={comprobantes} onClick={() => setComprobantes(!comprobantes)}>
                 Comprobantes
