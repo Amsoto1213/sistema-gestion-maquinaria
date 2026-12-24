@@ -16,7 +16,7 @@ const viajes: Pendiente = {
   cantidad: 22, valor_unitario: null, reportes: 22, standby: 0, a_revisar: 0, ids: ['d'],
 };
 const combustible = { tanqueos: 4, galones: 221.4, valor: 2399976, pagado_hyn: 0, sin_marcar: 4 };
-const p: PorCobrar = { renglones: [horas, viajes], ya_cobrados: 0, sin_horas: 0, combustible, siguiente: 1, primera: true, contratista: 'Consorcio' };
+const p: PorCobrar = { renglones: [horas, viajes], en_otras_cuentas: [], sin_horas: 0, combustible, siguiente: 1, primera: true, contratista: 'Consorcio' };
 const b: Borrador = { cobrar_a: 'Consorcio', nit: '', notas: '', numero: '41', valores: {}, fuera: [], otros: [] };
 const f = { desde: '2026-12-01', hasta: '2026-12-21', obra: 'o', equipo: '' };
 

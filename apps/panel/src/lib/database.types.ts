@@ -159,14 +159,14 @@ isOneToOne: false
                   ]
                 },"cuentas_cobro": {
                   Row: {
-                    "anulada_en": string | null,"cobrar_a": string,"combustible": NonNullable<Json>,"creada_en": string,"creada_por": string,"desde": string,"equipo_id": string | null,"hasta": string,"id": string,"motivo_anulacion": string | null,"nit": string | null,"notas": string | null,"numero": number,"obra_id": string | null,"renglones": NonNullable<Json>,"total": number
+                    "anulada_en": string | null,"cobrar_a": string,"combustible": NonNullable<Json>,"creada_en": string,"creada_por": string,"desde": string,"equipo_id": string | null,"hasta": string,"id": string,"motivo_anulacion": string | null,"nit": string | null,"notas": string | null,"numero": number,"obra_id": string | null,"renglones": NonNullable<Json>,"reportes": (string)[],"total": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "anulada_en"?: string | null,"cobrar_a": string,"combustible": NonNullable<Json>,"creada_en"?: string,"creada_por": string,"desde": string,"equipo_id"?: string | null,"hasta": string,"id": string,"motivo_anulacion"?: string | null,"nit"?: string | null,"notas"?: string | null,"numero": number,"obra_id"?: string | null,"renglones": NonNullable<Json>,"total": number
+                    "anulada_en"?: string | null,"cobrar_a": string,"combustible": NonNullable<Json>,"creada_en"?: string,"creada_por": string,"desde": string,"equipo_id"?: string | null,"hasta": string,"id": string,"motivo_anulacion"?: string | null,"nit"?: string | null,"notas"?: string | null,"numero": number,"obra_id"?: string | null,"renglones": NonNullable<Json>,"reportes"?: (string)[],"total": number
                   }
                   Update: {
-                    "anulada_en"?: string | null,"cobrar_a"?: string,"combustible"?: NonNullable<Json>,"creada_en"?: string,"creada_por"?: string,"desde"?: string,"equipo_id"?: string | null,"hasta"?: string,"id"?: string,"motivo_anulacion"?: string | null,"nit"?: string | null,"notas"?: string | null,"numero"?: number,"obra_id"?: string | null,"renglones"?: NonNullable<Json>,"total"?: number
+                    "anulada_en"?: string | null,"cobrar_a"?: string,"combustible"?: NonNullable<Json>,"creada_en"?: string,"creada_por"?: string,"desde"?: string,"equipo_id"?: string | null,"hasta"?: string,"id"?: string,"motivo_anulacion"?: string | null,"nit"?: string | null,"notas"?: string | null,"numero"?: number,"obra_id"?: string | null,"renglones"?: NonNullable<Json>,"reportes"?: (string)[],"total"?: number
                   }
                   Relationships: [
                     {
@@ -1181,6 +1181,9 @@ isOneToOne: false
                            },
 "ubicar_equipo":
 { Args: { "p_desde"?: string,"p_equipo": string,"p_obra": string }; Returns: string
+                           },
+"ultima_cuenta":
+{ Args: { "p_reporte": string }; Returns: string
                            },
 "ver_alertas_novedad":
 { Args: { "p_id": string }; Returns: undefined

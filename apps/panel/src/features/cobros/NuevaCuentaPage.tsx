@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { errorFiltros, filtrosGeneral, type FiltrosGeneral } from '../general/consulta';
 import { num, pesos } from '../rendimiento/rendimiento';
@@ -43,7 +43,7 @@ function Formulario({ f, p, cliente }: { f: FiltrosGeneral; p: PorCobrar; client
   const crear = useMutation({
     mutationFn: crearCuenta,
     onSuccess: (nueva) => {
-      // Lo pendiente de este periodo ya cambió; que nadie vuelva a verlo sin cobrar.
+      // En qué cuentas va cada reporte ya cambió.
       consultas.removeQueries({ queryKey: ['por-cobrar'] });
       void consultas.invalidateQueries({ queryKey: ['cuentas'] });
       void navegar(`/cuentas/${nueva}`, { replace: true });
@@ -82,8 +82,18 @@ function Formulario({ f, p, cliente }: { f: FiltrosGeneral; p: PorCobrar; client
       </section>
 
       <section className="rounded-lg bg-white p-5 shadow-sm">
-        {p.ya_cobrados > 0 && (
-          <p className="mb-3 text-sm text-slate-500">Reportes de estas fechas que ya van en otra cuenta y no salen aquí: {p.ya_cobrados}.</p>
+        {p.en_otras_cuentas.length > 0 && (
+          <p className="mb-3 text-sm text-slate-500">
+            De estas fechas,{' '}
+            {p.en_otras_cuentas.map((c, i) => (
+              <Fragment key={c.id}>
+                {i > 0 && (i === p.en_otras_cuentas.length - 1 ? ' y ' : ', ')}
+                {c.reportes === 1 ? '1 reporte ya va' : `${c.reportes} reportes ya van`} en la{' '}
+                <Link to={`/cuentas/${c.id}`} className="text-indigo-700 hover:underline">cuenta N.º {c.numero}</Link>
+              </Fragment>
+            ))}
+            . Se pueden cobrar también en esta.
+          </p>
         )}
         {p.sin_horas > 0 && (
           <p className="mb-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
@@ -175,7 +185,7 @@ function Formulario({ f, p, cliente }: { f: FiltrosGeneral; p: PorCobrar; client
             </tbody>
           </table>
         </div>
-        {p.renglones.length === 0 && <p className="mb-3 text-sm text-slate-500">No hay horas ni viajes por cobrar en esas fechas.</p>}
+        {p.renglones.length === 0 && <p className="mb-3 text-sm text-slate-500">No hay horas ni viajes en esas fechas.</p>}
         <button
           type="button"
           className={botonSecundario}
@@ -200,7 +210,7 @@ function Formulario({ f, p, cliente }: { f: FiltrosGeneral; p: PorCobrar; client
         </label>
         <div className="mt-3 flex items-start gap-4">
           <p className="flex-1 text-xs text-slate-500">
-            Al cerrarla, los valores quedan fijos y los reportes marcados como cobrados. Si algo queda mal, se anula y se hace otra.
+            Al cerrarla, los valores quedan fijos y los reportes no se corrigen sin anularla. Si algo queda mal, se anula y se hace otra.
           </p>
           <button type="button" className={boton} disabled={crear.isPending} onClick={guardar}>
             {crear.isPending ? 'Cerrando…' : 'Cerrar la cuenta'}
@@ -212,7 +222,7 @@ function Formulario({ f, p, cliente }: { f: FiltrosGeneral; p: PorCobrar; client
   );
 }
 
-/** HU-36: arma una cuenta de cobro con lo que falta por cobrar de una obra o una máquina. */
+/** HU-36: arma una cuenta de cobro con las horas y los viajes de una obra o una máquina. */
 export function NuevaCuentaPage() {
   const [params] = useSearchParams();
   const f = filtrosGeneral(params);
@@ -255,7 +265,7 @@ export function NuevaCuentaPage() {
       ) : pendiente.data && cuentas.data ? (
         <Formulario f={f} p={pendiente.data} cliente={sugerirCliente(cuentas.data, f, pendiente.data.contratista)} />
       ) : (
-        <p className="text-sm text-slate-500">Buscando lo que falta por cobrar…</p>
+        <p className="text-sm text-slate-500">Buscando las horas y los viajes…</p>
       )}
     </main>
   );

@@ -137,11 +137,12 @@ export function recibosDe(g: Pick<General, 'controles' | 'viajes' | 'tanqueos'>)
 }
 
 /** Los de una cuenta: sus controles y viajes, y los tanqueos de su obra o máquina en esas fechas. */
-export function soloDeCuenta(g: General, cuentaId: string): General {
+export function soloDeCuenta(g: General, reportes: string[]): General {
+  const van = new Set(reportes);
   return {
     ...g,
-    controles: g.controles.filter((r) => r.cuenta_id === cuentaId),
-    viajes: g.viajes.filter((v) => v.cuenta_id === cuentaId),
+    controles: g.controles.filter((r) => van.has(r.id)),
+    viajes: g.viajes.filter((v) => van.has(v.id)),
   };
 }
 

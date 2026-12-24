@@ -1469,15 +1469,10 @@ select public._afirmar((select count(*) = 5 from (select 1 from public.reportes_
   'sus reportes quedan marcados como cobrados');
 select public._afirmar((select valor = 250000 from public.tarifas_viaje where origen = 'ARROYO HONDO' and destino = 'ACOPIO'),
   'el valor del recorrido se recuerda para la próxima');
-select public._afirmar((select jsonb_array_length(public.cobro_pendiente(desde, hasta, obra) -> 'renglones') = 1
-                               and (public.cobro_pendiente(desde, hasta, obra) ->> 'ya_cobrados')::int = 5 from _cc),
-  'lo cobrado ya no sale por cobrar, y se dice cuántos son');
-do $$ begin
-  perform public.crear_cuenta_cobro(public._cuenta('02', jsonb_build_array((select j -> 'renglones' -> 0 from _cp))));
-  raise exception 'FALLÓ: se cobró dos veces';
-exception when others then
-  perform public._afirmar(sqlerrm like 'Los reportes cambiaron%', 'el mismo reporte no se cobra dos veces');
-end $$;
+select public._afirmar((select jsonb_array_length(public.cobro_pendiente(desde, hasta, obra) -> 'renglones') = 3
+                               and public.cobro_pendiente(desde, hasta, obra) -> 'en_otras_cuentas'
+                                   = '[{"id": "00000000-0000-0000-0000-000000003701", "numero": 41, "reportes": 5}]' from _cc),
+  'lo cobrado se puede volver a cobrar, y se dice en qué cuenta va');
 do $$ begin
   perform public.crear_cuenta_cobro(public._cuenta('02', (select jsonb_build_array(r, r) from (select (j -> 'renglones' -> 2) || '{"valor_unitario": 1}' r from _cp) x)));
   raise exception 'FALLÓ: un reporte en dos renglones';
@@ -1503,9 +1498,24 @@ do $$ begin
 exception when insufficient_privilege then
   perform public._afirmar(true, 'una cuenta cerrada no se edita');
 end $$;
+-- Las horas también van en una segunda cuenta; la primera no las pierde.
+select public.crear_cuenta_cobro(public._cuenta('09', jsonb_build_array((select j -> 'renglones' -> 0 from _cp))));
+select public._afirmar((select cardinality(reportes) = 5 from public.cuentas_cobro where numero = 41)
+                   and (select cardinality(reportes) = 3 and total = 2175000 from public.cuentas_cobro where numero = 42)
+                   and (select jsonb_array_length(public.cobro_pendiente(desde, hasta, obra) -> 'en_otras_cuentas') = 2 from _cc),
+  'el mismo reporte va en dos cuentas y ninguna lo pierde');
+select public.anular_cuenta_cobro('00000000-0000-0000-0000-000000003709', 'Era una prueba');
+do $$ begin
+  perform public.corregir_reporte('reportes_diarios', '00000000-0000-0000-0000-000000003611', '{"lectura_final": 120}', 'Lectura mal');
+  raise exception 'FALLÓ: se corrigió un reporte que sigue en otra cuenta';
+exception when others then
+  perform public._afirmar(sqlerrm like '%cuenta de cobro N.º 41%', 'al anular la segunda, sigue protegido por la primera');
+end $$;
 select public.anular_cuenta_cobro('00000000-0000-0000-0000-000000003701', 'Faltó un viaje');
 select public._afirmar((select jsonb_array_length(public.cobro_pendiente(desde, hasta, obra) -> 'renglones') = 3
-                               and (public.cobro_pendiente(desde, hasta, obra) ->> 'siguiente')::int = 42 from _cc),
+                               and (public.cobro_pendiente(desde, hasta, obra) ->> 'siguiente')::int = 43
+                               and public.cobro_pendiente(desde, hasta, obra) -> 'en_otras_cuentas' = '[]' from _cc)
+                   and (select count(*) = 0 from public.reportes_diarios where cuenta_id is not null),
   'al anularla sus reportes quedan libres y el número no se repite');
 select public._afirmar((select (public.cobro_pendiente(desde, hasta, obra) -> 'renglones' -> 1 ->> 'valor_unitario')::numeric = 250000 from _cc),
   'el próximo cobro del recorrido ya trae su valor');

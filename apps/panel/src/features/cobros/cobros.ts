@@ -22,7 +22,8 @@ export type Pendiente = {
 export type Combustible = { tanqueos: number; galones: number; valor: number; pagado_hyn: number; sin_marcar: number };
 export type PorCobrar = {
   renglones: Pendiente[];
-  ya_cobrados: number;
+  /** Cuentas sin anular que ya llevan alguno de estos reportes. Solo para avisar. */
+  en_otras_cuentas: { id: string; numero: number; reportes: number }[];
   sin_horas: number;
   combustible: Combustible;
   siguiente: number;
@@ -171,10 +172,11 @@ export async function traerCuentas(): Promise<Cuenta[]> {
   return data as unknown as Cuenta[];
 }
 
-export async function traerCuenta(id: string): Promise<Cuenta> {
-  const { data, error } = await consulta().eq('id', id).single();
+/** Con los reportes que lleva, para sus comprobantes. */
+export async function traerCuenta(id: string): Promise<Cuenta & { reportes: string[] }> {
+  const { data, error } = await supabase.from('cuentas_cobro').select(`${COLUMNAS}, reportes`).eq('id', id).single();
   if (error) throw new Error(error.message || 'No se encontró la cuenta.');
-  return data as unknown as Cuenta;
+  return data as unknown as Cuenta & { reportes: string[] };
 }
 
 /** A quién se le cobró la última vez en esa obra, para no escribirlo de nuevo. */
