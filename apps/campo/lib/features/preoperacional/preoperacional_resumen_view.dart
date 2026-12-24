@@ -49,9 +49,8 @@ String estadoEnvioPreop(PreoperacionalDeHoy p) {
         ? 'No se pudo enviar. Se volverá a intentar en unos 15 minutos.'
         : 'Guardado en el celular. Se enviará cuando haya señal.';
   }
-  if (p.conVobo) return 'Enviado. Con Vo.Bo. de la administradora.';
   if (p.aRevisar) return 'Enviado. La administradora lo va a revisar.';
-  return 'Enviado. Pendiente de Vo.Bo.';
+  return 'Enviado.';
 }
 
 /// El preoperacional de hoy ya hecho: concepto, qué hacer, ítems en M y

@@ -1193,7 +1193,7 @@ isOneToOne: false
                            },
 "resumen_r6_disciplina_vobo":
 { Args: { "p_desde": string,"p_dia_inicio": number,"p_hasta": string }; Returns: {
-              "controles": number,"controles_sin_firma": number,"firmados_tarde": number,"hay_atraso": boolean,"obra": string,"preoperacionales": number,"sin_vobo": number,"vobo_tarde": number
+              "controles": number,"controles_sin_firma": number,"firmados_tarde": number,"hay_atraso": boolean,"obra": string
             }[]
                            },
 "resumen_r7_utilizacion":

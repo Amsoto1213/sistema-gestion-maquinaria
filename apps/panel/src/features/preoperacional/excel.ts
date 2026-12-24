@@ -18,8 +18,6 @@ export const COLUMNAS_EXCEL_PREOP = [
   { titulo: 'Ítems en M', ancho: 50 },
   { titulo: 'Estado', ancho: 10 },
   { titulo: 'Motivo de revisión', ancho: 30 },
-  { titulo: 'Vo.Bo.', ancho: 16 },
-  { titulo: 'Autorizado por teléfono', ancho: 16 },
   { titulo: 'Recibido', ancho: 16 },
 ] as const;
 
@@ -40,8 +38,6 @@ export function filasParaExcelPreop(preops: PreoperacionalFila[]): Celda[][] {
     textoItemsMalos(itemsMalos(p)),
     ESTADOS[p.estado] ?? p.estado,
     p.motivo_revision ?? '',
-    p.vobo_en ? horaColombia(p.vobo_en) : 'Pendiente',
-    p.autorizado_en ? horaColombia(p.autorizado_en) : '',
     horaColombia(p.recibido_en),
   ]);
 }

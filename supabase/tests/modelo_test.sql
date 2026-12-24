@@ -936,9 +936,10 @@ select public._afirmar((select (x ->> 'galones')::numeric >= 34 and (x ->> 'hora
                           from jsonb_array_elements(public.ejecutar_resumen('r5_semana_obra', current_date - 6, current_date)) x
                          where x ->> 'obra' like 'Obra piloto%'),
   'R5: horas y galones de la semana por obra');
-select public._afirmar((select sum((x ->> 'controles_sin_firma')::int) >= 0 and bool_or((x ->> 'preoperacionales')::int > 0)
+select public._afirmar((select sum((x ->> 'controles')::int) > 0 and not bool_or(x ? 'sin_vobo')
+                               and bool_and((x ->> 'hay_atraso')::boolean = ((x ->> 'controles_sin_firma')::int + (x ->> 'firmados_tarde')::int > 0))
                           from jsonb_array_elements(public.ejecutar_resumen('r6_disciplina_vobo', current_date - 6, current_date)) x),
-  'R6: controles sin firma y preoperacionales sin Vo.Bo. por obra');
+  'R6: controles sin la firma de la obra; el Vo.Bo. ya no cuenta como atraso');
 select public._afirmar((select (x ->> 'galones')::numeric = 34 and (x ->> 'tanqueos')::int = 2 and x ->> 'combustible' = 'ACPM'
                           from jsonb_array_elements(public.ejecutar_resumen('r8_combustible_despachado', current_date - 6, current_date)) x
                          where x ->> 'equipo' = 'EXC-88'),

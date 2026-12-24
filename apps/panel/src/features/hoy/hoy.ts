@@ -14,11 +14,6 @@ export type Tablero = {
     criticas: number;
     lista: { id: string; equipo: string; item: string; critico: boolean; abierta_en: string; vence_en: string | null; vencida: boolean | null; veces: number }[];
   };
-  vobo_pendientes: {
-    total: number;
-    restringidos: number;
-    lista: { id: string; fecha: string; equipo: string; operador: string; concepto: 'APTO' | 'RESTR' | 'NO_APTO' }[];
-  };
   firma_pendientes: { total: number; mas_viejo: string | null };
   solicitudes: { id: string; equipo: string; obra: string | null; solicitante: string; nota: string | null; capturado_en: string }[];
 };

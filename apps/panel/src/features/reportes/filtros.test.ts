@@ -13,7 +13,6 @@ describe('filtrosDesdeUrl', () => {
       persona: undefined,
       desde: undefined,
       hasta: undefined,
-      vobo: undefined,
       pago: undefined,
     });
   });
@@ -55,38 +54,18 @@ describe('filtrosAUrl', () => {
   });
 });
 
-describe('filtro de Vo.Bo. (preoperacional)', () => {
-  it('lee pendiente o dado y descarta lo demás', () => {
-    expect(filtrosDesdeUrl(new URLSearchParams('tipo=preoperacional&vobo=pendiente')).vobo).toBe('pendiente');
-    expect(filtrosDesdeUrl(new URLSearchParams('vobo=dado')).vobo).toBe('dado');
-    expect(filtrosDesdeUrl(new URLSearchParams('vobo=quizas')).vobo).toBeUndefined();
-  });
-
-  it('viaja en la URL con el tipo', () => {
-    expect(filtrosAUrl({ tipo: 'preoperacional', vobo: 'pendiente', pagina: 1 }).toString()).toBe(
-      'tipo=preoperacional&vobo=pendiente',
-    );
-  });
-});
-
 describe('filtrado automático', () => {
   const vacio = filtrosDesdeUrl(new URLSearchParams());
 
   it('el formulario igual a la URL no cambia nada (no vuelve a la página 1)', () => {
     const actuales = filtrosDesdeUrl(new URLSearchParams(`obra=${OBRA}&pagina=3`));
-    expect(cambiaronFiltros({ tipo: 'control_diario', obra: OBRA, equipo: '', persona: '', desde: '', hasta: '', vobo: '' }, actuales)).toBe(false);
+    expect(cambiaronFiltros({ tipo: 'control_diario', obra: OBRA, equipo: '', persona: '', desde: '', hasta: '' }, actuales)).toBe(false);
   });
 
   it('un filtro nuevo cambia la URL y vuelve a la página 1', () => {
     const form = { tipo: 'control_diario', obra: OBRA, desde: '2026-12-01' };
     expect(cambiaronFiltros(form, vacio)).toBe(true);
     expect(urlDelFormulario(form).toString()).toBe(`obra=${OBRA}&desde=2026-12-01`);
-  });
-
-  it('el Vo.Bo. solo cuenta en el preoperacional', () => {
-    expect(urlDelFormulario({ tipo: 'control_diario', vobo: 'pendiente' }).toString()).toBe('');
-    expect(cambiaronFiltros({ tipo: 'control_diario', vobo: 'pendiente' }, vacio)).toBe(false);
-    expect(urlDelFormulario({ tipo: 'preoperacional', vobo: 'pendiente' }).toString()).toBe('tipo=preoperacional&vobo=pendiente');
   });
 
   it('quién pagó solo cuenta en los tanqueos', () => {

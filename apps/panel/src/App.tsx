@@ -9,7 +9,6 @@ import { HoyPage } from './features/hoy/HoyPage';
 import { CuentaPage } from './features/cobros/CuentaPage';
 import { CuentasPage } from './features/cobros/CuentasPage';
 import { NuevaCuentaPage } from './features/cobros/NuevaCuentaPage';
-import { FirmaPage } from './features/firma/FirmaPage';
 import { Marco } from './features/marco/Marco';
 import { PantallaError } from './features/marco/PantallaError';
 import { NovedadesPage } from './features/novedades/NovedadesPage';
@@ -44,7 +43,6 @@ const rutas = createBrowserRouter([
               { path: '/obras', element: <ObrasTarifasPage /> },
               { path: '/formularios', element: <FormulariosPage /> },
               { path: '/personas', element: <UsuariosPage /> },
-              { path: '/firma', element: <FirmaPage /> },
             ],
           },
         ],

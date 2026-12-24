@@ -10,13 +10,13 @@ filtros, tipo de reporte o mensajes estén a la vista. La persona aprende dónde
 está y lo toca sin buscarlo.
 
 - **Acciones en un bloque fijo.** Las acciones de una barra (Limpiar, Exportar,
-  Dar Vo.Bo., Guardar…) van juntas en un contenedor propio a la derecha
+  Guardar…) van juntas en un contenedor propio a la derecha
   (`shrink-0`), fuera de la zona que crece o hace salto de línea.
 - **Lo que aparece y desaparece va al final.** Un filtro o campo que depende de
-  otro (p. ej. Vo.Bo., solo en el preoperacional) se pone al final de su grupo,
+  otro (p. ej. Quién pagó, solo en los tanqueos) se pone al final de su grupo,
   nunca antes de un botón ni de campos que siempre están.
 - **Ancho fijo si el texto cambia.** Un botón cuyo texto cambia (Exportar a
-  Excel → Exportando…, Dar Vo.Bo. (3)) lleva ancho fijo o mínimo (`w-40`) para
+  Excel → Exportando…) lleva ancho fijo o mínimo (`w-40`) para
   no empujar a sus vecinos.
 - **Los mensajes no empujan.** Errores y confirmaciones van debajo, en su propia
   línea (`w-full` o un bloque aparte), no al lado de un botón.
